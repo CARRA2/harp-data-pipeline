@@ -1,10 +1,10 @@
-# scripts for the CARRA means calculations
+## scripts for the CARRA means calculations
 
 
-## src
+### src
 source code for grib_mean 
 
-## mars_scr
+### mars_scr
 MARS scripts
 
 ## 
