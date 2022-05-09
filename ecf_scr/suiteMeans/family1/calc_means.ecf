@@ -1,0 +1,9 @@
+%include "../../head.h"
+ndays=
+echo "I am task2 in family1. mars extraction should be finished now. Starting th
+e mean calculation"
+/home/nhd/scripts/carra/grib_mean_src/grib_mean.x -i /home/nhd/scripts/carra/tes
+t_means_ecf/suiteMeans/family1/output.grb -o /home/nhd/scripts/carra/test_means_
+ecf/suiteMeans/means_test.grb -k date -n $ndays
+
+%include "../../tail.h"

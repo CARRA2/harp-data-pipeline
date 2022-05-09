@@ -1,0 +1,17 @@
+%include "../../head.h"
+echo "Task1 family1: mars call"
+mars << EOF
+retrieve,
+class=rr,
+date=2009-09-01/to/2009-09-03,
+expver=prod,
+levtype=sfc,
+origin=no-ar-cw,
+param=260242,
+step=1,
+stream=oper,
+time=00:00:00,
+type=fc,
+target="/home/nhd/scripts/carra/test_means_ecf/suiteMeans/family1/output.grb"
+EOF
+%include "../../tail.h"
