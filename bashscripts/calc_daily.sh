@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-
+source env.sh
 echo "I am task3 in family1. mars extraction should be finished now. Calculating daily means..."
 
 #
@@ -8,13 +8,13 @@ echo "I am task3 in family1. mars extraction should be finished now. Calculating
 #
 
 
-NDAYS=$3
+NDAYS=$3 #set in master script
 NTIME=8
-echo $DAY
+echo $DAY #This one is set in masterscript
 NSTEP=3
+echo "DAILY MEANS CALCULATION"
+echo "Setting NTIME=$NTIME and NSTEP=$NSTEP"
 
-
-
-./grib_mean.x -i out.grb -o daily.grb -k time,step -n $(($NSTEP*$NTIME)) 
+$GMEAN -i out.grb -o daily.grb -k time,step -n $(($NSTEP*$NTIME)) 
 
 echo "Daily means finished and stored in daily.grb."

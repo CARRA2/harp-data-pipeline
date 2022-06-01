@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
+#SBATCH --error=/home/nhd/scripts/carra/carra_means/bashscripts/log.err
+#SBATCH --output=/home/nhd/scripts/carra/carra_means/bashscripts/log.out
+#SBATCH --job-name=carra_means
+source env.sh
 export YEAR=$1
 export MONTH=$2
+
+# Some lines to remind people to provide args:
+if [[ -z $1 ]] && [[ -z $2 ]]; then
+  echo "Please provide year and month in format: YYYY MM (ie, 2009 09)"
+  exit 1
+fi
 
 #
 # The following line calculates the number of days in the month.
