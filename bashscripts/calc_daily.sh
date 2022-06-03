@@ -9,12 +9,13 @@ echo "I am task3 in family1. mars extraction should be finished now. Calculating
 
 
 NDAYS=$3 #set in master script
-NTIME=8
+NTIME=8 #the hours
 echo $DAY #This one is set in masterscript
-NSTEP=3
+NSTEP=3 #the step between hours
 echo "DAILY MEANS CALCULATION"
 echo "Setting NTIME=$NTIME and NSTEP=$NSTEP"
+INFILE=$4
+OUTFILE=$5
 
-$GMEAN -i out.grb -o daily.grb -k time,step -n $(($NSTEP*$NTIME)) 
-
-echo "Daily means finished and stored in daily.grb."
+$GMEAN -i $INFILE -o $OUTFILE -k time,step -n $(($NSTEP*$NTIME)) 
+echo "Daily means finished and stored in $OUTFILE"

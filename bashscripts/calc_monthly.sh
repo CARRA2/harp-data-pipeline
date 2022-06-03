@@ -18,4 +18,7 @@ echo "I am task4 in family1. Daily means used to calculate monthly mean..."
 DD=$3
 
 # Compute monthly mean from daily mean
-$GMEAN -i daily.grb -o monthly.grb -k date -n $DD
+INFILE=$4
+OUTFILE=$5
+
+$GMEAN -i $INFILE -o $OUTFILE -k date -n $DD

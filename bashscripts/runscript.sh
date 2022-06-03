@@ -21,15 +21,79 @@ fi
 #
 
 #export DAY=$(date --date="$YEAR/$MONTH/1 + 1 month - 1 day" +"%d")
-export DAY=03
+#This is the final day to process on a the given month
+if [ -z $3 ]; then
+   export DAY=7
+else
+   DAY=$3
+fi
+DOMONTH=0 # if 1 does the monthly mean
+#This is the first output from MARS.
+OUTMARS_EAST=$SCRATCH/mars-pull/output_east.grb
+OUTMARS_WEST=$SCRATCH/mars-pull/output_west.grb
 
-echo "Task1: Call Mars..."
-bash call_mars.sh $YEAR $MONTH $DAY
-echo "Task2: Change type to mix..."
-grib_set -s type=fc output.grb out.grb
-echo "TASK3: Calculate daily means..."
-bash calc_daily.sh $YEAR $MONTH $DAY
-echo "Task4: Calculate monthly means..."
-bash calc_monthly.sh $YEAR $MONTH $DAY
+#This is the output from MARS after doing the grib_set to fix the problem with an/fc
+OUT_EAST=$SCRATCH/mars-pull/out_east.grb
+OUT_WEST=$SCRATCH/mars-pull/out_west.grb
+
+#This is the output from the daily mean
+DAILY_EAST=$SCRATCH/mars-pull/daily_east.grb
+DAILY_WEST=$SCRATCH/mars-pull/daily_west.grb
+
+#This is the output from the monthly mean
+MONTHLY_EAST=$SCRATCH/mars-pull/monthly_east.grb
+MONTHLY_WEST=$SCRATCH/mars-pull/monthly_west.grb
+
+echo "#############################################"
+echo "TASK1: Call Mars for East domain"
+echo "#############################################"
+
+
+ORIGIN=no-ar-ce
+./call_mars.sh $YEAR $MONTH $DAY $ORIGIN $OUTMARS_EAST
+
+echo "#############################################"
+echo "TASK1: Call Mars for West domain"
+echo "#############################################"
+ORIGIN=no-ar-cw
+./call_mars.sh $YEAR $MONTH $DAY $ORIGIN $OUTMARS_WEST
+
+echo "#############################################"
+echo "TASK2: Change type to mix for east..."
+echo "#############################################"
+grib_set -s type=fc $OUTMARS_EAST $OUT_EAST
+
+echo "#############################################"
+echo "TASK2: Change type to mix for west..."
+echo "#############################################"
+grib_set -s type=fc $OUTMARS_WEST $OUT_WEST
+
+rm $OUTMARS_EAST $OUTMARS_WEST
+
+echo "#############################################"
+echo "TASK3: Calculate daily means for east..."
+echo "#############################################"
+./calc_daily.sh $YEAR $MONTH $DAY $OUT_EAST $DAILY_EAST
+
+echo "#############################################"
+echo "TASK3: Calculate daily means for west..."
+echo "#############################################"
+./calc_daily.sh $YEAR $MONTH $DAY $OUT_WEST $DAILY_WEST
+
+# I should only do this if there is enough data for a month
+if [ $DOMONTH == 1 ]; then
+  echo "#############################################"
+  echo "TASK4: Calculate monthly means for east..."
+  echo "#############################################"
+  ./calc_monthly.sh $YEAR $MONTH $DAY $DAILY_EAST $MONTHLY_EAST
+  
+  echo "#############################################"
+  echo "TASK4: Calculate monthly means for west..."
+  echo "#############################################"
+  ./calc_monthly.sh $YEAR $MONTH $DAY $DAILY_WEST $MONTHLY_WEST
+fi
+
+echo "#############################################"
 echo "TASK5: Cleaning up..."
-rm output.grb out.grb
+echo "#############################################"
+rm $OUT_EAST $OUT_WEST
