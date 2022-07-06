@@ -9,6 +9,7 @@ export MONTH=$2
 # Some lines to remind people to provide args:
 if [[ -z $1 ]] && [[ -z $2 ]]; then
   echo "Please provide year and month in format: YYYY MM (ie, 2009 09)"
+  echo "Alternatively add the initial and final day in DD format (ie, 2009 09 01 05"
   exit 1
 fi
 
@@ -22,41 +23,49 @@ fi
 
 #export DAY=$(date --date="$YEAR/$MONTH/1 + 1 month - 1 day" +"%d")
 #This is the final day to process on a the given month
-if [ -z $3 ]; then
-   export DAY=7
+if [[ -z $3 ]] && [[ -z $4 ]] ; then
+   export DAY=5
+   DAY1=01
+   DAY2=$DAY
 else
-   DAY=$3
+   DAY1=$3
+   DAY2=$4
+   DAY=$DAY2
 fi
 DOMONTH=0 # if 1 does the monthly mean
-#This is the first output from MARS.
-OUTMARS_EAST=$SCRATCH/mars-pull/output_east.grb
-OUTMARS_WEST=$SCRATCH/mars-pull/output_west.grb
-
+LEVTYPE=hl
+TYPE=an
 #This is the output from MARS after doing the grib_set to fix the problem with an/fc
 OUT_EAST=$SCRATCH/mars-pull/out_east.grb
 OUT_WEST=$SCRATCH/mars-pull/out_west.grb
 
 #This is the output from the daily mean
-DAILY_EAST=$SCRATCH/mars-pull/daily_east.grb
-DAILY_WEST=$SCRATCH/mars-pull/daily_west.grb
+DAILY_EAST=$SCRATCH/mars-pull/daily_east_${YEAR}${MONTH}${DAY1}_${YEAR}${MONTH}${DAY2}_$TYPE_$LEVTYPE.grb
+DAILY_WEST=$SCRATCH/mars-pull/daily_west_${YEAR}${MONTH}${DAY1}_${YEAR}${MONTH}${DAY2}_$TYPE_$LEVTYPE.grb
 
-#This is the output from the monthly mean
+#This is the output from the monthly mean. TODO: change name!
 MONTHLY_EAST=$SCRATCH/mars-pull/monthly_east.grb
 MONTHLY_WEST=$SCRATCH/mars-pull/monthly_west.grb
 
+DATES=$YEAR-$MONTH-$DAY1/to/$YEAR-$MONTH-$DAY2
+#This is the first output from MARS.
+OUTMARS_EAST=$SCRATCH/mars-pull/mars_east_${YEAR}${MONTH}${DAY1}_${YEAR}${MONTH}${DAY2}.grb
+OUTMARS_WEST=$SCRATCH/mars-pull/mars_west_${YEAR}${MONTH}${DAY1}_${YEAR}${MONTH}${DAY2}.grb
+#DATE1=$YEAR-$MONTH-01
+#DATE2=$YEAR-$MM-$DD
 echo "#############################################"
 echo "TASK1: Call Mars for East domain"
 echo "#############################################"
-
-
 ORIGIN=no-ar-ce
-./call_mars.sh $YEAR $MONTH $DAY $ORIGIN $OUTMARS_EAST
+#./call_mars.sh $YEAR $MONTH $DAY $ORIGIN $OUTMARS_EAST
+./call_mars.sh $DATES $ORIGIN $OUTMARS_EAST
 
 echo "#############################################"
 echo "TASK1: Call Mars for West domain"
 echo "#############################################"
 ORIGIN=no-ar-cw
-./call_mars.sh $YEAR $MONTH $DAY $ORIGIN $OUTMARS_WEST
+#./call_mars.sh $YEAR $MONTH $DAY $ORIGIN $OUTMARS_WEST
+./call_mars.sh $DATES $ORIGIN $OUTMARS_WEST
 
 echo "#############################################"
 echo "TASK2: Change type to mix for east..."
