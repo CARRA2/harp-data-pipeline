@@ -54,11 +54,6 @@ def read_params_list(input_file,print_table) -> pd.DataFrame:
             # ['class=rr', 'expver=prod', 'levtype=ml', 'origin=no-ar-ce', 'stream=oper', 'type=an', 'param=130/131/132/133/246/247/260028/260155/260257/75/76', 'levelist=1/10/11/12/13/14/15/16/17/18/19/2/20/21/22/23/24/25/26/27/28/29/3/30/31/32/33/34/35/36/37/38/39/4/40/41/42/43/44/45/46/47/48/49/5/50/51/52/53/54/55/56/57/58/59/6/60/61/62/63/64/65/7/8/9\n']
             #print(line)
             split_line = line.split(",")
-            #take data. ignore first two fields:
-            # class and expver ORIGINAL
-            #this_level = split_line[2].split("=")[1]
-            #this_type = split_line[5].split("=")[1]
-            #this_param = split_line[6].split("=")[1]
 
             str_match = list(filter(lambda x: 'levtype=' in x, split_line))
             this_level=str_match[0].split("=")[1].strip() #remove any returns
@@ -82,17 +77,21 @@ def read_params_list(input_file,print_table) -> pd.DataFrame:
             else:
                 this_llist = "None"
             all_data["levellist"].append(this_llist)
+            if len(this_param) > 80:
+                print(f"Warning: {this_param} list too long to print on screen!")
             table.add_row(f"{this_level}",f"{this_type}",f"{this_param}",f"{this_llist}")
+    df = pd.DataFrame(all_data,columns=cols)
     if print_table:
         console=Console()
         console.print(table)
-    df = pd.DataFrame(all_data,columns=cols)
-    #print(df.to_markdown())
+        #this just to print the list of sfc params, which is way too long
+        #print(df[df["leveltype"] == "sfc"].to_markdown())
+        #print(df.to_markdown())
     return df
 
-def write_retrieve(dates,levtype,level,param,origin,output,mars_script):
+def mars_retrieve_an_fc(dates,levtype,level,param,origin,output,mars_script):
     """
-    This version includes retrieval of an and fc
+    This function retrieves both an and fc files in one call
     """
     if levtype == "sfc":
         script = '''
@@ -163,6 +162,7 @@ EOF'''
     if mars_pull_done:    
         #do the change in the grib file, delete the temporary file
         cmd = "grib_set -s type=fc "+output+" "+output.replace("tmp","mars")+"; rm "+output
+        print(f"Doing now {cmd}")
         try:
             ret=subprocess.check_output(cmd,shell=True)
         except subprocess.CalledProcessError as err:
@@ -262,6 +262,44 @@ EOF'''
         print(f"Error in call to subprocess {err}")
         print(f"{cmd} failed")
     
+def mars_stage_an_fc(dates,levtype,level,param,origin,mars_script):
+    """
+    This function retrieves both an and fc files in one call
+    """
+    script = '''
+    mars << EOF
+stage,
+  class=rr,
+  date='''+dates+''',
+  expver=prod,
+  levtype='''+levtype+''',
+  origin='''+origin+''',
+  param='''+param+''',
+  step=1/2,
+  stream=oper,
+  time=0/to/21/by/3,
+  type=fc
+stage,
+  class=rr,
+  date='''+dates+''',
+  expver=prod,
+  levtype='''+levtype+''',
+  origin='''+origin+''',
+  param='''+param+''',
+  stream=oper,
+  time=0/to/21/by/3,
+  step=0,
+  type=an
+EOF'''
+    with open(mars_script,"w") as f:
+        f.write(script)
+    cmd = "bash "+mars_script
+    try:
+        ret=subprocess.check_output(cmd,shell=True)
+    except subprocess.CalledProcessError as err:
+        print(f"Error in call to staging part in subprocess {err}")
+        print(f"{cmd} failed")
+        sys.exit(1)
     
 
 if __name__=="__main__":
@@ -270,7 +308,10 @@ if __name__=="__main__":
     parser = argparse.ArgumentParser(description='''
             Example usage: python3 parse_mars_params -print_table '''
             , formatter_class=argparse.ArgumentDefaultsHelpFormatter)
+
     parser.add_argument('-print_table',action='store_true') # set to false by default. If given, print params on screen
+    parser.add_argument('-mars_stage',action='store_true') # set to false by default. If given, do the mars staging part
+    parser.add_argument('-mars_retrieve',action='store_true') # set to false by default. If given, do the mars retrieval
 
     parser.add_argument('-params_list',metavar='The list of parameters in an ascii file',
                         type=str,
@@ -286,20 +327,11 @@ if __name__=="__main__":
                         type=str,
                         default=None,
                         required=False)
+
     parser.add_argument('-days',metavar='The days (separated by dash, 1-2) for mars',
                         type=str,
                         default=None,
                         required=False)
-
-    #parser.add_argument('-levtype',metavar='level type',
-    #                     type=str,
-    #                    default=None,
-    #                    required=True)
-
-    #parser.add_argument('-level',metavar='levels (can provide several separated by /)',
-    #                    type=str,
-    #                    default=None,
-    #                    required=True)
 
     parser.add_argument('-origin',metavar='origin (no-ar-ce or no-ar-cw)',
                         type=str,
@@ -311,14 +343,11 @@ if __name__=="__main__":
                         default=None,
                         required=False)
 
-    #parser.add_argument('-param',metavar='Parameter to process',
-    #                    type=str,
-    #                    default=None,
-    #                    required=True)
-
     args = parser.parse_args()
     params_list = args.params_list
     print_table = args.print_table
+    mars_retrieve = args.mars_retrieve
+    mars_stage = args.mars_stage
     #Get the data from the list of params
     if print_table:
         df = read_params_list(params_list,print_table)
@@ -342,7 +371,7 @@ if __name__=="__main__":
     if not os.path.isdir(scrpath):
         print(f"Creating script path: {scrpath}")
         os.makedirs(scrpath)
-
+    
     #This version extracts fc and an separately
     #for k,params in enumerate(df["params"]):
     #    for param in params.split("/"):
@@ -360,15 +389,27 @@ if __name__=="__main__":
     #            output = os.path.join(mars_script_path,"forecast","_".join(["mars",out_type,param,levtype,origin,year+month+day1,year+month+day2])+".grb")
     #            write_retrieve_fc(dates,levtype,level,param,origin,output,mars_script)
 
-    #this version puts both fc and an in same file
-    df_sel = df[df.type=="fc"]  #just selecing fc here, since it is the same for analysis
-    for k,params in enumerate(df_sel["params"]):
-        for param in params.split("/"):
-            levtype = df_sel["leveltype"].values[k]
-            level = df_sel["levellist"].values[k]
-            #this is the output from the mars call. Writing it in separate directories
-            mars_script = os.path.join(mars_script_path,"scr","-".join(["mars_call",param,levtype,year+month+day1,year+month+day2])+".sh")
-            print(f"Doing param level leveltype: {param} {level} {levtype}")
-            print(f"mars script: {mars_script}")
-            output = os.path.join(mars_script_path,"_".join(["tmp",param,levtype,origin,year+month+day1,year+month+day2])+".grb")
-            write_retrieve(dates,levtype,level,param,origin,output,mars_script)
+    if mars_retrieve:
+        #this version puts both fc and an in same file
+        df_sel = df[df.type=="fc"]  #just selecing fc here, since it is the same for analysis
+        for k,params in enumerate(df_sel["params"]):
+            for param in params.split("/"):
+                levtype = df_sel["leveltype"].values[k]
+                level = df_sel["levellist"].values[k]
+                #this is the output from the mars call. Writing it in separate directories
+                mars_script = os.path.join(mars_script_path,"scr","-".join(["mars_call",param,levtype,year+month+day1,year+month+day2])+".sh")
+                print(f"Doing param level leveltype: {param} {level} {levtype}")
+                print(f"mars script: {mars_script}")
+                output = os.path.join(mars_script_path,"_".join(["tmp",param,levtype,origin,year+month+day1,year+month+day2])+".grb")
+                mars_retrieve_an_fc(dates,levtype,level,param,origin,output,mars_script)
+
+    if mars_stage:
+        df_sel = df[df.type=="fc"]  #just selecing fc here, since it is the same for analysis
+        for k,vals in enumerate(df_sel.values):
+            levtype = vals[0]
+            param = vals[2]
+            level = vals[3]
+            #levtype = "/".join([val for val in df_sel.leveltype.values[k]])
+            #level = "/".join([val for val in df_sel.levellist.values[k]])
+            mars_script = os.path.join(mars_script_path,"scr","-".join(["mars_stage",str(k),year+month+day1,year+month+day2])+".sh")
+            mars_stage_an_fc(dates,levtype,level,param,origin,mars_script)
