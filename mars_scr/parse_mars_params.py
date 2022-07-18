@@ -41,7 +41,7 @@ def read_params_list(input_file,print_table) -> pd.DataFrame:
     If print_table true it will print the table on the console
     """
     all_data=OrderedDict()
-    cols=["leveltype","type","params","levellist"]
+    cols=["type","params","leveltype","levellist","step"]
     table = Table(title="parameters")
     for col in cols:
         all_data[col]=[]
@@ -70,28 +70,36 @@ def read_params_list(input_file,print_table) -> pd.DataFrame:
             this_param=str_match[0].split("=")[1].strip()
             all_data["params"].append(this_param)
 
-            if "sfc" not in line:
+            if "sfc" in line:
+                this_llist = "None"
+            else:
                 str_match = list(filter(lambda x: 'levelist=' in x, split_line))
                 this_llist=str_match[0].split("=")[1].strip()
-                #this_llist = split_line[7].rstrip().split("=")[1]
-            else:
-                this_llist = "None"
             all_data["levellist"].append(this_llist)
-            if len(this_param) > 80:
+
+            if "step" in line:
+                str_match = list(filter(lambda x: 'step=' in x, split_line))
+                this_step=str_match[0].split("=")[1].strip()
+            else:    
+                this_step="0"
+            all_data["step"].append(this_step)
+            if len(this_param) > 80 and print_table:
                 print(f"Warning: {this_param} list too long to print on screen!")
-            table.add_row(f"{this_level}",f"{this_type}",f"{this_param}",f"{this_llist}")
+            table.add_row(f"{this_type}",f"{this_param}",f"{this_level}",f"{this_llist}",f"{this_step}")
     df = pd.DataFrame(all_data,columns=cols)
     if print_table:
         console=Console()
         console.print(table)
         #this just to print the list of sfc params, which is way too long
-        #print(df[df["leveltype"] == "sfc"].to_markdown())
-        #print(df.to_markdown())
+        print(df[df["leveltype"] == "sfc"].to_markdown())
+        print(df.to_markdown())
     return df
 
-def mars_retrieve_an_fc(dates,levtype,level,param,origin,output,mars_script):
+def mars_retrieve_an_fc(dates,levtype,level,param,step_fc,origin,output,mars_script):
     """
     This function retrieves both an and fc files in one call
+      step=1/2,
+
     """
     if levtype == "sfc":
         script = '''
@@ -103,7 +111,7 @@ retrieve,
   levtype='''+levtype+''',
   origin='''+origin+''',
   param='''+param+''',
-  step=1/2,
+  step='''+step_fc+''',
   stream=oper,
   time=0/to/21/by/3,
   type=fc,
@@ -131,7 +139,7 @@ retrieve,
   level='''+level+''',
   origin='''+origin+''',
   param='''+param+''',
-  step=1/2,
+  step='''+step_fc+''',
   stream=oper,
   time=0/to/21/by/3,
   type=fc,
@@ -159,6 +167,7 @@ EOF'''
         print(f"Error in mars call: {err}")
         print(f"{cmd} failed")
         mars_pull_done = False
+        sys.exit(1)
     if mars_pull_done:    
         #do the change in the grib file, delete the temporary file
         cmd = "grib_set -s type=fc "+output+" "+output.replace("tmp","mars")+"; rm "+output
@@ -293,7 +302,7 @@ stage,
 EOF'''
     with open(mars_script,"w") as f:
         f.write(script)
-    cmd = "bash "+mars_script
+    cmd = "bash "+mars_script + " > " + mars_script.replace(".sh",".log")
     try:
         ret=subprocess.check_output(cmd,shell=True)
     except subprocess.CalledProcessError as err:
@@ -391,25 +400,117 @@ if __name__=="__main__":
 
     if mars_retrieve:
         #this version puts both fc and an in same file
-        df_sel = df[df.type=="fc"]  #just selecing fc here, since it is the same for analysis
-        for k,params in enumerate(df_sel["params"]):
-            for param in params.split("/"):
-                levtype = df_sel["leveltype"].values[k]
-                level = df_sel["levellist"].values[k]
-                #this is the output from the mars call. Writing it in separate directories
-                mars_script = os.path.join(mars_script_path,"scr","-".join(["mars_call",param,levtype,year+month+day1,year+month+day2])+".sh")
-                print(f"Doing param level leveltype: {param} {level} {levtype}")
-                print(f"mars script: {mars_script}")
-                output = os.path.join(mars_script_path,"_".join(["tmp",param,levtype,origin,year+month+day1,year+month+day2])+".grb")
-                mars_retrieve_an_fc(dates,levtype,level,param,origin,output,mars_script)
+        #df_fc = df[df.type=="fc"] #sane number of lines for each but slightly different data
+        #df_an = df[df.type=="fc"] 
+        do_levels = ["hl","ml","pl","sfc"]
+        total_params=0
+        for levtype in do_levels:
+            df_sel = df[df["leveltype"] == levtype]
+
+            df_fc = df_sel[df_sel.type=="fc"]
+            #note: although the listing specifies steps like step=1/12/15/18/2/21/24/27/3/30/4/5/6/9
+            #this only works if I give step=1/2/3 max
+            #step_fc = df_fc["step"].values[0]
+            step_fc = "1/2" #1/2/3 does not always work!
+
+            df_an = df_sel[df_sel.type=="an"]
+
+            params_fc = df_fc["params"].values[0].split("/")
+            params_an = df_an["params"].values[0].split("/")
+            llist_fc = df_fc["levellist"].values[0].split("/")
+            llist_an = df_an["levellist"].values[0].split("/")
+            llist_fc.sort()
+            llist_an.sort()
+            #this was just to check number of levels. They are always the same
+            #if llist_fc == llist_an:
+            #    print(f"Sanity check: both an and fc have same number of levels in {levtype}")
+            #else:
+            #    print(f"WARNING: number of levels different for an and fc in {levtype}")
+            #print(f"levels for an in {levtype}: {llist_an}")
+            #print(f"levels for fc inf {levtype}: {llist_fc}")
+            print(f"params for an in {levtype}: {params_an}")
+            print(f"params for fc inf {levtype}: {params_fc}")
+            #check if the two lists are the same:
+            params_fc = [int(i) for i in params_fc]
+            params_an = [int(i) for i in params_an]
+            params_fc.sort()
+            params_an.sort()
+            if params_an == params_fc:
+                print(f"Both fc and an parameters are the same for leveltype: {levtype}")
+                print("Combining both calls for an and fc file in same script")
+                total_params+=len(params_fc)
+                for k,params in enumerate(df_sel["params"]):
+                    for param in params.split("/"):
+                        level = df_sel["levellist"].values[k]
+                        #this is the output from the mars call. Writing it in separate directories
+                        mars_script = os.path.join(mars_script_path,"scr","-".join(["mars_call_an-fc",param,levtype,year+month+day1,year+month+day2])+".sh")
+                        #the name of this file is temporary, will change to mars_an_fc... after extraction
+                        # from a grib_set operation in mars_retrieve_an_fc
+                        tmp_grib_out = os.path.join(mars_script_path,"_".join(["tmp_an-fc",param,levtype,origin,year+month+day1,year+month+day2])+".grb")
+                        print(f"Doing param-level-leveltype for an and fc: {param}-{level}-{levtype}")
+                        mars_retrieve_an_fc(dates,levtype,level,param,step_fc,origin,tmp_grib_out,mars_script)
+                print(f"Expect: {len(params_fc)} parameters in combined fc/an files")
+            else:    
+                print(f"fc and an parameters are not the same for leveltype: {levtype}")
+                print(f"Length of params for fc: {len(params_fc)}")
+                print(f"Length of params for an: {len(params_an)}")
+                diff_params=list(set(params_fc) ^ set(params_an))
+                diff_params.sort()
+                common_params = list(set(params_fc)&set(params_an))
+                common_params.sort()
+                print("Different parameters")
+                print(diff_params)
+                print(f"Common parameters: {len(common_params)}")
+                print(common_params)
+                params_only_fc = [str(i) for i in diff_params if i in params_fc]
+                params_only_an = [str(i) for i in diff_params if i in params_an]
+
+                print(f"Expect: {len(params_only_fc)} parameters from fc files")
+                print(f"Expect: {len(params_only_an)} parameters from an files")
+                total_params+=len(params_only_fc)
+                total_params+=len(params_only_an)
+                print(f"Only in an: {params_only_an}")
+                for k,params in enumerate(df_an["params"]):
+                    for param in params.split("/"):
+                        if param in params_only_an:
+                            level = df_an["levellist"].values[k]
+                            mars_script = os.path.join(mars_script_path,"scr","-".join(["mars_call_an",param,levtype,year+month+day1,year+month+day2])+".sh")
+                            #in this case I do not name them tmp, since there will not be any grib_set after the extraction
+                            grib_out = os.path.join(mars_script_path,"_".join(["mars_an",param,levtype,origin,year+month+day1,year+month+day2])+".grb")
+                            print(f"Doing param-level-leveltype for fc only: {param}-{level}-{levtype}")
+                            write_retrieve_an(dates,levtype,level,str(param),origin,grib_out,mars_script)
+
+                print(f"Only in fc: {params_only_fc}")
+                for k,params in enumerate(df_fc["params"]):
+                    for param in params.split("/"):
+                        if param in params_only_fc:
+                            level = df_fc["levellist"].values[k]
+                            mars_script = os.path.join(mars_script_path,"scr","-".join(["mars_call_fc",param,levtype,year+month+day1,year+month+day2])+".sh")
+                            #in this case I do not name them tmp, since there will not be any grib_set after the extraction
+                            grib_out = os.path.join(mars_script_path,"_".join(["mars_fc",param,levtype,origin,year+month+day1,year+month+day2])+".grb")
+                            print(f"Doing param-level-leveltype for fc only: {param}-{level}-{levtype}")
+                            write_retrieve_fc(dates,levtype,level,param,origin,grib_out,mars_script)
+
+        print(f">>>> Total number of files produced: {total_params} <<<<<<")
+        #for k,params in enumerate(df_sel["params"]):
+        #    for param in params.split("/"):
+        #        levtype = df["leveltype"].values[k]
+        #        level = df["levellist"].values[k]
+        #        #this is the output from the mars call. Writing it in separate directories
+        #        mars_script = os.path.join(mars_script_path,"scr","-".join(["mars_call",param,levtype,year+month+day1,year+month+day2])+".sh")
+        #        print(f"Doing param level leveltype: {param} {level} {levtype}")
+        #        print(f"mars script: {mars_script}")
+        #        output = os.path.join(mars_script_path,"_".join(["tmp",param,levtype,origin,year+month+day1,year+month+day2])+".grb")
+        #        mars_retrieve_an_fc(dates,levtype,level,param,step,origin,output,mars_script)
 
     if mars_stage:
-        df_sel = df[df.type=="fc"]  #just selecing fc here, since it is the same for analysis
+        #Index(['type', 'params', 'leveltype', 'levellist', 'step'], dtype='object')
+        df_sel = df[df.type=="fc"]  #just selecing fc here, since it is almost the same for analysis
         for k,vals in enumerate(df_sel.values):
-            levtype = vals[0]
-            param = vals[2]
+            levtype = vals[2]
+            param = vals[1]
             level = vals[3]
             #levtype = "/".join([val for val in df_sel.leveltype.values[k]])
             #level = "/".join([val for val in df_sel.levellist.values[k]])
-            mars_script = os.path.join(mars_script_path,"scr","-".join(["mars_stage",str(k),year+month+day1,year+month+day2])+".sh")
+            mars_script = os.path.join(mars_script_path,"scr","-".join(["mars_stage",levtype,year+month+day1,year+month+day2])+".sh")
             mars_stage_an_fc(dates,levtype,level,param,origin,mars_script)
