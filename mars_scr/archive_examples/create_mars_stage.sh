@@ -13,6 +13,12 @@ else
 	TODATE=$2
 	ORIGIN=$3
 fi
-MARSSCR=stage_mars_${FROMDATE}_${TODATE}_${ORIGIN}.sh
+
+DESTDIR=/ec/res4/scratch/nhd/mars-pull/$ORIGIN
+
+MARSSCR=$DESTDIR/stage_mars_${FROMDATE}_${TODATE}_${ORIGIN}.sh
 sed "s/{FROMDATE}/$FROMDATE/g;s/{TODATE}/$TODATE/g;s/{ORIGIN}/$ORIGIN/g"  $TEMPLATE > $MARSSCR
 chmod 755 $MARSSCR
+
+echo "Submitting $MARSSCR"
+sbatch $MARSSCR

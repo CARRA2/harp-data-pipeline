@@ -4,8 +4,7 @@
 counter=0
 YYYYMMDD=20210601
 ORIGIN=NO-AR-CW
-SCRDIR=/ec/res4/scratch/nhd/mars-pull/
-
+SUBMIT=1
 if [[ -z $y ]] && [[ -z $2 ]] && [[ -z $3 ]]; then
         echo "Please provide date and origin"
         echo "Example 20210601  NO-AR-CW"
@@ -16,10 +15,16 @@ else
 fi
 
 
+YYYY=`echo $YYYYMMDD | awk '{print substr($1,1,4)}'`
+MM=`echo $YYYYMMDD | awk '{print substr($1,5,2)}'`
+DD=`echo $YYYYMMDD | awk '{print substr($1,7,2)}'`
+DESTDIR=/ec/res4/scratch/nhd/mars-pull/$ORIGIN/${YYYY}/${MM}/${DD}
+[ ! -d $DESTDIR ] && mkdir -p $DESTDIR
+echo "Destination directory $DESTDIR"
 for FILE in `ls 2022*`; do
-   TARGETFILE=mars_$counter.grb
    HH=`echo $FILE | awk '{print substr($1,10,2)}'`
-   MARSSCR=mars_${YYYYMMDD}_${HH}.sh
+   [ ! -d $DESTDIR/$HH ] && mkdir -p $DESTDIR/$HH
+   MARSSCR=$DESTDIR/$HH/mars_${YYYYMMDD}_${HH}.sh
    #long awk that does the following:
    # 1. add "mars EOF <<" only in the first line
    # 2. print EOF only at the end 
@@ -43,6 +48,8 @@ SOL=SOL_${YYYYMMDD}
 # Do the target file replacement afterwards
 #for FILE in `ls mars_*`; do
 for HH in `seq -w 0 3 21`; do
+cd $DESTDIR/$HH
+[ ! -d $DESTDIR/$HH ] && mkdir -p $DESTDIR/$HH
 sed -i "14s/{TARGETFILE}/AN_${HL}_${HH}.grb/" mars_${YYYYMMDD}_${HH}.sh
 sed -i "27s/{TARGETFILE}/AN_${ML}_${HH}.grb/" mars_${YYYYMMDD}_${HH}.sh
 sed -i "40s/{TARGETFILE}/AN_${PL}_${HH}.grb/" mars_${YYYYMMDD}_${HH}.sh
@@ -55,7 +62,16 @@ sed -i "116s/{TARGETFILE}/FC_${SFC}_${HH}.grb/" mars_${YYYYMMDD}_${HH}.sh
 sed -i "129s/{TARGETFILE}/FC_${SOL}_${HH}.grb/" mars_${YYYYMMDD}_${HH}.sh
 done
 
-for FILE in `ls mars_{YYYYMMDD}*`; do
- sed '1 i\#!/usr/bin/env bash\' $FILE | sed '2 i\#SBATCH --job-name=mars_pull\' | sed '3 i\#SBATCH --output=mars_stage.%j.out\' | sed '4 i\#SBATCH --output=mars_stage.%j.out\' > tmp.txt
- mv tmp.txt $FILE	 
+#Add the header, submit slurm job
+for HH in `seq -w 0 3 21`; do
+#for FILE in `ls mars_${YYYYMMDD}*.sh`; do
+  cd $DESTDIR/$HH
+  FILE=mars_${YYYYMMDD}_${HH}.sh
+ sed '1 i\#!/usr/bin/env bash\' $FILE | sed '2 i\#SBATCH --job-name=mars_pull\' | sed '3 i\#SBATCH --output=mars_pull.%j.out\' | sed '4 i\#SBATCH --output=mars_pull.%j.out\' > tmp.txt
+ mv tmp.txt $FILE
+ if [ $SUBMIT == 1 ]; then
+   echo "Submitting script $FILE in $PWD"	 
+   sbatch $FILE
+ fi
 done
+
