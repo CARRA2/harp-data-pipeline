@@ -24,11 +24,29 @@ inside conda
 
 ## bashscripts
 Soren scripts to pull out data from mars and calculate the means.
-Idea is further extended in the `mars_scr` folder
-
+Idea is further extended in the `mars_scr` folder below
 
 ## mars_scr
-Scripts to extract the data from MARS
+Scripts to extract the data from MARS. The calls are based on examples
+from the production archiving (in files `20220415_??_archive`).
+-  `create_mars_stage.sh`
+   creates and submits a MARS script to do the staging for a given period and origin
+   Example: `./create_mars_stage.sh 20210601 20210630 NO-AR-CW`
+   Note that the working path is currently hard coded in the script
+
+-  `arxiv_ex_to_mars.sh`
+   creates and submits data extraction scripts from MARS for all the
+   variables in the examples in `20220415_??_archive`. It works for a given day
+   Example: `./create_mars_stage.sh 20210601 NO-AR-CW`
+   Note that the working path is currently hard coded in the script
+
+-  `call_split_grib_filter.py`
+   Splits the data extracted using `arxiv_ex_to_mars.sh` into separate
+   files for each variable and level type (producing 71 files).
+   The original files extracted in step 2 are deleted (but this can be controlled
+   by setting some extra flags in the script).
+   Example: `python call_split_grib_filter.py 20210601 data_path (without the date included)`
+
 
 ## means_scr
 Script to do the calculation of the mean
