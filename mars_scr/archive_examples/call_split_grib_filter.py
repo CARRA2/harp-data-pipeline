@@ -103,9 +103,9 @@ def combine_an_fc(do_path) -> None:
 
 if __name__ == "__main__":
     #these options just for testing the diff steps
-    #They will remain normally all true
-    merge_fields = False
-    extract_fields = False
+    #They will remain normally all True
+    merge_fields = True
+    extract_fields = True
     del_orig_files = True
     if len(sys.argv) == 1:
         print("Please provide date and outdir base path (WITHOUT THE DATE PART!)")
@@ -161,11 +161,6 @@ if __name__ == "__main__":
                             print(f"{param} ({type(param)}) not found in {grib_file}!")
                             with open("errors_filter_"+date+".txt","a+") as ferror:
                                 ferror.write(f"{outfile} missing!\n")
-                        #    if os.path.isfile(outfile):
-                        #    else:
-                        #        print(f"{outfile} does not exist!")
-                        #        with open("errors_filter_"+date+".txt","a+") as ferror:
-                        #            ferror.write(f"{outfile} missing!\n")
     #This loop will merge all the files which have common fields in AN/FC files
     if merge_fields:
         for cycle in all_fields.keys():

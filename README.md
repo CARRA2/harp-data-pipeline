@@ -21,3 +21,17 @@ conda activate py38
 Unload the environment before running ecflow,
 since otherwise it will try to call the ecflow installation
 inside conda
+
+## bashscripts
+Soren scripts to pull out data from mars and calculate the means.
+Idea is further extended in the `mars_scr` folder
+
+
+## mars_scr
+Scripts to extract the data from MARS
+
+## means_scr
+Script to do the calculation of the mean
+
+## cds_examples
+Example script to extract data from CDS (maybe not the same availability as in the MARS archive)
