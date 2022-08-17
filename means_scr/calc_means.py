@@ -8,8 +8,6 @@ import subprocess
 #this is the local binary of grib_mean
 GMBIN="/home/nhd/scripts/carra/carra_means/src/grib_mean.x"
 
-def get_step_time(ifile):
-    #Get the number of steps and times in 
 def calc_daily(data_path,ifile,ofile,ntime=8,nstep=3):
     """
     ntime: number of hours
@@ -18,7 +16,10 @@ def calc_daily(data_path,ifile,ofile,ntime=8,nstep=3):
     """
     #the grib_mean command does not seem to accept a long path
     #as output file, so I change to the local path and back
-    cmd = GMBIN + " -i " + ifile + " -o " + ofile + " -k time,step -n "+str(ntime*nstep) + " > " + ofile.replace(".grb",".log")
+    #cmd = GMBIN + " -i " + ifile + " -o " + ofile + " -k time,step -n "+str(ntime*nstep) + " > " + ofile.replace(".grb",".log")
+    # this command assumes each file for different time, and one
+    # variable per time with all steps in
+    cmd = GMBIN + " -i " + ifile + " -o " + ofile + " -k step  > " + ofile.replace(".grb",".log")
     cwd = os.getcwd()
     os.chdir(data_path)
     try:
@@ -72,6 +73,5 @@ if __name__=="__main__":
             #    mean_this_day = calc_daily(data_path,f,ofile)
             ifile = os.path.join(data_path,f)
             print(f"Doing {ifile}")
-            ifile = os.path.join(data_path,f)
             ofile = "DAILY-MEAN_"+f
-            calc_daily(data_path,ifile,ofile)
+            calc_daily(data_path,f,ofile)

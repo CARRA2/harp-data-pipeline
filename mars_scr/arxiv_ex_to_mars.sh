@@ -5,9 +5,12 @@ counter=0
 YYYYMMDD=20210601
 ORIGIN=NO-AR-CW
 SUBMIT=1
+BASEDIR=/ec/res4/scratch/nhd/mars-pull
+
 if [[ -z $y ]] && [[ -z $2 ]] && [[ -z $3 ]]; then
-        echo "Please provide date and origin"
+	echo "Please provide date and origin"
         echo "Example 20210601  NO-AR-CW"
+	echo "Note: path to store data hardcoded as $BASEDIR (further expanded with origin/yyyy/mm/dd/hh"
         exit 1
 else
         YYYYMMDD=$1
@@ -18,7 +21,7 @@ fi
 YYYY=`echo $YYYYMMDD | awk '{print substr($1,1,4)}'`
 MM=`echo $YYYYMMDD | awk '{print substr($1,5,2)}'`
 DD=`echo $YYYYMMDD | awk '{print substr($1,7,2)}'`
-DESTDIR=/ec/res4/scratch/nhd/mars-pull/$ORIGIN/${YYYY}/${MM}/${DD}
+DESTDIR=$BASEDIR/$ORIGIN/${YYYY}/${MM}/${DD}
 [ ! -d $DESTDIR ] && mkdir -p $DESTDIR
 echo "Destination directory $DESTDIR"
 for FILE in `ls 2022*`; do

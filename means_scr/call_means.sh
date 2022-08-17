@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-#SBATCH --error=/home/nhd/scripts/carra/carra_means/means_scr/log.err
-#SBATCH --output=/home/nhd/scripts/carra/carra_means/means_scr/log.out
+#SBATCH --error=log-means-%j.err
+#SBATCH --output=log-means-%j.out
 #SBATCH --job-name=calc_mean
 
+DAILY=1
+MONTHLY=0
 
-module load conda
-conda activate py38
 if [[ -z $1 ]]; then
   echo "Please provide path"
+  echo "ex: $SCRATCH/2021/06/01/00"
   exit 1
 else
   DATA_PATH=$1	
@@ -15,6 +16,10 @@ else
 fi
 
 
-#Call the data for the domain ORIGIN
-python calc_means.py -data_path $DATA_PATH -daily_mean
+module load conda
+conda activate py38
+#Calc daily mean for all files in path
+if [ $DAILY == 1 ]; then
+ python calc_means.py -data_path $DATA_PATH -daily_mean
+fi
 
