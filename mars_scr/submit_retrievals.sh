@@ -2,7 +2,7 @@
 # create templates from mars monthly templates
 # Uses the templates under mars_month_templates
 
-BASEDIR=$HOME/tmp
+BASEDIR=/ec/res4/scratch/nhd/mars-pull
 TEMPLATES=mars_month_templates
 
 if [[ -z $y ]] && [[ -z $2 ]] && [[ -z $3 ]]; then
@@ -47,5 +47,7 @@ HHHH=${HH}00
 echo "Destination directory $DESTDIR"
 for FILE in retrieve1.sh retrieve2.sh retrieve3.sh; do
 sed "s/{DATE1}/${DATE1}/g;s/{DATE2}/${DATE2}/g;s/{TIME}/${HHHH}/g;s/{HH}/${HH}/g;s/{YYYYMM}/${YYYYMM}/g;s/{DOMAIN}/${ORIGIN}/g" $TEMPLATES/$FILE > $DESTDIR/$FILE
-echo sbatch $TEMPLATES/$FILE
+cd $DESTDIR
+sbatch $FILE
+cd -
 done

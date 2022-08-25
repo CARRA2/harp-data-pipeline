@@ -85,5 +85,5 @@ if __name__=='__main__':
     
     print(f"Saving definition to file {suiteOut}")
     defs.save_as_defs(suiteOut)
-
-    create_directory_suite()
+    #TODO: create the directory structure
+    #create_directory_suite()
