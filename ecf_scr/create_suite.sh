@@ -8,6 +8,6 @@ echo "Creating definition file"
 source env.sh
 module load conda
 conda activate ec
-python ./create_suite.py
+python ./create_suite_example.py
 conda deactivate
 module unload conda

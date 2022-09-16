@@ -3,7 +3,7 @@ Extract all the paramers using grib copy
 The list of parameters is in the yml file
 in this directory (arxiv_fields.yml)
 For each init time (00-21, every 3h)
-there is different number of parameters available.
+there is a slightly different number of parameters available.
 
 """
 import os
