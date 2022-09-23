@@ -6,7 +6,7 @@ SCRDIR=/ec/res4/scratch/nhd/mars-pull/
 TEMPLATE=template_mars_stage.txt
 if [[ -z $y ]] && [[ -z $2 ]] && [[ -z $3 ]]; then
 	echo "Please provide initial, final date and origin"
-	echo "Example 20210601 20210630 NO-AR-CW"
+	echo "Example 20210601 20210630 no-ar-cw"
 	exit 1
 else
 	FROMDATE=$1

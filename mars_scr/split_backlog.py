@@ -15,9 +15,9 @@ import subprocess
 
 #list of levelType:i expected by different file types, to be
 #used in the grib_filter rule
-level_types = {"HL":103,"ML":105,"PL":100,"SFC":1,"SOL":151}
+level_types = {"hl":103,"ml":105,"pl":100,"sfc":1,"sol":151}
 
-#these parameters are found in the AN or FC files for SFC levels, but
+#these parameters are found in the an or fc files for sfc levels, but
 # the integer is not 1, as for the other fields. Hardcoding here
 # until I fix it
 #non_std_fields_sfc = ["151","165","166","167","207","260242","260260"]
@@ -57,8 +57,8 @@ def call_grib_filter(split_file,grib_file,outfile) -> None:
     else:
         return False
 def call_grib_set(grib_file) -> None:
-    #change the setting for all AN files    
-    cmd = "grib_set -s type=fc "+ grib_file + " tmp.grb"
+    #change the setting for all an files    
+    cmd = "grib_set -s type=fc "+ grib_file + " tmp.grb2"
     try:
         ret=subprocess.check_output(cmd,shell=True)
     except subprocess.CalledProcessError as err:
@@ -66,7 +66,7 @@ def call_grib_set(grib_file) -> None:
         print(f"{cmd} failed")
         sys.exit(1)
 
-    cmd = "mv tmp.grb "+ grib_file
+    cmd = "mv tmp.grb2 "+ grib_file
     try:
         ret=subprocess.check_output(cmd,shell=True)
     except subprocess.CalledProcessError as err:
@@ -76,21 +76,21 @@ def call_grib_set(grib_file) -> None:
 
 def combine_an_fc(do_path) -> None:
     from pathlib import Path
-    for an_file in Path(do_path).glob('AN*.grb'): 
+    for an_file in Path(do_path).glob('an*.grb2'): 
         #only do the files with pattern:
-        #AN/FC_LEVEL_PARAM_YYYYMMDD_HH.grb
+        #an/fc_LEVEL_PARAM_YYYYMMDD_HH.grb2
         bname = os.path.basename(an_file)
         if len(bname.split("_")) == 5:
             ltype = bname.split("_")[1]
             param = bname.split("_")[2]
             date = bname.split("_")[3]
-            cycle = bname.split("_")[4].replace(".grb","")
-            matching_file = "_".join(["FC",ltype,param,date,cycle])+".grb"
+            cycle = bname.split("_")[4].replace(".grb2","")
+            matching_file = "_".join(["fc",ltype,param,date,cycle])+".grb2"
             fc_file = os.path.join(do_path, matching_file)
             #print(fc_file)
             #If I find a matching file with the same parameter, do the merge
             if os.path.isfile(fc_file):
-                fname = "_".join([ltype,param,date,cycle])+".grb"
+                fname = "_".join([ltype,param,date,cycle])+".grb2"
                 merge_file = os.path.join(do_path,fname)
                 cmd = f"cat {an_file} {fc_file} > {merge_file}"
                 print(f"merging {bname} {matching_file} > {fname}")
@@ -125,8 +125,8 @@ if __name__ == "__main__":
     parser.add_argument('-date',metavar='Date to process', type=str, default=None, required=True)
     parser.add_argument('-cycles',metavar='cycles to process', type=str, 
                          default=None, required=True)
-    parser.add_argument('-ltypes',metavar='level types to process (ML,PL,etc)', type=str, default=None, required=True)
-    parser.add_argument('-ftypes',metavar='file types to process (FC or AN)', type=str, default=None, required=True)
+    parser.add_argument('-ltypes',metavar='level types to process (ml,pl,etc)', type=str, default=None, required=True)
+    parser.add_argument('-ftypes',metavar='file types to process (fc or an)', type=str, default=None, required=True)
     parser.add_argument('-bpath',metavar='basepath with the data (as well as dir with the data)', type=str, default=None, required=True)
 
     args = parser.parse_args()
@@ -136,38 +136,30 @@ if __name__ == "__main__":
     extract_fields = args.extract
     merge_fields = args.merge
     del_orig_files = args.clean
-
+    #decide below which cycles to process
     if args.cycles == "all": 
-        cycles = ["HH_"+str(i).zfill(2) for i in range(0,22,3)]
+        cycles = ["cy"+str(i).zfill(2) for i in range(0,22,3)]
     elif "," in args.cycles:
         cycles = args.cycles.split(",")
-        cycles = ["HH_"+str(i).zfill(2) for i in cycles]
+        cycles = ["cy"+str(i).zfill(2) for i in cycles]
     else:
-        cycles = ["HH_"+args.cycles]
-
+        cycles = ["cy"+args.cycles]
+    #decide below which level types to do
     if args.ltypes == "all": 
-        ltypes = ["HL","ML","PL","SFC","SOL"]
+        ltypes = ["hl","ml","pl","sfc","sol"]
     elif "," in args.ltypes:
         ltypes = args.ltypes.split(",")
     else:
         ltypes = [args.ltypes]
-
+    #decide below which archive types to process
     if args.ftypes == "all": 
-        ftypes = ["AN","FC"]
+        ftypes = ["an","fc"]
     elif "," in args.ftypes:
         ftypes = args.ftypes.split(",")
     else:
         ftypes = [args.ftypes]
 
 
-    #if len(sys.argv) == 1:
-    #    print("Please provide date and outdir base path (WITHOUT THE DATE PART!)")
-    #    print("WARNING: crude, sys.argv-based CLI, so be careful with parameter order!")
-    #    print(f"Example: 20210601 $SCRATH")
-    #    sys.exit(1)
-    #else:
-    #    date = sys.argv[1] #"20210601"
-    #    bpath = sys.argv[2]
     yyyy = date[0:4]
     mm = date[4:6]
     if len(date) == 6: # date in YYYYMMDD format, hence day
@@ -186,20 +178,20 @@ if __name__ == "__main__":
     # extracted by the scripts generated by arxiv_ex_to_mars.sh
     if extract_fields:
         for cycle in cycles: #all_fields.keys():
-            this_cycle = cycle.replace("HH_","")
+            this_cycle = cycle.replace("cy_","")
             for ftype in ftypes: #all_fields[cycle]:
                 for ltype in ltypes: #all_fields[cycle][ftype].keys():
-                    grib_file = os.path.join(outdir,this_cycle,"_".join([ftype,ltype,date,this_cycle])+".grb")
-                    #print(all_fields[cycle][ftype][ltype]["PARAM"])
-                    if "/" in str(all_fields[cycle][ftype][ltype]["PARAM"]):
-                        params = all_fields[cycle][ftype][ltype]["PARAM"].split("/")
+                    grib_file = os.path.join(outdir,this_cycle,"_".join([ftype,ltype,date,this_cycle])+".grb2")
+                    #print(all_fields[cycle][ftype][ltype]["param"])
+                    if "/" in str(all_fields[cycle][ftype][ltype]["param"]):
+                        params = all_fields[cycle][ftype][ltype]["param"].split("/")
                     else:
-                        params = [str(all_fields[cycle][ftype][ltype]["PARAM"])] #only one param in this case
+                        params = [str(all_fields[cycle][ftype][ltype]["param"])] #only one param in this case
                     for param in params:
                         level_int = level_types[ltype]
-                        outfile = os.path.join(outdir,this_cycle,"_".join([ftype,ltype,param,date,this_cycle])+".grb")
+                        outfile = os.path.join(outdir,this_cycle,"_".join([ftype,ltype,param,date,this_cycle])+".grb2")
                         split_file = "split_rule" #"_".join([ftype,ltype,param,date])
-                        #for some fields in SFC files no data was produced, since the integer
+                        #for some fields in sfc files no data was produced, since the integer
                         #identifying sfc level was not the 1 expected
                         if param in non_std_sfc_levels.keys():
                             print(f"Using different building rule with {param} in {ftype} with leveltype {ltype}")
@@ -209,8 +201,8 @@ if __name__ == "__main__":
                         print(f"Extracting {param} from {grib_file}")
                         field_extracted = call_grib_filter(split_file,grib_file,outfile)
 
-                        if field_extracted and ftype == "AN":
-                            #This part changes the type of all AN files to "type=fc", so it all
+                        if field_extracted and ftype == "an":
+                            #This part changes the type of all an files to "type=fc", so it all
                             # matches when being used by grib_mean
                             print(f"Doing grib_set in {outfile}")
                             call_grib_set(outfile)
@@ -218,20 +210,20 @@ if __name__ == "__main__":
                             print(f"{param} ({type(param)}) not found in {grib_file}!")
                             with open("errors_filter_"+date+".txt","a+") as ferror:
                                 ferror.write(f"{outfile} missing!\n")
-    #This loop will merge all the files which have common fields in AN/FC files
+    #This loop will merge all the files which have common fields in an/fc files
     if merge_fields:
         for cycle in cycles: #all_fields.keys():
-            this_cycle = cycle.replace("HH_","")
+            this_cycle = cycle.replace("cy_","")
             do_path = os.path.join(outdir,this_cycle)
             combine_an_fc(do_path)
 
     #delete original files
     if del_orig_files:
         for cycle in cycles: #all_fields.keys():
-            this_cycle = cycle.replace("HH_","")
+            this_cycle = cycle.replace("cy_","")
             for ftype in ftypes: # all_fields[cycle]:
                 for ltype in ltypes: #all_fields[cycle][ftype].keys():
-                    grib_file = os.path.join(outdir,this_cycle,"_".join([ftype,ltype,date,this_cycle])+".grb")
+                    grib_file = os.path.join(outdir,this_cycle,"_".join([ftype,ltype,date,this_cycle])+".grb2")
                     if os.path.isfile(grib_file):
                         print(f"Deleting {grib_file}")
                         os.remove(grib_file)
