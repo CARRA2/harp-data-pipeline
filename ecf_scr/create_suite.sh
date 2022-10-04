@@ -5,7 +5,7 @@
 # just because the python3 installation does not include ecflow!
 # Do not mix with the ecflow modules
 echo "Creating definition file"
-source env.sh
+source env_ecf.sh
 module load conda
 conda activate ec
 #python ./create_suite_example.py

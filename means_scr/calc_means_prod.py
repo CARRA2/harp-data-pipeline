@@ -48,7 +48,7 @@ def prepare_input_an_fc(grib_file:str,data_path:str,param:int,ltype:int) -> str:
         os.remove(fc_out)
     return merge_file
 
-def calc_daily_non_accum(data_path:str,date:str, hh:str,
+def calc_daily_non_accum(data_path:str,date:str, cycle:str,
                params:list,ltype:str,
                merge:bool,ntime=8,nstep=3) -> None:
     """
@@ -72,7 +72,7 @@ def calc_daily_non_accum(data_path:str,date:str, hh:str,
         if merge:
             for param in params:
                 ifile = prepare_input_an_fc(os.path.join(data_path,f),data_path,param,ltype)
-                ofile = os.path.join(out_path,".".join(["day_mean",param,date,hh.zfill(4),ltype])+".grib2")
+                ofile = os.path.join(out_path,".".join(["day_mean",param,date,cycle.zfill(4),ltype])+".grib2")
                 cmd = GMBIN + " -i " + ifile + " -o " + ofile + " -k step  > " + ofile.replace(".grib2",".log")
                 cwd = os.getcwd() #save current path
                 os.chdir(data_path)
@@ -103,37 +103,52 @@ if __name__=="__main__":
     parser.add_argument('-day',action='store_true') # set to false by default. If given, print params on screen
     parser.add_argument('-mon',action='store_true') # set to false by default. If given, do the mars staging part
     parser.add_argument('-accum',action='store_true') # set to false by default. If given, do the mars staging part
+    parser.add_argument('-synop',action='store_true') # set to false by default. If given, do the mars staging part
     parser.add_argument('-hm_home',metavar='Path for the data', type=str, default=None, required=True)
     parser.add_argument('-dtg',metavar='DTG in format YYYYMMDDHH', type=str, default=None, required=True)
     parser.add_argument('-stream',metavar='stream name (ie, carra_NE_TU,IGB)', type=str, default=None, required=True)
     parser.add_argument('-ltype',metavar='parameter type (sfc,ml,hl,pl,or sol)', type=str, default=None, required=True)
 
-
+    #cli processing
     args = parser.parse_args()
     hm_home = args.hm_home
-    daily_mean = args.day
+    day_mean = args.day
     month_mean = args.mon
     stream = args.stream
     ltype = args.ltype
     dtg = args.dtg
     conf = archive_conf.yaml
     accum = args.accum
-    if daily_mean:
-        hh = dtg[8:10]
-        date = dtg[0:8]
-        dtg_str = date + "_" + hh
-        data_path = os.path.join(hm_home,stream,dtg_str,"carra_grib2")
-        params_an = conf["cy"+hh]["an"][ltype]["param"].split("/")
-        params_fc = conf["cy"+hh]["fc"][ltype]["param"].split("/")
-        params_common = list(set(params_an) & set(params_fc))
-        params_fc_only = list(set(params_fc) - set(params_an)) #params unique to fc
-        params_an_only = list(set(params_an) - set(params_fc)) #params unique to an
-        #this just for debugging for the moment. It should find differences only in sfc files
-        print(f"Parameters only available in the fc files: {params_fc_only}")
-        print(f"Parameters only available in the an files: {params_an_only}")
-        if accum:
-            print("Doing accumulated parameters")
-            print("COMING SOON")
+    synop = args.synop
+    data_path = os.path.join(hm_home,stream,dtg_str,"carra_grib2")
+
+    #select list of parameters, decide if common or not common (meaning common to an and fc)
+    cycle = dtg[8:10] #cycle
+    date = dtg[0:8]
+    dtg_str = date + "_" + cycle
+    params_an = conf["cy"+cycle]["an"][ltype]["param"].split("/")
+    params_fc = conf["cy"+cycle]["fc"][ltype]["param"].split("/")
+    params_common = list(set(params_an) & set(params_fc))
+    params_fc_only = list(set(params_fc) - set(params_an)) #params unique to fc
+    params_an_only = list(set(params_an) - set(params_fc)) #params unique to an
+    #this just for debugging for the moment. It should find differences only in sfc files
+    print(f"Parameters only available in the fc files: {params_fc_only}")
+    print(f"Parameters only available in the an files: {params_an_only}")
+    
+    if day_mean and not accum:
+        #only sfc levels have a few parameters not common to both an and fc files
+        if ltype == "sfc":
+            calc_daily_non_accum(data_path,date,cycle,params_fc_only,ltype,False)
+            calc_daily_non_accum(data_path,date,cycle,params_an_only,ltype,False)
         else:    
-            print("Doing non-accumulated parameters")
-            calc_daily_non_accum(data_path,date,hh,params_common,ltype,True)
+            calc_daily_non_accum(data_path,date,cycle,params_common,ltype,True)
+
+    if day_mean and accum:
+        if ltype == "sfc":
+            calc_daily_accum(data_path,date,cycle,params_fc_only,ltype,False)
+            calc_daily_accum(data_path,date,cycle,params_an_only,ltype,False)
+        else:    
+            calc_daily_accum(data_path,date,cycle,params_common,ltype,True)
+
+    #if month_mean:
+    #    do_month(dtg,params_common,data_path,accum,synop_accum)

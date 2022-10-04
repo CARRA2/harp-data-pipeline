@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-source env.sh
+source env_ecf.sh
 DEF=/home/nhd/scripts/carra/carra_means/ecf_scr/suiteMeans.def
 SUITE=suiteMeans
 

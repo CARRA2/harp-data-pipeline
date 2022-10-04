@@ -51,13 +51,16 @@ if __name__=='__main__':
         #                     daily means (2 tasks): calc daily mean
         #                    mars_split (2 tasks)
         print(f"Creating production suite")
-        families = ["carra_grib2_split","daily_means","monthly_means"]
+        #families = ["carra_grib2_split","daily_means","monthly_means"]
+        families = ["daily_means","monthly_means"]
         defs = ecf.Defs(
                 ecf.Suite(suiteName,
                     ecf.Edit(ECF_INCLUDE=ECF["include"], ECF_HOME=ECF["home"], ECF_HOST=ECF["host"], ECF_PORT=ECF["port"]),
-                    ecfams.create_1fam_1tas('carra_grib2_split', 'split'),
-                    ecfams.create_1fam_2tas('daily_means', 'calc_daily_means', 'prep_synoptic_means'),
-                    ecfams.create_1fam_2tas('monthly_means', 'calc_monthly_means', 'calc_synoptic_means'),
+                    ecfams.create_1fam_1tas('daily_means', 'calc_daily_means'),
+                    ecfams.create_1fam_2tas('monthly_means', 'calc_monthly_means', 'calc_synoptic_means')
+                    #ecfams.create_1fam_1tas('carra_grib2_split', 'split'),
+                    #ecfams.create_1fam_2tas('daily_means', 'calc_daily_means', 'prep_synoptic_means'),
+                    #ecfams.create_1fam_2tas('monthly_means', 'calc_monthly_means', 'calc_synoptic_means'),
                     )
                 )
     elif args.backlog:
