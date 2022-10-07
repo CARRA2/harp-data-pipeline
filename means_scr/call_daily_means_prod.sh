@@ -1,10 +1,20 @@
-#!/usr/bin/env bash
+#!/bin/bash
+#SBATCH --job-name=%ECF_JOB%
 #SBATCH --qos=%QUEUE%
-#SBATCH --job-name=%TASK%_%FAMILY1:NOT_DEF%
-#SBATCH --account=%ACCOUNT%
 #SBATCH --output=%ECF_JOBOUT%
 #SBATCH --error=%ECF_JOBOUT%
-#SBATCH --time=%RQ_TIME%
+
+
+##SBATCH --job-name=calc_mean
+##SBATCH --qos=nf
+##SBATCH --error=log-means-%j.err
+##SBATCH --output=log-means-%j.out
+##SBATCH --qos=%QUEUE%
+##SBATCH --job-name=%TASK%_%FAMILY1:NOT_DEF%
+##SBATCH --account=%ACCOUNT%
+##SBATCH --output=%ECF_JOBOUT%
+##SBATCH --error=%ECF_JOBOUT%
+##SBATCH --time=%RQ_TIME%
 
 #source /etc/profile
 #module ()
@@ -48,15 +58,15 @@ count_lines()
 DATA_PATH=/ec/res4/scratch/nhd/carra_tu_mock_data/hm_home
 STREAM=carra_NE_TU
 DTG=2022063000
-if [[ -z $1 ]] && [[ -z $2 ]] && [[ -z $3 ]] && [[ -z $4]] ; then
-  echo "Provide DTG, STREAM, HM_HOME path and the path of the git repo"
-  exit 1
-else
-  DTG=$1
-  STREAM=$2
-  DATA_PATH=$3
-  GITREPO=$4
-fi
+#if [[ -z $1 ]] && [[ -z $2 ]] && [[ -z $3 ]] && [[ -z $4]] ; then
+#  echo "Provide DTG, STREAM, HM_HOME path and the path of the git repo"
+#  exit 1
+#else
+#  DTG=$1
+#  STREAM=$2
+#  DATA_PATH=$3
+#  GITREPO=$4
+#fi
 
 
 DATE=`echo $DTG | awk '{print substr($1,1,8)}'`

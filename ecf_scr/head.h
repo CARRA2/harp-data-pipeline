@@ -47,12 +47,11 @@ export ECF_NAME=%ECF_NAME%    # The name of this current task
 export ECF_PASS=%ECF_PASS%    # A unique password
 export ECF_TRYNO=%ECF_TRYNO%  # Current try number of the task
 export ECF_RID=${SLURM_JOB_ID:-$$}
-
-#module load ecflow/%ECF_VERSION%
-
+export TROIKA=/usr/local/bin/troika
+module load ecflow #/%ECF_VERSION%
+export SCHOST=hpc
 # Tell ecFlow we have started
 ecflow_client --init=$ECF_RID
-
 ## This part is to test the paths set in the Harmonie run
 # The WRK variable in the run is set to the hm_home (I think)
 # DTG is also set in the run
@@ -61,6 +60,8 @@ export PATH_DAY_MEANS=$WRK/carra_grib2 # output grib2 dir
 export GITREPO=/home/nhd/scripts/carra/carra_means
 export DTG=20220630
 
+export ECF_JOB=test
+#export ECF_JOBOUT=$GITREPO/test.log
 
 #export MODULEPATH=/usr/local/apps/modulefiles/lmod/prgenvs:/usr/local/apps/modulefiles/lmod/core:/usr/local/apps/modulefiles/lmod/compilers:/usr/local/apps/modulefiles/lmod/flavours/gnu/8.4
 #export LMOD_PACKAGE_PATH=/usr/local/apps/modulefiles/share/
