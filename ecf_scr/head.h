@@ -55,12 +55,12 @@ ecflow_client --init=$ECF_RID
 ## This part is to test the paths set in the Harmonie run
 # The WRK variable in the run is set to the hm_home (I think)
 # DTG is also set in the run
-export WRK=/ec/res4/scratch/nhd/carra_tu_mock_data/hm_home/
+export WRK=/ec/res4/scratch/nhd/carra_tu_mock_data/hm_home
 export PATH_DAY_MEANS=$WRK/carra_grib2 # output grib2 dir
 export GITREPO=/home/nhd/scripts/carra/carra_means
-export DTG=20220630
+export DTG=2022063000
 
-export ECF_JOB=test
+#export ECF_JOB=test
 #export ECF_JOBOUT=$GITREPO/test.log
 
 #export MODULEPATH=/usr/local/apps/modulefiles/lmod/prgenvs:/usr/local/apps/modulefiles/lmod/core:/usr/local/apps/modulefiles/lmod/compilers:/usr/local/apps/modulefiles/lmod/flavours/gnu/8.4

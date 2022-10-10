@@ -58,23 +58,24 @@ count_lines()
 DATA_PATH=/ec/res4/scratch/nhd/carra_tu_mock_data/hm_home
 STREAM=carra_NE_TU
 DTG=2022063000
-#if [[ -z $1 ]] && [[ -z $2 ]] && [[ -z $3 ]] && [[ -z $4]] ; then
-#  echo "Provide DTG, STREAM, HM_HOME path and the path of the git repo"
-#  exit 1
-#else
-#  DTG=$1
-#  STREAM=$2
-#  DATA_PATH=$3
-#  GITREPO=$4
-#fi
+
+if [[ -z $1 ]] && [[ -z $2 ]] && [[ -z $3 ]] && [[ -z $4 ]] ; then
+  echo "Provide DTG, STREAM, HM_HOME path and the path of the git repo"
+  exit 1
+else
+  DTG=$1
+  STREAM=$2
+  DATA_PATH=$3
+  GITREPO=$4
+fi
 
 
 DATE=`echo $DTG | awk '{print substr($1,1,8)}'`
 HH=`echo $DTG | awk '{print substr($1,9,10)}'`
 DTG_STR=${DATE}_${HH}
 OUTPATH=$DATA_PATH/$STREAM/$DTG_STR/carra_daily_means
-
-cd $GITREPO
+source $GITREPO/env.sh #to load the config file 
+cd $GITREPO/means_scr
 echo "Checking git repo: $GITREPO"
 echo "Checking local path: $PWD"
 

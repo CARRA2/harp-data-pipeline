@@ -120,12 +120,13 @@ if __name__=="__main__":
     conf = archive_conf.yaml
     accum = args.accum
     synop = args.synop
-    data_path = os.path.join(hm_home,stream,dtg_str,"carra_grib2")
 
     #select list of parameters, decide if common or not common (meaning common to an and fc)
     cycle = dtg[8:10] #cycle
     date = dtg[0:8]
     dtg_str = date + "_" + cycle
+    data_path = os.path.join(hm_home,stream,dtg_str,"carra_grib2")
+    print(f"Cycle in {dtg}: {cycle}")
     params_an = conf["cy"+cycle]["an"][ltype]["param"].split("/")
     params_fc = conf["cy"+cycle]["fc"][ltype]["param"].split("/")
     params_common = list(set(params_an) & set(params_fc))
