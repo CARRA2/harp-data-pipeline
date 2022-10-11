@@ -1,0 +1,4 @@
+%include "../../sbatch.h"
+%include "../../head.h"
+echo "MARS archive daily mean"
+%include "../../tail.h"

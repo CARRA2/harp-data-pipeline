@@ -1,0 +1,16 @@
+%include "../../sbatch.h"
+%include "../../head.h"
+echo "Daily means"
+echo "Calling means for carra_NE_TU"
+echo "Checking params from ecf file: $GITREPO $DTG $WRK"
+$GITREPO/means_scr/call_daily_means_prod.sh $DTG carra_NE_TU $WRK $GITREPO
+#export ECF_JOB=${GITREPO}/means_scr/call_daily_means_prod.sh
+#export ECF_JOBOUT=${GITREPO}/means_scr/means.log
+#sbatch $GITREPO/means_scr/call_daily_means_prod.sh $DTG carra_NE_TU $PATH_DAY_MEANS
+#this one does not work, hardcoding values in script
+#ssh aa-batch 'ecsbatch ${GITREPO}/means_scr/call_daily_means_prod.sh ${DTG} carra_NE_TU ${PATH_DAY_MEANS}'
+#ssh aa-batch "ecsbatch ${GITREPO}/means_scr/call_daily_means_prod.sh"
+#echo "Calling means for carra_IGB_TU"
+#ssh aa-batch 'ecsbatch ${GITREPO}/means_scr/call_daily_means_prod.sh ${DTG} carra_IGB_TU ${PATH_DAY_MEANS'
+#$GITREPO/means_scr/call_daily_means_prod.sh $DTG carra_IGB_TU $PATH_DAY_MEANS
+%include "../../tail.h"

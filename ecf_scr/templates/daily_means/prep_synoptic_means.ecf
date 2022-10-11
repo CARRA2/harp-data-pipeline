@@ -1,0 +1,5 @@
+%include "../../sbatch.h"
+%include "../../head.h"
+echo "Prepare synoptic means step"
+echo "Calling python script from this part"
+%include "../../tail.h"

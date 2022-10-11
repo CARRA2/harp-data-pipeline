@@ -1,0 +1,4 @@
+%include "../../head.h"
+echo "Synoptic means step"
+echo "Calling python script from this part"
+%include "../../tail.h"

@@ -28,7 +28,7 @@ def create_ecf_def(suiteName:str,
                              ECF_STATUS_CMD = "/usr/local/bin/troika monitor %SCHOST% %ECF_JOB%",
                              ECF_INCLUDE=ECF["include"], ECF_HOME=ECF["home"], 
                              ECF_HOST=ECF["host"], ECF_PORT=ECF["port"]),
-                    ecfams.create_1fam_1tas('daily_means', 'calc_daily_means'),
+                    ecfams.create_1fam_2tas('daily_means', 'calc_daily_means',"prep_synoptic_means"),
                     ecfams.create_1fam_2tas('monthly_means', 'calc_monthly_means', 'calc_synoptic_means')
                     )
                     )
