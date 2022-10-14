@@ -1,3 +1,4 @@
+%include "../../sbatch.h"
 %include "../../head.h"
 echo "MARS stage step 1"
 mars << EOF

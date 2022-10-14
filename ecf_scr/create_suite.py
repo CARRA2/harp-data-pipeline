@@ -8,8 +8,39 @@ import ecflow as ecf
 import ecf_families as ecfams
 from collections import OrderedDict
 import shutil
+def create_ecf_def_back(suiteName:str,
+                   ECF:dict) -> ecf.Defs:
+    """
+    Setup the ecflow definitions in   the standard way
+        defs = ecf.Defs(
+            ecf.Suite(suiteName,
+                ecf.Edit(ECF_INCLUDE=ECF["include"], ECF_HOME=ECF["home"], ECF_HOST=ECF["host"], ECF_PORT=ECF["port"]),
+                ecfams.create_1fam_3tas('mars_stage', 'stage1', 'stage2','stage3'),
+                ecfams.create_1fam_2tas('mars_retrieve', 'retrieve1', 'retrieve2','retrieve3'),
+                ecfams.create_1fam_2tas('mars_split', 'split1', 'split2')
+                )
+                )
 
-def create_ecf_def(suiteName:str,
+    """
+    print("Using troika setup for definitions")
+    defs = ecf.Defs(
+                ecf.Suite(suiteName,
+                ecf.Edit(QUEUE = "nf", SCHOST="hpc",
+                         ECF_JOB_CMD = "/usr/local/bin/troika submit -o %ECF_JOBOUT% %SCHOST% %ECF_JOB%",
+                         ECF_KILL_CMD = "/usr/local/bin/troika kill %SCHOST% %ECF_JOB%",
+                         ECF_STATUS_CMD = "/usr/local/bin/troika monitor %SCHOST% %ECF_JOB%",
+                         ECF_INCLUDE=ECF["include"], ECF_HOME=ECF["home"], 
+                         ECF_HOST=ECF["host"], ECF_PORT=ECF["port"]),
+                #ecfams.create_1fam_3tas('mars_stage', 'stage1', 'stage2','stage3'),
+                #ecfams.create_1fam_3tas('mars_retrieve', 'retrieve1', 'retrieve2','retrieve3'),
+                ecfams.create_1fam_2tas('daily_means', 'calc_daily_means','prep_synoptic_means'),
+                ecfams.create_1fam_2tas('monthly_means', 'calc_monthly_means', 'calc_synoptic_means'),
+                ecfams.create_1fam_2tas('mars_archive', 'archive_daily', 'archive_monthly')
+                )
+                )
+    return defs 
+
+def create_ecf_def_prod(suiteName:str,
                    ECF:dict,
                    use_troika:bool) -> ecf.Defs:
     """
@@ -20,7 +51,6 @@ def create_ecf_def(suiteName:str,
     if use_troika:
         print("Using troika setup for definitions")
         defs = ecf.Defs(
-                    #version from dude
                     ecf.Suite(suiteName,
                     ecf.Edit(QUEUE = "nf", SCHOST="hpc",
                              ECF_JOB_CMD = "/usr/local/bin/troika submit -o %ECF_JOBOUT% %SCHOST% %ECF_JOB%",
@@ -29,21 +59,10 @@ def create_ecf_def(suiteName:str,
                              ECF_INCLUDE=ECF["include"], ECF_HOME=ECF["home"], 
                              ECF_HOST=ECF["host"], ECF_PORT=ECF["port"]),
                     ecfams.create_1fam_2tas('daily_means', 'calc_daily_means',"prep_synoptic_means"),
-                    ecfams.create_1fam_2tas('monthly_means', 'calc_monthly_means', 'calc_synoptic_means')
+                    ecfams.create_1fam_2tas('monthly_means', 'calc_monthly_means', 'calc_synoptic_means'),
+                    ecfams.create_1fam_2tas('mars_archive', 'archive_daily', 'archive_monthly')
                     )
                     )
-                    # my old version
-                    #ecf.Suite(suiteName,
-                    #ecf.Edit(QUEUE = "nf", SCHOST="hpc",
-                    #         ECF_JOB_CMD = "troika -l %ECF_HOME%/troika.log submit -o %ECF_JOBOUT% %SCHOST% %ECF_JOB%",
-                    #         ECF_KILL_CMD = "ECF_KILL_CMD troika kill %SCHOST% %ECF_JOB%",
-                    #         ECF_STATUS_CMD = "ECF_STATUS_CMD troika monitor %SCHOST% %ECF_JOB%",
-                    #         ECF_INCLUDE=ECF["include"], ECF_HOME=ECF["home"], 
-                    #         ECF_HOST=ECF["host"], ECF_PORT=ECF["port"]),
-                    #ecfams.create_1fam_1tas('daily_means', 'calc_daily_means'),
-                    #ecfams.create_1fam_2tas('monthly_means', 'calc_monthly_means', 'calc_synoptic_means')
-                    #)
-                    #)
     else:    
         print("Using standard setup for definitions")
         defs = ecf.Defs(
@@ -100,29 +119,24 @@ if __name__=='__main__':
         #                     daily means (2 tasks): calc daily mean
         #                    mars_split (2 tasks)
         print(f"Creating production suite")
-        families = ["daily_means","monthly_means"]
-        defs = create_ecf_def(suiteName,ECF,use_troika)
-        #defs = ecf.Defs(
-        #        ecf.Suite(suiteName,
-        #            ecf.Edit(ECF_INCLUDE=ECF["include"], ECF_HOME=ECF["home"], ECF_HOST=ECF["host"], ECF_PORT=ECF["port"]),
-        #            ecfams.create_1fam_1tas('daily_means', 'calc_daily_means'),
-        #            ecfams.create_1fam_2tas('monthly_means', 'calc_monthly_means', 'calc_synoptic_means')
-        #            )
-        #        )
+        families = ["daily_means","monthly_means","mars_archive"]
+        defs = create_ecf_def_prod(suiteName,ECF,use_troika)
     elif args.backlog:
         #Creates 3 families: mars_stage (3 tasks), 
         #                    mars_retrieve (3 tasks)
         #                    mars_split (2 tasks)
         print(f"Creating backlog suite")
-        families = ["mars_stage","mars_retrieve","mars_split"]
-        defs = ecf.Defs(
-            ecf.Suite(suiteName,
-                ecf.Edit(ECF_INCLUDE=ECF["include"], ECF_HOME=ECF["home"], ECF_HOST=ECF["host"], ECF_PORT=ECF["port"]),
-                ecfams.create_1fam_3tas('mars_stage', 'stage1', 'stage2','stage3'),
-                ecfams.create_1fam_2tas('mars_retrieve', 'retrieve1', 'retrieve2','retrieve3'),
-                ecfams.create_1fam_2tas('mars_split', 'split1', 'split2')
-                )
-                )
+        #families = ["mars_stage","mars_retrieve","mars_split"]
+        families = ["mars_stage","mars_retrieve","daily_means","monthly_means","mars_archive"]
+        defs = create_ecf_def_back(suiteName,ECF)
+        #defs = ecf.Defs(
+        #    ecf.Suite(suiteName,
+        #        ecf.Edit(ECF_INCLUDE=ECF["include"], ECF_HOME=ECF["home"], ECF_HOST=ECF["host"], ECF_PORT=ECF["port"]),
+        #        ecfams.create_1fam_3tas('mars_stage', 'stage1', 'stage2','stage3'),
+        #        ecfams.create_1fam_2tas('mars_retrieve', 'retrieve1', 'retrieve2','retrieve3'),
+        #        ecfams.create_1fam_2tas('mars_split', 'split1', 'split2')
+        #        )
+        #        )
 
     else:
         print("Doing nothing")

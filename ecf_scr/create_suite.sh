@@ -17,6 +17,11 @@ conda activate ec
 echo "Deleting previous suite $SUITE"
 rm -rf ./$SUITE
 #python ./create_suite_example.py
-python ./create_suite.py  -suite $SUITE -prod -use_troika
+
+#For production
+#python ./create_suite.py  -suite $SUITE -prod -use_troika
+
+# For backlog
+python ./create_suite.py  -suite $SUITE -back
 conda deactivate
 module unload conda
