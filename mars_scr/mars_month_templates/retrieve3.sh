@@ -15,7 +15,7 @@ mars << EOF
     LEVTYPE    = SOL,
     TYPE       = AN,
     STREAM     = OPER,
-    TARGET  =  AN_SOL_{YYYYMM}_{HH}.grb
+    TARGET  =  AN_SOL_[PARAM]_{YYYYMM}_{HH}.grb
 
 retrieve,
     DATE       = {DATE1}/TO/{DATE2},
@@ -29,6 +29,6 @@ retrieve,
     LEVTYPE    = SOL,
     TYPE       = FC,
     STREAM     = OPER,
-    TARGET  =  FC_SOL_{YYYYMM}_{HH}.grb
+    TARGET  =  FC_SOL_[PARAM]_{YYYYMM}_{HH}.grb
 
 EOF

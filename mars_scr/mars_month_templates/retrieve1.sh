@@ -15,7 +15,7 @@ mars << EOF
     LEVTYPE    = HL,
     TYPE       = AN,
     STREAM     = OPER,
-    TARGET  =  AN_HL_{YYYYMM}_{HH}.grb
+    TARGET  =  AN_HL_[PARAM]_{YYYYMM}_{HH}.grb
 
  retrieve,
     DATE       = {DATE1}/TO/{DATE2},
@@ -28,7 +28,7 @@ mars << EOF
     LEVTYPE    = ML,
     TYPE       = AN,
     STREAM     = OPER,
-    TARGET  =  AN_ML_{YYYYMM}_{HH}.grb
+    TARGET  =  AN_ML_[PARAM]_{YYYYMM}_{HH}.grb
 
  retrieve,
     DATE       = {DATE1}/TO/{DATE2},
@@ -41,7 +41,7 @@ mars << EOF
     LEVTYPE    = PL,
     TYPE       = AN,
     STREAM     = OPER,
-    TARGET  =  AN_PL_{YYYYMM}_{HH}.grb
+    TARGET  =  AN_PL_[PARAM]_{YYYYMM}_{HH}.grb
 
  retrieve,
     DATE       = {DATE1}/TO/{DATE2},
@@ -55,7 +55,7 @@ mars << EOF
     LEVTYPE    = HL,
     TYPE       = FC,
     STREAM     = OPER,
-    TARGET  =  FC_HL_{YYYYMM}_{HH}.grb
+    TARGET  =  FC_HL_[PARAM]_{YYYYMM}_{HH}.grb
 
  retrieve,
     DATE       = {DATE1}/TO/{DATE2},
@@ -69,7 +69,7 @@ mars << EOF
     LEVTYPE    = ML,
     TYPE       = FC,
     STREAM     = OPER,
-    TARGET  =  FC_ML_{YYYYMM}_{HH}.grb
+    TARGET  =  FC_ML_[PARAM]_{YYYYMM}_{HH}.grb
 
  retrieve,
     DATE       = {DATE1}/TO/{DATE2},
@@ -83,5 +83,5 @@ mars << EOF
     LEVTYPE    = PL,
     TYPE       = FC,
     STREAM     = OPER,
-    TARGET  =  FC_PL_{YYYYMM}_{HH}.grb
+    TARGET  =  FC_PL_[PARAM]_{YYYYMM}_{HH}.grb
 EOF

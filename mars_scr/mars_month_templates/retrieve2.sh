@@ -14,7 +14,7 @@ mars << EOF
     LEVTYPE    = SFC,
     TYPE       = AN,
     STREAM     = OPER,
-    TARGET  =  AN_SFC_{YYYYMM}_{HH}.grb
+    TARGET  =  AN_SFC_[PARAM]_{YYYYMM}_{HH}.grb
 
 retrieve,
     DATE       = {DATE1}/TO/{DATE2},
@@ -27,6 +27,6 @@ retrieve,
     LEVTYPE    = SFC,
     TYPE       = FC,
     STREAM     = OPER,
-    TARGET  =  FC_SFC_{YYYYMM}_{HH}.grb
+    TARGET  =  FC_SFC_[PARAM]_{YYYYMM}_{HH}.grb
 
 EOF

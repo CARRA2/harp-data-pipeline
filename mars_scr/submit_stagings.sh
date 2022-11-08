@@ -7,7 +7,7 @@ TEMPLATES=mars_month_templates
 
 if [[ -z $y ]] && [[ -z $2 ]] && [[ -z $3 ]]; then
         echo "Please provide year-month, forecast cycle and domain"
-        echo "Example 202106 00 NO-AR-CW"
+        echo "Example 202106 00 no-ar-cw"
         echo "Note: path to store data hardcoded as $BASEDIR (further expanded with origin/yyyy/mm/dd/hh"
         exit 1
 else
