@@ -4,6 +4,7 @@ DEF=/home/nhd/scripts/carra/carra_means/ecf_scr/suiteMeans.def
 #SUITE=suiteMeans
 if [ -z $1 ]; then
   SUITE=testProd
+  echo "Hardcoded suite: $SUITE"
 else
   SUITE=$1
   echo "Suite from CLI: $SUITE"

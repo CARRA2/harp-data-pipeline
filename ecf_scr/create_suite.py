@@ -33,45 +33,33 @@ def create_ecf_def_back(suiteName:str,
                          ECF_HOST=ECF["host"], ECF_PORT=ECF["port"]),
                 #ecfams.create_1fam_3tas('mars_stage', 'stage1', 'stage2','stage3'),
                 #ecfams.create_1fam_3tas('mars_retrieve', 'retrieve1', 'retrieve2','retrieve3'),
-                ecfams.create_1fam_2tas('daily_means', 'calc_daily_means','prep_synoptic_means'),
-                ecfams.create_1fam_2tas('monthly_means', 'calc_monthly_means', 'calc_synoptic_means'),
+                ecfams.create_1fam_1tas('daily_means', 'calc_daily_means'), #,'prep_synoptic_means'),
+                ecfams.create_1fam_1tas('monthly_means', 'calc_monthly_means'), #, 'calc_synoptic_means'),
                 ecfams.create_1fam_2tas('mars_archive', 'archive_daily', 'archive_monthly')
                 )
                 )
     return defs 
 
 def create_ecf_def_prod(suiteName:str,
-                   ECF:dict,
-                   use_troika:bool) -> ecf.Defs:
+                   ECF:dict) -> ecf.Defs:
     """
     Setup the ecflow definitions in   the standard way
 
     """
-    troika_conf = "/home/nhd/scripts/carra/carra_means/ecf_scr/troika.yml"
-    if use_troika:
-        print("Using troika setup for definitions")
-        defs = ecf.Defs(
-                    ecf.Suite(suiteName,
-                    ecf.Edit(QUEUE = "nf", SCHOST="hpc",
-                             ECF_JOB_CMD = "/usr/local/bin/troika submit -o %ECF_JOBOUT% %SCHOST% %ECF_JOB%",
-                             ECF_KILL_CMD = "/usr/local/bin/troika kill %SCHOST% %ECF_JOB%",
-                             ECF_STATUS_CMD = "/usr/local/bin/troika monitor %SCHOST% %ECF_JOB%",
-                             ECF_INCLUDE=ECF["include"], ECF_HOME=ECF["home"], 
-                             ECF_HOST=ECF["host"], ECF_PORT=ECF["port"]),
-                    ecfams.create_1fam_2tas('daily_means', 'calc_daily_means',"prep_synoptic_means"),
-                    ecfams.create_1fam_2tas('monthly_means', 'calc_monthly_means', 'calc_synoptic_means'),
-                    ecfams.create_1fam_2tas('mars_archive', 'archive_daily', 'archive_monthly')
-                    )
-                    )
-    else:    
-        print("Using standard setup for definitions")
-        defs = ecf.Defs(
+    print("Using troika setup for definitions")
+    defs = ecf.Defs(
                 ecf.Suite(suiteName,
-                    ecf.Edit(ECF_INCLUDE=ECF["include"], ECF_HOME=ECF["home"], ECF_HOST=ECF["host"], ECF_PORT=ECF["port"]),
-                    ecfams.create_1fam_1tas('daily_means', 'calc_daily_means'),
-                    ecfams.create_1fam_2tas('monthly_means', 'calc_monthly_means', 'calc_synoptic_means')
-                    )
-                    )
+                ecf.Edit(QUEUE = "nf", SCHOST="hpc",
+                         ECF_JOB_CMD = "/usr/local/bin/troika submit -o %ECF_JOBOUT% %SCHOST% %ECF_JOB%",
+                         ECF_KILL_CMD = "/usr/local/bin/troika kill %SCHOST% %ECF_JOB%",
+                         ECF_STATUS_CMD = "/usr/local/bin/troika monitor %SCHOST% %ECF_JOB%",
+                         ECF_INCLUDE=ECF["include"], ECF_HOME=ECF["home"], 
+                         ECF_HOST=ECF["host"], ECF_PORT=ECF["port"]),
+                ecfams.create_1fam_1tas('daily_means', 'calc_daily_means'), #,"prep_synoptic_means"),
+                ecfams.create_1fam_1tas('monthly_means', 'calc_monthly_means'), #, 'calc_synoptic_means'),
+                ecfams.create_1fam_2tas('mars_archive', 'archive_daily', 'archive_monthly')
+                )
+                )
     return defs             
 
 
@@ -104,11 +92,11 @@ if __name__=='__main__':
                         required=True)
     parser.add_argument('-prod',action='store_true') # set to false by default
     parser.add_argument('-backlog',action='store_true') # set to false by default
-    parser.add_argument('-use_troika',action='store_true') # set to false by default
+    #parser.add_argument('-use_troika',action='store_true') # set to false by default
 
     args = parser.parse_args()
     suiteName = args.suite
-    use_troika = args.use_troika
+    #use_troika = args.use_troika
     suiteOut = suiteName+".def"
     ECF = setup_host()
     #this is the directory containing the templates for each task
@@ -120,23 +108,14 @@ if __name__=='__main__':
         #                    mars_split (2 tasks)
         print(f"Creating production suite")
         families = ["daily_means","monthly_means","mars_archive"]
-        defs = create_ecf_def_prod(suiteName,ECF,use_troika)
+        defs = create_ecf_def_prod(suiteName,ECF)
     elif args.backlog:
         #Creates 3 families: mars_stage (3 tasks), 
         #                    mars_retrieve (3 tasks)
         #                    mars_split (2 tasks)
         print(f"Creating backlog suite")
-        #families = ["mars_stage","mars_retrieve","mars_split"]
         families = ["mars_stage","mars_retrieve","daily_means","monthly_means","mars_archive"]
         defs = create_ecf_def_back(suiteName,ECF)
-        #defs = ecf.Defs(
-        #    ecf.Suite(suiteName,
-        #        ecf.Edit(ECF_INCLUDE=ECF["include"], ECF_HOME=ECF["home"], ECF_HOST=ECF["host"], ECF_PORT=ECF["port"]),
-        #        ecfams.create_1fam_3tas('mars_stage', 'stage1', 'stage2','stage3'),
-        #        ecfams.create_1fam_2tas('mars_retrieve', 'retrieve1', 'retrieve2','retrieve3'),
-        #        ecfams.create_1fam_2tas('mars_split', 'split1', 'split2')
-        #        )
-        #        )
 
     else:
         print("Doing nothing")
