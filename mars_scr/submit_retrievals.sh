@@ -9,6 +9,7 @@ if [[ -z $y ]] && [[ -z $2 ]] && [[ -z $3 ]]; then
         echo "Please provide year-month, forecast cycle and domain"
         echo "Example 202106 00 NO-AR-CW"
         echo "Note: path to store data hardcoded as $BASEDIR (further expanded with origin/yyyy/mm/dd/hh"
+	echo "To do all cycles use ALL instead of 2 digits: 202106 ALL NO-AR-CW
         exit 1
 else
         YYYYMM=$1
@@ -45,9 +46,29 @@ HHHH=${HH}00
 
 [ ! -d $DESTDIR ] && mkdir -p $DESTDIR
 echo "Destination directory $DESTDIR"
-for FILE in retrieve1.sh retrieve2.sh retrieve3.sh; do
-sed "s/{DATE1}/${DATE1}/g;s/{DATE2}/${DATE2}/g;s/{TIME}/${HHHH}/g;s/{HH}/${HH}/g;s/{YYYYMM}/${YYYYMM}/g;s/{DOMAIN}/${ORIGIN}/g" $TEMPLATES/$FILE > $DESTDIR/$FILE
-cd $DESTDIR
-sbatch $FILE
-cd -
-done
+
+#ORIGINAL SETUP
+#for FILE in retrieve1.sh retrieve2.sh retrieve3.sh; do
+#  sed "s/{DATE1}/${DATE1}/g;s/{DATE2}/${DATE2}/g;s/{TIME}/${HHHH}/g;s/{HH}/${HH}/g;s/{YYYYMM}/${YYYYMM}/g;s/{DOMAIN}/${ORIGIN}/g" $TEMPLATES/$FILE > $DESTDIR/$FILE
+#  cd $DESTDIR
+#  sbatch $FILE
+#  cd -
+#done
+
+if [[ $HH == "ALL" ]]; then
+  echo "Submitting all cycles"
+  for HH in $(seq -w 0 3 21); do
+  for FILE in retrieve1_an_in_par.sh retrieve2_an_in_par.sh retrieve3_an_in_par.sh retrieve_fc_accum_params.sh; do
+    sed "s/{DATE1}/${DATE1}/g;s/{DATE2}/${DATE2}/g;s/{TIME}/${HHHH}/g;s/{HH}/${HH}/g;s/{YYYYMM}/${YYYYMM}/g;s/{DOMAIN}/${ORIGIN}/g" $TEMPLATES/$FILE > $DESTDIR/$FILE
+    cd $DESTDIR
+    sbatch $FILE
+    cd -
+  done	  
+else
+  for FILE in retrieve1_an_in_par.sh retrieve2_an_in_par.sh retrieve3_an_in_par.sh retrieve_fc_accum_params.sh; do
+    sed "s/{DATE1}/${DATE1}/g;s/{DATE2}/${DATE2}/g;s/{TIME}/${HHHH}/g;s/{HH}/${HH}/g;s/{YYYYMM}/${YYYYMM}/g;s/{DOMAIN}/${ORIGIN}/g" $TEMPLATES/$FILE > $DESTDIR/$FILE
+    cd $DESTDIR
+    sbatch $FILE
+    cd -
+  done
+fi

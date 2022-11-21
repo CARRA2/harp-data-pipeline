@@ -2,6 +2,7 @@
 #SBATCH --job-name=mars_stage_3
 #SBATCH --output=mars_stage_3.%j.out
 #SBATCH --error=mars_stage_3.%j.err
+#SBATCH --account=c3srra
 
 mars << EOF
 
