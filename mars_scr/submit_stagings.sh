@@ -2,18 +2,18 @@
 # create staging templates from mars monthly templates
 # Uses the templates under mars_month_templates
 
-BASEDIR=/ec/res4/scratch/nhd/mars-pull
+BASEDIR=/ec/res4/scratch/nhd/mars-pull/backlog
 TEMPLATES=mars_month_templates
 
-if [[ -z $y ]] && [[ -z $2 ]] && [[ -z $3 ]]; then
-        echo "Please provide year-month, forecast cycle and domain"
-        echo "Example 202106 00 no-ar-cw"
-        echo "Note: path to store data hardcoded as $BASEDIR (further expanded with origin/yyyy/mm/dd/hh"
+#if [[ -z $y ]] && [[ -z $2 ]] && [[ -z $3 ]]; then
+if [[ -z $y ]] && [[ -z $2 ]]; then
+        echo "Please provide year-month, and domain"
+        echo "Example: 202106 no-ar-cw"
+        echo "Note: path to store data hardcoded as $BASEDIR (further expanded with origin/yyyy/mm/"
         exit 1
 else
         YYYYMM=$1
-        HH=$2
-        ORIGIN=$3
+        ORIGIN=$2
 fi
 
 # function to select final day of the month
@@ -37,16 +37,17 @@ function sel_maxday()
 CWD=$PWD
 YYYY=`echo $YYYYMM | awk '{print substr($1,1,4)}'`
 MM=`echo $YYYYMM | awk '{print substr($1,5,2)}'`
-DESTDIR=$BASEDIR/$ORIGIN/${YYYY}/${MM}/${DD}/${HH}
+DESTDIR=$BASEDIR/$ORIGIN/${YYYY}/${MM} #/${DD}/${HH}
 DATE1=${YYYY}${MM}01
 sel_maxday
 DATE2=${YYYY}${MM}${MAXDAY}
-HHHH=${HH}00
+#HHHH=${HH}00
+HHHH=0000/0300/0600/0900/1200/1500/1800/2100
 
 [ ! -d $DESTDIR ] && mkdir -p $DESTDIR
 echo "Destination directory $DESTDIR"
 for FILE in stage1.sh stage2.sh stage3.sh; do
-sed "s/{DATE1}/${DATE1}/g;s/{DATE2}/${DATE2}/g;s/{TIME}/${HHHH}/g;s/{DOMAIN}/${ORIGIN}/g" $TEMPLATES/$FILE > $DESTDIR/$FILE
+sed "s#{DATE1}#${DATE1}#g;s#{DATE2}#${DATE2}#g;s#{TIME}#${HHHH}#g;s#{DOMAIN}#${ORIGIN}#g" $TEMPLATES/$FILE > $DESTDIR/$FILE
 cd $DESTDIR
 sbatch $FILE
 cd -

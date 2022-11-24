@@ -175,8 +175,8 @@ if __name__=="__main__":
 
     #calculate dates for given period
     days_in_month = monthrange(int(period[0:4]),int(period[4:6]))[1]
-    fday=2
-    dates = [period+str(dd).zfill(2) for dd in range(fday,days_in_month+1)]
+    day_start=1 #just for testing now
+    dates = [period+str(dd).zfill(2) for dd in range(day_start,days_in_month+1)]
     for date in dates:
         print(f"Processing date: {date}")
         merged_files = merge_cycles(data_path, domain,period,date)

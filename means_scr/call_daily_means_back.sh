@@ -5,13 +5,14 @@
 #SBATCH --error=means-%j.err
 #SBATCH --mem-per-cpu=40000
 
-
-BIN=/home/nhd/scripts/carra/carra_means/src/grib_mean.x
 module load conda
 conda activate py38
+DATA=$SCRATCH/mars-pull/backlog
+PERIOD=202106
+DOMAIN=no-ar-cw
+#Calculates the means for the instantaneous quantities
+python calc_means_backlog.py -data_path $DATA -domain $DOMAIN -period $PERIOD
 
-DATA_PATH=/ec/res4/scratch/nhd/carra_tu_mock_data/hm_home
-DOMAIN=carra_NE_TU
-DTG=2022063000
+#Calculates the means for the accumulated quantities
+./accum_params_backlog.sh $PERIOD $DOMAIN
 
-python calc_means_backlog.py -data_path /ec/res4/scratch/nhd/mars-pull -domain no-ar-ce -period 202106
