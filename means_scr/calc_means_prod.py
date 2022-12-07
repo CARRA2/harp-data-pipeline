@@ -135,7 +135,7 @@ if __name__=="__main__":
     #this just for debugging for the moment. It should find differences only in sfc files
     print(f"Parameters only available in the fc files: {params_fc_only}")
     print(f"Parameters only available in the an files: {params_an_only}")
-    
+    exit(0)
     if day_mean and not accum:
         #only sfc levels have a few parameters not common to both an and fc files
         if ltype == "sfc":

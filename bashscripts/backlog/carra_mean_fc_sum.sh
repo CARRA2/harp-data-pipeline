@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# BACKLOG for SFC levels, ACCUMULATED variables in FC files
+# Slurm or bash script to grab data for  instantaneous variables on SFC levels
+# Following Hans Hersbasch suggestions: pull all variables in one file at once
+
+#SBATCH --mem-per-cpu=16GB
+#SBATCH --time=48:00:00
+#SBATCH --output=means_fc_accum_sfc.%j.out
+#SBATCH --error=means_fc_accum_sfc.%j.err
+#SBATCH --account=c3srra
+
+
+ml ecmwf-toolbox #eccodes and the like
+ml eclib # includes scripts like newdata to get correct dates, including leap years
+source $HOME/bin/utils.sh #a few other functions I need below
+
+gmean=/home/nhd/scripts/carra/carra_means/src/grib_mean.x
+
+expver=prod
+class=rr
+stream=oper
+type=fc
+step=3  
+levtype=sfc
+#This list I got from the google doc in https://docs.google.com/document/d/1rULkNAdFGBgzksslRGZNvhwB03xR8vkWrEozhMS6dgM/edit#
+param="228228/235015/260645/174008/260430/260259/235072/146/147/235019/235071/47/260264/176/169/210/177/175/211/178/179/235017/235018"
+#param="228228/235015/260645/174008/260430/260259/235072/146/147/260264"
+
+
+if [[ -z $1 ]]; then
+  echo "Please provide period and domain to process"
+  echo "Example: 202106 no-ar-cw"
+  exit 1
+else
+  period=$1
+  origin=$2
+fi
+
+YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
+MM=$(substring $period 5 6)
+WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR
+
+maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
+#get the date of yesterday for the start of the period
+date_end=${period}$MAXDAY
+date_beg=$(newdate -D ${period}01 -1)
+
+#Call the mars staging first...
+alldates="$date_beg/TO/$date_end"
+param="all"
+echo "Doing mars staging for the period $date_beg to $date_end"
+com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,param=$param"
+ mars << eof
+     stage, $com, date=$alldates,time=0000/0300/0600/0900/1200/1500/1800/2100
+eof
+
+echo "Doing mars retrieval and means calculation for the period $date_beg to $date_end"
+for date in $(seq -w $date_beg $date_end); do
+    #1. pull the data
+    gfile=$WDIR/${origin}_${type}_${levtype}_${date}_sum.grib
+    if [[ ! -s $gfile ]] ; then
+      ydat=$(newdate -D $date -1)
+      mars << eof
+     retrieve, $com, date=$ydat,time=12,step=12,fieldset=ym00
+     retrieve, $com, date=$ydat,time=12,step=18,fieldset=yp06
+     retrieve, $com, date=$date,time=00,step=06,fieldset=ym06
+     retrieve, $com, date=$date,time=00,step=18,fieldset=yp18
+     retrieve, $com, date=$date,time=12,step=06,fieldset=ym18
+     retrieve, $com, date=$date,time=12,step=12,fieldset=yp24
+     compute, formula="(yp24 - ym00) + (yp18 -ym18) + (yp06 - ym06)",
+     target="$gfile"
+eof
+
+    fi
+done
