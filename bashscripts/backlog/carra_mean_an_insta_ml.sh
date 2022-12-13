@@ -1,13 +1,12 @@
-#!/usr/bin/env bash
-# BACKLOG for ML levels, AN files
-# Slurm or bash script to grab data for  instantaneous variables on ML levels
-# Following Hans Hersbasch suggestions: pull all variables in one file at once
-
+#!/bin/bash
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
-#SBATCH --output=means_an_insta_ml.%j.out
-#SBATCH --error=means_an_insta_ml.%j.err
 #SBATCH --account=c3srra
+
+# BACKLOG for ML levels, AN files
+# All data is staged, retrieved and processed below. The output is one single file
+# The output is one file per day with all the daily means for the given level type
+
 
 
 ml ecmwf-toolbox #eccodes and the like
@@ -25,7 +24,6 @@ levtype=ml
 levelist="1/to/65/by/1" 
 param="75/76/130/131/132/133/246/247/260028/260155/260257"
 
-
 if [[ -z $1 ]]; then
   echo "Please provide period and domain to process"
   echo "Example: 202106 no-ar-cw"
@@ -42,10 +40,11 @@ WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p
 maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
 #get the date of yesterday for the start of the period
 date_end=${period}$MAXDAY
-date_beg=$(newdate -D ${period}01 -1)
+date_beg=${period}01
+##date_ydat=$(newdate -D ${period}01 -1)
 
 #Call the mars staging first...
-alldates="$date_beg/TO/$date_end"
+alldates="$date_beg/TO/$date_end" #including day before in mars staging
 param="all"
 echo "Doing mars staging for the period $date_beg to $date_end"
 com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$param"
@@ -53,6 +52,7 @@ com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$
      stage, $com, date=$alldates,time=0000/0300/0600/0900/1200/1500/1800/2100
 eof
 
+#NOTE: for analysis I do the retrieval every 0/to/21/by/3 on same day
 echo "Doing mars retrieval and means calculation for the period $date_beg to $date_end"
 for date in $(seq -w $date_beg $date_end); do
     #1. pull the data
@@ -60,17 +60,17 @@ for date in $(seq -w $date_beg $date_end); do
     if [[ ! -s $gfile ]] ; then
       ydat=$(newdate -D $date -1)
      com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$param"
-     #this mars call retrieves current day and the day before
      mars << eof
-     retrieve, $com, date=$ydat,time=21          ,target="$gfile"
-     retrieve, $com, date=$date,time=0/to/18/by/3,target="$gfile"
+     retrieve, $com, date=$date,time=0/to/21/by/3,target="$gfile"
 eof
     fi
     mfile=${gfile}.daily_mean
-  $gmean -k date,time -i $gfile -o $mfile -s date=$date,time=00,step=24 -n 8
-  ls -lh $mfile $gfile
+  #$gmean -k date,time -i $gfile -o $mfile -s date=$date,time=00,step=24 -n 8
+  $gmean -k time,step -i $gfile -o $mfile -n 8
+  #ls -lh $mfile $gfile
+  chmod 755 $mfile
 
 done
 
-#remove the files
+#remove the temporary input files
 rm -f $WDIR/${origin}_${type}_${levtype}_*.grib

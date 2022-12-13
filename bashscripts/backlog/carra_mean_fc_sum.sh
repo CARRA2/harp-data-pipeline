@@ -1,12 +1,11 @@
-#!/usr/bin/env bash
-# BACKLOG for SFC levels, ACCUMULATED variables in FC files
-# Slurm or bash script to grab data for  instantaneous variables on SFC levels
-# Following Hans Hersbasch suggestions: pull all variables in one file at once
+#!/bin/bash
+# BACKLOG for SFC levels, SUM of ACCUMULATED variables in FC files
+# Maybe here only makes sense to include the precipitation?
+# All data is staged, retrieved and processed below. The output is one single file
+# The output is one file per day with all the daily means for the given level type
 
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
-#SBATCH --output=means_fc_accum_sfc.%j.out
-#SBATCH --error=means_fc_accum_sfc.%j.err
 #SBATCH --account=c3srra
 
 
@@ -43,10 +42,11 @@ WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p
 maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
 #get the date of yesterday for the start of the period
 date_end=${period}$MAXDAY
-date_beg=$(newdate -D ${period}01 -1)
+date_beg=${period}01
+date_ydat=$(newdate -D ${period}01 -1)
 
 #Call the mars staging first...
-alldates="$date_beg/TO/$date_end"
+alldates="$date_ydat/TO/$date_end"
 param="all"
 echo "Doing mars staging for the period $date_beg to $date_end"
 com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,param=$param"
@@ -72,4 +72,5 @@ for date in $(seq -w $date_beg $date_end); do
 eof
 
     fi
+    chmod 755 $gfile
 done

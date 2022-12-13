@@ -1,13 +1,11 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # BACKLOG for PL levels, AN files
-# Slurm or bash script to grab data for instantaneous variables on PL levels
-# Following Hans Hersbasch suggestions: pull all variables in one file at once
-
+# All data is staged, retrieved and processed below. The output is one single file
+# The output is one file per day with all the daily means for the given level type
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
-#SBATCH --output=means_an_insta_pl.%j.out
-#SBATCH --error=means_an_insta_pl.%j.err
 #SBATCH --account=c3srra
+
 
 
 ml ecmwf-toolbox #eccodes and the like
@@ -40,7 +38,7 @@ WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p
 maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
 #get the date of yesterday for the start of the period
 date_end=${period}$MAXDAY
-date_beg=$(newdate -D ${period}01 -1)
+date_beg=${period}01
 
 #Call the mars staging first...
 alldates="$date_beg/TO/$date_end"
@@ -58,15 +56,14 @@ for date in $(seq -w $date_beg $date_end); do
     if [[ ! -s $gfile ]] ; then
       ydat=$(newdate -D $date -1)
      com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$param"
-     #this mars call retrieves current day and the day before
      mars << eof
-     retrieve, $com, date=$ydat,time=21          ,target="$gfile"
-     retrieve, $com, date=$date,time=0/to/18/by/3,target="$gfile"
+     retrieve, $com, date=$date,time=0/to/21/by/3,target="$gfile"
 eof
     fi
     mfile=${gfile}.daily_mean
   $gmean -k date,time -i $gfile -o $mfile -s date=$date,time=00,step=24 -n 8
-  ls -lh $mfile $gfile
+  #ls -lh $mfile $gfile
+  chmod 755 $mfile
 
 done
 
