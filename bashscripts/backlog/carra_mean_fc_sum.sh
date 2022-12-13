@@ -60,16 +60,32 @@ for date in $(seq -w $date_beg $date_end); do
     gfile=$WDIR/${origin}_${type}_${levtype}_${date}_sum.grib
     if [[ ! -s $gfile ]] ; then
       ydat=$(newdate -D $date -1)
-      mars << eof
-     retrieve, $com, date=$ydat,time=12,step=12,fieldset=ym00
-     retrieve, $com, date=$ydat,time=12,step=18,fieldset=yp06
-     retrieve, $com, date=$date,time=00,step=06,fieldset=ym06
-     retrieve, $com, date=$date,time=00,step=18,fieldset=yp18
-     retrieve, $com, date=$date,time=12,step=06,fieldset=ym18
-     retrieve, $com, date=$date,time=12,step=12,fieldset=yp24
-     compute, formula="(yp24 - ym00) + (yp18 -ym18) + (yp06 - ym06)",
+     #Following internal discussion, for param M
+     #acc24(N) = acc0to6 + acc6to18 + acc18to24   where
+     #acc0to6 = M(N-1;Z=12;t=18) - M(N-1;Z=12;t=12)
+     #acc6to18 = M(N,Z=0,t=18) - M(N,Z=0,t=06)
+     #acc18to24 = M(N,Z=12,t=12) - M(N,Z=12,t=06)
+     mars << eof
+     retrieve, $com, date=$ydat,time=12,step=18,fieldset=ym06
+     retrieve, $com, date=$ydat,time=12,step=12,fieldset=yp00
+     retrieve, $com, date=$date,time=00,step=18,fieldset=ym18
+     retrieve, $com, date=$date,time=00,step=06,fieldset=yp06
+     retrieve, $com, date=$date,time=12,step=12,fieldset=ym24
+     retrieve, $com, date=$date,time=12,step=06,fieldset=yp18
+     compute, formula = "(ym06-yp00) + (ym18-yp06) + (ym24-yp18)",
      target="$gfile"
 eof
+     #original suggestion from Hans. There seems to be an error in first term?
+     # mars << eof
+     #retrieve, $com, date=$ydat,time=12,step=12,fieldset=ym00
+     #retrieve, $com, date=$ydat,time=12,step=18,fieldset=yp06
+     #retrieve, $com, date=$date,time=00,step=06,fieldset=ym06
+     #retrieve, $com, date=$date,time=00,step=18,fieldset=yp18
+     #retrieve, $com, date=$date,time=12,step=06,fieldset=ym18
+     #retrieve, $com, date=$date,time=12,step=12,fieldset=yp24
+     #compute, formula="(yp24 - ym00) + (yp18 -ym18) + (yp06 - ym06)",
+     #target="$gfile"
+     #eof
 
     fi
     chmod 755 $gfile

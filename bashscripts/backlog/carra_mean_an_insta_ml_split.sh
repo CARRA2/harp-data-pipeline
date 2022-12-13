@@ -65,7 +65,8 @@ for date in $(seq -w $date_beg $date_end); do
      retrieve, $com, date=$date,time=0/to/21/by/3,target="$gfile"
 eof
     fi
-    mfile=${gfile}.daily_mean
+  base=$(basename $gfile)
+  mfile=$WDIR/daily_mean_${base}
   #$gmean -k date,time -i $gfile -o $mfile -s date=$date,time=00,step=24 -n 8
   #ls -lh $mfile $gfile
   $gmean -k time,step -i $gfile -o $mfile -n 8

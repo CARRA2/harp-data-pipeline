@@ -49,7 +49,7 @@ date_ydat=$(newdate -D ${period}01 -1)
 #note: for fc fields I retrieve from the day before for the first hours of the forecast, hence start staging from day before
 alldates="$date_ydat/TO/$date_end"
 param="all"
-echo "Doing mars staging for the period $date_beg to $date_end"
+echo "Doing mars staging for the period $date_ydat to $date_end"
 com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$param"
  mars << eof
      stage, $com, date=$alldates,time=0000/0300/0600/0900/1200/1500/1800/2100
@@ -67,7 +67,8 @@ for date in $(seq -w $date_beg $date_end); do
      retrieve, $com, date=$date,time=0/to/18/by/3,target="$gfile"
 eof
     fi
-    mfile=${gfile}.daily_mean
+  base=$(basename $gfile)
+  mfile=$WDIR/daily_mean_${base}
   $gmean -k date,time -i $gfile -o $mfile -s date=$date,time=00,step=24 -n 8
   #ls -lh $mfile $gfile
   chmod 755 $mfile
