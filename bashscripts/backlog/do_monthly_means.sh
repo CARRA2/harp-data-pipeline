@@ -36,12 +36,11 @@ type=an
 #############################################
 #monthly mean for instantaneous parameters
 #############################################
-#for levtype in hl ml pl sfc sol; do
-for levtype in ml; do
+for levtype in hl pl sfc sol; do
  input_files=()
  counts_files=()
  for date in $(seq -w $date_beg $date_end); do
-   IN=$WDIR/${origin}_${type}_${levtype}_${date}_insta.grib.daily_mean
+   IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}_insta.grib
    if [ ! -f $IN ]; then
      echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      exit 1     
@@ -49,7 +48,6 @@ for levtype in ml; do
    input_files+=("-i $IN") # this creates the whole string for all the input files
    counts_files+=($(grib_count $IN))
  done
- #echo "Command to execute for $levtype levels: $gmean -k date ${input_files[@]} -o $WDIR/monthly_daily_mean_$period.grib2  -n $MAXDAY"
  OUT=$WDIR/monthly_mean_${origin}_${type}_${levtype}_$period.grib
  $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
  #check number of fields:

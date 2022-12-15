@@ -43,7 +43,7 @@ for param in 75 76 130 131 132 133 246 247 260028 260155 260257; do
  input_files=() # to feed the gmean command
  counts_files=() # just to check number of fields in each file
  for date in $(seq -w $date_beg $date_end); do
-   IN=$MLDIR/${origin}_${type}_${levtype}_${date}_${param}_insta.grib.daily_mean
+   IN=$MLDIR/daily_mean_${origin}_${type}_${levtype}_${date}_${param}_insta.grib
    day_means+=($IN)
    if [ ! -f $IN ]; then
      echo "ERROR: data stream incomplete! Date $date is missing: $IN"
@@ -68,11 +68,11 @@ cat ${month_means[@]} > $WDIR/monthly_mean_${origin}_${type}_${levtype}_${period
 day_means=() # to concat day means
  for date in $(seq -w $date_beg $date_end); do
   for param in 75 76 130 131 132 133 246 247 260028 260155 260257; do
-   IN=$MLDIR/${origin}_${type}_${levtype}_${date}_${param}_insta.grib.daily_mean
+   IN=$MLDIR/daily_mean_${origin}_${type}_${levtype}_${date}_${param}_insta.grib
    day_means+=($IN)
   done
-  cat ${day_means[@]} > $WDIR/${origin}_${type}_${levtype}_${date}_insta.grib.daily_mean
+  cat ${day_means[@]} > $WDIR/daily_mean_${origin}_${type}_${levtype}_${date}_insta.grib
  done 
 
 #remove the temporary directory where I split the parameters for ML levels
-echo rm -rf $MLDIR
+rm -rf $MLDIR
