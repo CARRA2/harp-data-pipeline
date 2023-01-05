@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 
-PERIOD=202107
+if [ -z $1 ]; then
+ echo "Please provide period in format YYYYMM"
+ echo "Note: this script only submits the carra_mean scripts"
+ exit 1
+else
+ PERIOD=$1
+fi
 #DOM=no-ar-cw
 for DOM in no-ar-ce no-ar-cw; do
   # AN files, instantaneous parameters
