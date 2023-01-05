@@ -1,6 +1,5 @@
 #!/bin/bash
 # PRODUCTION for HL levels, AN files
-# All data is staged, retrieved and processed below. The output is one single file
 # The output is one file per day with all the daily means for the given level type
 
 #SBATCH --mem-per-cpu=16GB
@@ -33,17 +32,17 @@ else
 fi
 
 HHOME=$SCRATCH/hm_home/$origin #change for the production
-HHOME=$SCRATCH/carra_tu_mock_data/hm_home/$origin #change for the production
+HHOME=$SCRATCH/carra_tu_mock_data/hm_home/$origin #mock data
 
 
 YYYY=$(substring $date 1 4) #substring is parf ot the eclib tools
 MM=$(substring $date 5 6)
-WDIR=$SCRATCH/mars-pull/production/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR
+WDIR=$SCRATCH/production/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR
 
 # extract the relevant data for this type, to be able to put it in the same file later
-concat_params=()
+concat_params=() #to cat all params at the end
 for p in ${param[@]}; do
-  concat_cycles=() #will cat all the files at the end
+  concat_cycles=() #will cat all cycles
   echo "Calculating daily mean for parameter $p of type $levtype on $date"
   for cylong in $(seq -w 0000 300 2100); do
     cyshort=$(substring $cylong 1 2) # 2-digit version of the number above
@@ -64,7 +63,12 @@ EOF
   base=$(basename $gfile)
   mfile=$WDIR/daily_mean_${base}
   $gmean -k time,step -i $gfile -o $mfile -n 8
-  chmod 755 $mfile
   rm -f $gfile
   rm -f ${concat_cycles[@]}
+  concat_params+=($mfile) #add this parameter to array to concat at the end
 done #for the parameters
+#put it all in one file at the end
+out=$WDIR/daily_mean_${type}_${levtype}_${date}_insta.grib
+cat ${concat_params[@]} > $out
+rm -f ${concat_params[@]}
+chmod 755 $out
