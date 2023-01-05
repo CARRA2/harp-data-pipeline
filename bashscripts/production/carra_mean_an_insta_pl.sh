@@ -1,0 +1,73 @@
+#!/bin/bash
+# PRODUCTION for PL levels, AN files
+# The output is one file per day with all the daily means for the given level type
+#SBATCH --mem-per-cpu=16GB
+#SBATCH --time=48:00:00
+#SBATCH --account=c3srra
+
+
+
+ml ecmwf-toolbox #eccodes and the like
+ml eclib # includes scripts like newdata to get correct dates, including leap years
+source $HOME/bin/utils.sh #a few other functions I need below
+gmean=/home/nhd/scripts/carra/carra_means/src/grib_mean.x
+
+expver=prod
+class=rr
+stream=oper
+type=an  
+step=3  
+levtype=pl
+param=(60 75 76 129 130 131 132 157 246 247 3014 260028 260238 260257)
+
+if [[ -z $1 ]]; then
+        echo "Please provide date and origin (running stream) to process"
+  echo "Example: 20220630 carra_IGB_TU"
+  exit 1
+else
+  date=$1
+  origin=$2
+fi
+
+HHOME=$SCRATCH/hm_home/$origin #change for the production
+HHOME=$SCRATCH/carra_tu_mock_data/hm_home/$origin #mock data
+
+
+YYYY=$(substring $date 1 4) #substring is parf ot the eclib tools
+MM=$(substring $date 5 6)
+WDIR=$SCRATCH/production/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR
+
+# extract the relevant data for this type, to be able to put it in the same file later
+concat_params=() #to cat all params at the end
+for p in ${param[@]}; do
+  concat_cycles=() #will cat all cycles
+  echo "Calculating daily mean for parameter $p of type $levtype on $date"
+  for cylong in $(seq -w 0000 300 2100); do
+    cyshort=$(substring $cylong 1 2) # 2-digit version of the number above
+    in=$HHOME/${date}_${cyshort}/carra_grib2/${type}.${date}.${cylong}.${levtype}.grib2
+    out=$WDIR/${type}_${p}_${date}_${levtype}_${cylong}.grib2
+    #Extract $p from $in and write it to $out
+    cat  << EOF > filter_rule_${levtype}
+   if (( date == $date && paramId == $p))
+    {
+    write "$out";
+    }
+EOF
+    grib_filter ./filter_rule_${levtype} $in
+    concat_cycles+=($out)    
+  done #cycles	  
+  gfile=$WDIR/${type}_${p}_${levtype}_${date}_insta.grib
+  cat ${concat_cycles[@]} > $gfile
+  base=$(basename $gfile)
+  mfile=$WDIR/daily_mean_${base}
+  $gmean -k time,step -i $gfile -o $mfile -n 8
+  rm -f $gfile
+  rm -f ${concat_cycles[@]}
+  concat_params+=($mfile) #add this parameter to array to concat at the end
+done #for parameters
+#put it all in one file at the end
+out=$WDIR/daily_mean_${type}_${levtype}_${date}_insta.grib
+cat ${concat_params[@]} > $out
+rm -f ${concat_params[@]}
+rm -f ./filter_rule_${levtype}
+chmod 755 $out
