@@ -5,6 +5,7 @@
 
 # BACKLOG for the monthly means
 # This script takes all the days and calculates the monthly mean for all level types
+# EXCEPT ML (done in do_monthly_means_an_ml.sh)
 
 ml ecmwf-toolbox #eccodes and the like
 ml eclib # includes scripts like newdata to get correct dates, including leap years
