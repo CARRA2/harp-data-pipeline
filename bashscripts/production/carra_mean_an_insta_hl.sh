@@ -36,13 +36,13 @@ else
   [[ ! -d $RESDIR ]] && mkdir -p $RESDIR
   #HHOME=$SCRATCH/hm_home/$origin #change for the production
   #HHOME=$SCRATCH/carra_tu_mock_data/hm_home/$origin #mock data
+  echo "Using $HHOME to read the input data"
+  echo "Using $RESDIR to write the output data"
 fi
 
 YYYY=$(substring $date 1 4) #substring is parf ot the eclib tools
 MM=$(substring $date 5 6)
 
-echo "Using $HHOME to read the input data"
-echo "Using $RESDIR to write the output data"
 # extract the relevant data for this type, to be able to put it in the same file later
 concat_params=() #to cat all params at the end
 for p in ${param[@]}; do
