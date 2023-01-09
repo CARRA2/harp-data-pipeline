@@ -29,12 +29,11 @@ if [[ -z $1 ]]; then
 else
   date=$1
   origin=$2
+  # Only using origin in local experiments, otherwise taking from env vars in Carra_grib_daily_means
   [ -z $origin ] && origin=$suiteName
-   #Only do this in local experiments, otherwise taking
-   # the results dir from local env variable    
   [ -z $RESDIR ] && RESDIR=$SCRATCH/production/$origin/$YYYY/$MM  
-  [[ ! -d $RESDIR ]] && mkdir -p $RESDIR
   [ -z $HHOME ] && HHOME=$SCRATCH/carra_tu_mock_data/hm_home/$origin #mock data
+  [[ ! -d $RESDIR ]] && mkdir -p $RESDIR
   #HHOME=$SCRATCH/hm_home/$origin #change for the production
   #HHOME=$SCRATCH/carra_tu_mock_data/hm_home/$origin #mock data
 fi
@@ -42,9 +41,8 @@ fi
 YYYY=$(substring $date 1 4) #substring is parf ot the eclib tools
 MM=$(substring $date 5 6)
 
-
-echo "Using $RESDIR to write the output data"
 echo "Using $HHOME to read the input data"
+echo "Using $RESDIR to write the output data"
 # extract the relevant data for this type, to be able to put it in the same file later
 concat_params=() #to cat all params at the end
 for p in ${param[@]}; do

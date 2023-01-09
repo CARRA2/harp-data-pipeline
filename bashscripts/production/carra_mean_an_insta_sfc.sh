@@ -1,0 +1,82 @@
+#!/bin/bash
+#  PRODUCTION for SFC levels, AN files
+# The output is one file per day with all the daily means for the given level type
+
+#SBATCH --mem-per-cpu=16GB
+#SBATCH --time=48:00:00
+#SBATCH --account=c3srra
+
+
+
+ml ecmwf-toolbox #eccodes and the like
+ml eclib # includes scripts like newdata to get correct dates, including leap years
+source $HOME/bin/utils.sh #a few other functions I need below
+
+gmean=/home/nhd/scripts/carra/carra_means/src/grib_mean.x
+
+expver=prod
+class=rr
+stream=oper
+type=an  
+step=3  
+levtype=sfc
+levelist=off
+#removed here static variables: 31/172/173/228002
+param=(33 34 134 151 165 166 167 207 235 3020 3073 3074 3075 174008 228141 228164 260057 260107 260108 260242 260260 260430 260509)
+
+if [[ -z $1 ]]; then
+  echo "Please provide date and origin (running stream) to process"
+  echo "Example: 20220630 carra_IGB_TU"
+  exit 1
+else
+  date=$1
+  origin=$2
+  # Only using origin in local experiments, otherwise taking from env vars in Carra_grib_daily_means
+  [ -z $origin ] && origin=$suiteName
+  [ -z $RESDIR ] && RESDIR=$SCRATCH/production/$origin/$YYYY/$MM
+  [ -z $HHOME ] && HHOME=$SCRATCH/carra_tu_mock_data/hm_home/$origin #mock data
+  [[ ! -d $RESDIR ]] && mkdir -p $RESDIR
+  #HHOME=$SCRATCH/hm_home/$origin #change for the production
+  #HHOME=$SCRATCH/carra_tu_mock_data/hm_home/$origin #mock data
+  echo "Using $HHOME to read the input data"
+  echo "Using $RESDIR to write the output data"
+fi
+
+YYYY=$(substring $date 1 4) #substring is parf ot the eclib tools
+MM=$(substring $date 5 6)
+
+# extract the relevant data for this type, to be able to put it in the same file later
+concat_params=() #to cat all params at the end
+for p in ${param[@]}; do
+  concat_cycles=() #will cat all cycles
+  echo "Calculating daily mean for parameter $p of type $levtype on $date"
+  for cylong in $(seq -w 0000 300 2100); do
+    cyshort=$(substring $cylong 1 2) # 2-digit version of the number above
+    in=$HHOME/${date}_${cyshort}/carra_grib2/${type}.${date}.${cylong}.${levtype}.grib2
+    out=$RESDIR/${type}_${p}_${date}_${levtype}_${cylong}.grib2
+    #Extract $p from $in and write it to $out
+    cat  << EOF > filter_rule_${levtype}
+   if (( date == $date && paramId == $p))
+    {
+    write "$out";
+    }
+EOF
+  grib_filter ./filter_rule_${levtype} $in
+  concat_cycles+=($out)
+  done #cycles
+  gfile=$RESDIR/${type}_${p}_${levtype}_${date}_insta.grib
+  cat ${concat_cycles[@]} > $gfile
+  base=$(basename $gfile)
+  mfile=$RESDIR/daily_mean_${base}
+  $gmean -k time,step -i $gfile -o $mfile -n 8
+  rm -f $gfile
+  rm -f ${concat_cycles[@]}
+  concat_params+=($mfile) #add this parameter to array to concat at the end
+done #params
+#put it all in one file at the end
+out=$RESDIR/daily_mean_${type}_${levtype}_${date}_insta.grib
+cat ${concat_params[@]} > $out
+rm -f ${concat_params[@]}
+rm -f ./filter_rule_${levtype}
+chmod 755 $out
+
