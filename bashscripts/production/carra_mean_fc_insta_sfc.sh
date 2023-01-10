@@ -44,7 +44,6 @@ fi
 
 YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
 MM=$(substring $period 5 6)
-WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR
 #note: for fc fields I retrieve from the day before for the first hours of the forecast, hence start staging from day before
 
 # extract the relevant data for this type, to be able to put it in the same file later
