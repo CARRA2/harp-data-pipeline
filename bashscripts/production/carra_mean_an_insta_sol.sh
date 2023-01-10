@@ -49,14 +49,15 @@ for cylong in $(seq -w 0000 300 2100); do
     cyshort=$(substring $cylong 1 2) # 2-digit version of the number above
     in=$HHOME/${date}_${cyshort}/carra_grib2/${type}.${date}.${cylong}.${levtype}.grib2
     out=$RESDIR/${type}_${p}_${date}_${levtype}_${cylong}.grib2
+    ffile=$RESDIR/filter_rule_${levtype}
     #Extract $p from $in and write it to $out
-    cat  << EOF > filter_rule_${levtype}
+    cat  << EOF > $ffile
    if (( date == $date && paramId == $p))
     {
     write "$out";
     }
 EOF
-  grib_filter ./filter_rule_${levtype} $in
+  grib_filter $ffile $in
   concat_cycles+=($out)
 done #cycles
 echo ${concat_cycles[@]}
