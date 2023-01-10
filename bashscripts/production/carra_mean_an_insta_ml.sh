@@ -76,5 +76,5 @@ done #parameters
 out=$RESDIR/daily_mean_${type}_${levtype}_${date}_insta.grib
 cat ${concat_params[@]} > $out
 rm -f ${concat_params[@]}
-rm -f ./filter_rule_${levtype}
+rm -f $ffile
 chmod 755 $out

@@ -68,3 +68,4 @@ mfile=$RESDIR/daily_mean_${type}_${levtype}_${date}_insta.grib
 $gmean -k time,step -i $gfile -o $mfile -n 8
 rm -f $gfile
 rm -f ${concat_cycles[@]}
+rm -f $ffile
