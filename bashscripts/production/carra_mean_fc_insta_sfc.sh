@@ -30,6 +30,9 @@ if [[ -z $1 ]]; then
   exit 1
 else
   date=$1
+  ydate=$(newdate -D ${date} -1)
+  YYYY=$(substring $date 1 4) #substring is parf ot the eclib tools
+  MM=$(substring $date 5 6)
   origin=$2
   # Only using origin in local experiments, otherwise taking from env vars in Carra_grib_daily_means
   [ -z $origin ] && origin=$suiteName
@@ -42,23 +45,21 @@ else
   echo "Using $RESDIR to write the output data"
 fi
 
-YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
-MM=$(substring $period 5 6)
 #note: for fc fields I retrieve from the day before for the first hours of the forecast, hence start staging from day before
 
 # extract the relevant data for this type, to be able to put it in the same file later
 concat_params=() #to cat all params at the end
+ffile=$RESDIR/filter_rule_${levtype}
 for p in ${param[@]}; do
   concat_cycles=() #will cat all cycles	
   echo "Calculating daily mean for parameter $p of type $levtype on $date"
-  for cylong in $(seq -w 0000 300 2100); do
+  for cylong in $(seq -w 0000 300 1800); do # I get only these cycles from the current file
     cyshort=$(substring $cylong 1 2) # 2-digit version of the number above
     in=$HHOME/${date}_${cyshort}/carra_grib2/${type}.${date}.${cylong}.${levtype}.grib2
     out=$RESDIR/${type}_${p}_${date}_${levtype}_${cylong}.grib2
-    ffile=$RESDIR/filter_rule_${levtype}
-    #Extract $p from $in and write it to $out
+    #Extract $p from $in and write it to $out, take step 3 only
     cat  << EOF > $ffile
-   if (( date == $date && paramId == $p))
+   if (( date == $date && paramId == $p && time == $cylong && step == 3 ))
     {
     write "$out";
     }
@@ -66,13 +67,27 @@ EOF
   grib_filter $ffile $in
   concat_cycles+=($out)
   done #cycles
+
+  #Do it also for the time 21000 on the day before, to get the first steps
+  cylong=2100
+  cyshort=21
+  in=$HHOME/${ydate}_${cyshort}/carra_grib2/${type}.${ydate}.${cylong}.${levtype}.grib2
+  out=$RESDIR/${type}_${p}_${ydate}_${levtype}_${cylong}.grib2
+  echo "Extracting $out"
+    cat  << EOF > $ffile
+   if (( date == $ydate && paramId == $p && time == 2100 && step == 3 ))
+    {
+    write "$out";
+    }
+EOF
+  grib_filter $ffile $in
   gfile=$RESDIR/${type}_${p}_${levtype}_${date}_insta.grib
-  cat ${concat_cycles[@]} > $gfile
+  cat ${concat_cycles[@]} $out > $gfile
   base=$(basename $gfile)
   mfile=$RESDIR/daily_mean_${base}
   $gmean -k date,time -i $gfile -o $mfile -s date=$date,time=00,step=24 -n 8
   rm -f $gfile
-  rm -f ${concat_cycles[@]}
+  rm -f ${concat_cycles[@]} $out
   concat_params+=($mfile) #add this parameter to array to concat at the end
 done #params
 

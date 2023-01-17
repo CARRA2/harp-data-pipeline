@@ -1,0 +1,120 @@
+#!/bin/ksh
+#set -ex
+
+#set -ax 
+
+. header.sh
+
+cd $WRK
+WDIR=`hostname`$$
+Workdir $WDIR
+
+LOCAL_HHOME=$(dirname $(dirname $WRK))
+ORIGIN=$(basename $(dirname $WRK))
+trap "Trapbody $WDIR ; exit 1" 0
+
+
+
+############################################################
+# script for HARMONIE CARRA data processing:
+#  - Calculate daily means for instantaneous parameters from an files
+#  - Calculate daily means for instantaneous variables from fc files, for parameters not available in an files
+#  - Calculate daily accumulations for accumulated variables from fc files
+############################################################
+
+dtg=$DTG
+#dtg=$1
+date=$(echo $dtg | cut -c1-8)
+hh=$(echo $dtg | cut -c9-10)
+
+
+if [ -z $MARS_DATABASE ]; then
+  echo "MARS_DATABASE not set in config_exp"
+  exit 1
+elif [ $MARS_DATABASE == "mars" ]; then
+  database=""
+else
+  database=marsscratch
+fi
+
+
+version=prod # MARS expver of PRECISE data for production
+levtypes="sfc pl ml hl soil"
+types="an fc"
+
+## Archive all grib2 data in $outdir in one go
+## setting archive=0 for testing that things are set up properly
+## when running first time, for testing that all is ok...use test env.
+## set archive = 1 when all is ok for using it for real...
+# for testing purpuse only use next line, as well as version=test, a few lines down...
+#archive=1
+## when done with testing, comment above and use next line (uncomment first)
+#archive=1
+##        then when all is ok set version=prod also do not forget to 
+
+# directory set up
+bin=$HM_LIB/util/carra_grib2/archive # location of script and grib_filter rule files
+inpdir=$WRK/carra_grib1 # input hirlam grib1 dir
+outdir=$WRK/carra_grib2 # output grib2 dir
+
+############################################################
+
+GRIB_DEFINITION_PATH_TMP=$GRIB_DEFINITION_PATH
+export GRIB_DEFINITION_PATH=""
+module unload grib_api
+module unload eccodes
+module load ecmwf-toolbox/2022.03.0.1
+module load python3
+
+#grib_info
+
+if [[ "$version" == "prod" ]] ; then
+  expver="prod"
+elif [[ "$version" == "test" ]] ; then
+  expver="test"
+fi
+
+if [[ "$DOMAIN" == "CARRA_NE" ]]; then
+   origin="NO-AR-CE"
+   suiteName="no-ar-ce"
+elif [[ "$DOMAIN" == "CARRA_SW" || "$DOMAIN" == "IGB" ]];then
+   origin="NO-AR-CW"
+   suiteName="no-ar-cw"
+fi
+
+echo "In carra means daily"
+DMEANS_SCR=/home/nhd/scripts/carra/carra_means/bashscripts/production
+if [ $hh == "21" ]; then
+    export HHOME=$LOCAL_HHOME/$ORIGIN
+    export RESDIR=$LOCAL_HHOME/${ORIGIN}/archive/means
+    #echo "Working directory $WRK"
+    #echo "stream $suiteName"
+    #echo "hm_home $LOCAL_HHOME"
+    #echo "Doing instantaneous variables"
+    for level in hl ml pl sfc sol; do
+       echo ">>>>> Daily means processing. Doing level $level for an files <<<<<<"	    
+       $DMEANS_SCR/carra_mean_an_insta_${level}.sh $date $suiteName
+       echo ">>>>> Daily means processing. Level $level done for an files <<<<<<"	    
+    done
+    ##instantaneous variables only in fc files
+    echo ">>>>> Daily means processing. Doing level sfc for fc files <<<<<<"	    
+    $DMEANS_SCR/carra_mean_fc_insta_sfc.sh $date $suiteName
+    echo ">>>>> Daily means processing. Level $level done for an files <<<<<<"	    
+    #accumulated variables, do the sum
+    echo ">>>>> Daily means processing. Doing  accumulated parameters <<<<<<"	    
+    $DMEANS_SCR/carra_mean_fc_sum.sh $date $suiteName
+    echo ">>>>> Daily means processing. Accumulated parameters done <<<<<<"	    
+else
+   echo "Not doing daily means yet, since $hh not 21"
+fi
+if [[ "$archive" == "1" ]] ; then
+
+  ###########
+  # archive
+  echo "CARRA daily means: ARCHIVING not implemented yet"
+
+fi
+
+trap - 0
+
+exit

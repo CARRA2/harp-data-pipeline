@@ -61,6 +61,7 @@ for date in $(seq -w $date_beg $date_end); do
     gfile=$WDIR/${origin}_${type}_${levtype}_${date}_insta.grib
     if [[ ! -s $gfile ]] ; then
       ydat=$(newdate -D $date -1)
+     # note: I am taking step 3 from each init time, so I start from time 21 the day before
      com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$param"
      mars << eof
      retrieve, $com, date=$ydat,time=21          ,target="$gfile"

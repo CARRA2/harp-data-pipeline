@@ -1,0 +1,453 @@
+# -*- cperl -*-
+sub get_job {
+
+use POSIX;
+use List::Util qw(min);
+
+@tmp = split('/',shift) or die "No argument given to get_job \n" ;
+$job = pop @tmp ;
+
+# Define submission type and command for ecgb and cca
+
+# aa SLURM
+$submit_type ='#SBATCH ';
+$submit      = "/usr/bin/sbatch $jobfile-q";
+
+#
+# Define the default background job with keywords
+# Background jobs will run on ecgate
+#
+
+%backg_job= (
+'ZEMPTY'     => '',
+'SMSHOST'    => $ENV{HOST0},
+'SUBMIT'     => "$jobfile-q > $jobout 2>&1 &",
+##'KILL'       => 'KillPid $$',
+'KILL'       => "$RSH -o StrictHostKeyChecking=no $ENV{HOST0} 'kill $ECF_RID'",
+'HOST'       => '0',
+'CLIENT'     => 'msms_client',
+) ;
+
+#
+# Define the default serial batch job with keywords
+#
+
+%serial_job = (
+'HOST'             => '0',
+'SMSHOST'          => $ENV{HOST0},
+'NAME'             => $submit_type.'--job-name='.$job,
+'QUEUE'            => $submit_type.'--qos=nf',
+'NTASKS'           => $submit_type.'--ntasks=1',
+'MEM_PER_CPU'      => $submit_type.'--mem-per-cpu=2000',
+'ACCOUNT'          => $submit_type.'--account=c3srra',
+'CPUS_PER_TASK'    => $submit_type.'--cpus-per-task=1',
+#'NOTIFICATION'     => $submit_type.'-m n',
+#'ENV'              => $submit_type.'-v OMP_NUM_THREADS=1',
+'OUTFILE'          => $submit_type.'--output='.$jobout,
+'ERRFILE'          => $submit_type.'--error='.$jobout,
+'SUBMIT'           => $submit,
+#'KILL'             => 'scancel $SLURM_JOB_ID',
+'KILL'            => "$RSH -o StrictHostKeyChecking=no $ENV{HOST0} 'scancel \$SLURM_JOB_ID'",
+#'CLIENT'           => "$HM_LIB1/msms/msms_client",
+#'VIEW'             => "$RSH $ENV{HOST1} tail -n +1 -f /nfs/moms/\$HOST/var/spool/PBS/spool/\${PBS_JOBID}.OU 2>&1 |",
+'ZNPROC'           => 'export NPROC=1' ,
+'ZNPROCX'          => 'export NPROCX=1' ,
+'ZNPROCY'          => 'export NPROCY=1' ,
+'ZMPPEXEC'         => 'export MPPEXEC="srun"' ,
+'ZMPPEXEC_CONV'    => 'export MPPEXEC_CONV="srun"' ,
+'ZMPPGL'           => 'export MPPGL=""' ,
+'ZOMP_NUM_THREADS' => 'export OMP_NUM_THREADS=1',
+#'ZHUGEPAGES'       => 'export LOADHUGEPAGES="no"' ,
+'ZZEMPTY'          => ''
+);
+
+#
+# Create a fractional list
+#
+
+%frac_job = %serial_job ;
+
+#
+# Define the default parallell batch job with keywords
+# Parallel jobs will run on cca
+#
+
+# Number of processors, OpenMP threads and pools
+if ( $job eq 'Forecast' or $job eq 'Dfi' or $job eq 'Listen' or $job eq 'Listen2file') {
+  if ( $ENV{IO_SERVER} eq "yes" ){
+    $nprocx=12;
+    $nprocy=63;
+    $nproc_io=12;
+  } else {
+    $nprocx=16;
+    $nprocy=48;
+    $nproc_io=0;
+  }
+} else {
+ $nprocx=1;
+ $nprocy=64;
+}
+
+$nproc = $nprocx * $nprocy ;
+$nproc_fc = $nproc + $nproc_io;
+$ompthr_fc = 1 ;
+$taskspn = min(128,int(256/$ompthr_fc));
+
+# Forecast and less memory consuming tasks
+$nodes_low = int(($nproc_fc-1) / $taskspn ) + 1 ;
+$tasks_low = $taskspn;
+$memory_low = int(256000/$tasks_low)-50 ;
+
+# Assimilation and more memory consuming tasks
+$nodes_high = int(($nproc-1) / 64 + 1) ;
+$tasks_high = int( $nproc / $nodes_high ) ;
+$nproc_high =  $nodes_high * $tasks_high ;
+$memory_high = int(256000/$tasks_high)-50 ;
+$npools= $nproc_high ;
+
+# Canari pools, could be different
+$npools_canari= 4;
+
+# OpenMP thread settings
+$ompthr_oim = 6;    # OI_main/SODA
+$ompthr_gl  = 2;     # gl_grib_api
+$ompthr_pis = 18;    # Prep_ini_surfex
+
+#4DVAR low resolution jobs
+$nprocx4 = $nprocx ;
+$nprocy4 = $nprocy / 2 ;
+$nproc4  = $nprocx4 * $nprocy4 ;
+
+$nodes_high4 = int(($nproc4-1) / 24) + 1 ;
+$tasks_high4 = int( $nproc4 / $nodes_high4 ) ;
+$nproc4 = $nodes_high4 * $tasks_high4 ;
+$memory_high4 = int(128000/$tasks_high4)-50 ;
+
+# Copy the serial cca job
+%par_job = %serial_job ;
+
+$par_job{'QUEUE'}         = $submit_type.'--qos=np';
+$par_job{'NTASKS'}        = $submit_type.'--nodes='.int(($nproc-1)/$taskspn + 1);
+$par_job{'TASKS_PER_NODE'} = $submit_type.'--ntasks-per-node='.$taskspn ;
+##$par_job{'MEM_PER_CPU'}   = $submit_type.'--mem-per-cpu='.$memory_low;  #but better not set it at all
+delete $par_job{'MEM_PER_CPU'};
+$par_job{'CPUS_PER_TASK'} = $submit_type.'--cpus-per-task=1';
+$par_job{'ZNPROC'}        = 'export NPROC='.$nproc;
+$par_job{'ZNPROCX'}       = 'export NPROCX='.$nprocx;
+$par_job{'ZNPROCY'}       = 'export NPROCY='.$nprocy;
+$par_job{'ZNPOOLS'}       = 'export NPOOLS='.$npools;
+$par_job{'ZMPPEXEC'}      = 'export MPPEXEC="srun"';
+$par_job{'ZMPPGL'}        = 'export MPPGL=""';
+$par_job{'ZMPPEXEC_CONV'} = 'export MPPGL=""';
+##$par_job{'ZHUGEPAGES'}    = 'export LOADHUGEPAGES="yes"' ;
+#
+# Build list of jobs
+#
+# The default list should contain the word 'default'
+# Jobs deviating from default has to be defined as well
+#
+
+# Background jobs
+@backg_list  = ('InitRun','LogProgress','Create_exp',
+                'Wrapup','SaniDisk','obsmon_sync_stat');
+
+# Serial batch jobs
+@serial_list= ('default','Soda_oi_main','Testbed_comp','Makeup_configure',
+	       'Boundary_strategy','Prepare_cycle','FirstGuess',
+	       'Carra_grib_extract','Carra_grib_archive',
+               'Carra_grib_daily_means',
+               'Make_monitor_no_obsmon',
+               'Archive_log','Archive_ecgate','Archive_host1',
+               'CollectLogs','Finalize_test_case',
+               'obs_usage_timeseries','sabimon',
+               'Verify_harmonie','Field_monitor',
+               'Plotlog','plotstat','Follow_exp','Carra_grib_gallery');
+
+@frac_list = ('Listen','Listen2file',
+              'Makeup',
+	      'odb2ascii','Addsurf','gl_bd',
+	      'Prep_ini_surfex','4DVprolog_surfex',
+	      'Climate','ClimateLowres',
+	      'Fldextr','Interpol_ec_sst','Blend',
+	      'Prepare_pgd_fa','Prepare_pgd_lfi',
+	      'Prepare_pgd_fa_Lowres','Prepare_pgd_lfi_Lowres',
+	      'FetchOBS','Interpol_modis_alb',
+	      'Interpol_ec_sst','Blend',
+	      'Makegrib_an',
+	      'PertAna',
+	      'Pertobs_ecma','Pertobs_ccma',
+	      'EKF_SURFEX_ref','EKF_SURFEX_perturbed',
+	      'Build_rootpack','Femars',
+	      'Blend_surf','BlendBgpert','ListenMbr',
+	      'Oulan','Bator','AccuFldver',
+	      'Harm2musc','Forecast_musc',
+	      'odb2_create','odb2_archive') ;
+
+# Parallel batch jobs on cca
+@par_list = ('Dfi','Forecast','Listen4Postpp','e927_bd',
+             'Screening','Minim','Canari','Festat','RunBgpert',
+	     '4DVprolog','4DVtraj','4DVminim','4DVscreen',
+             'obsmon_stat_ecma', 'obsmon_stat_ccma',
+             'obsmon_stat_sfc','obsmon_stat_synop_sfc','obsmon_stat_synop',
+             'obsmon_stat_aircraft', 'obsmon_stat_temp', 'obsmon_stat_pilot',
+             'obsmon_stat_amv','obsmon_stat_msu',
+             'obsmon_stat_amsua','obsmon_stat_amsub', 'obsmon_stat_atms',
+             'obsmon_stat_iasi','obsmon_stat_paob', 'obsmon_stat_scatt',
+             'obsmon_stat_radar','obsmon_stat_limb',
+             'fph2l','fpl2h_fg','fpl2h_an');
+
+
+# Define and fill the job list.
+%job_list = () ;
+&build_list(('backg','serial','frac','par')) ;
+
+#
+# Make task specific changes
+#
+
+# Screening/Minim/4D-Var
+for $task ('Minim','Screening','4DVtraj','4DVscreen'){
+ $job_list{$task}{'NTASKS'}         = $submit_type.'--nodes='.int(($nproc_high-1)/$tasks_high + 1);
+ $job_list{$task}{'TASKS_PER_NODE'} = $submit_type.'--ntasks-per-node='.$tasks_high;
+ $job_list{$task}{'ZMPPEXEC'}      = 'export MPPEXEC="srun"';
+ $job_list{$task}{'ZNPROCX'}       = 'export NPROCX=1';
+ $job_list{$task}{'ZNPROCY'}       = 'export NPROCY='.$nproc_high;
+ $job_list{$task}{'ZNPROC'}        = 'export NPROC='.$nproc_high;
+}
+
+#TODO:
+#$job_list{'RunBgpert'}{'TASK_PER_NODE'} = $submit_type.'-l EC_tasks_per_node='.$tasks_high ;
+#$job_list{'RunBgpert'}{'TOTAL_TASKS'}   = $submit_type.'-l EC_total_tasks='.$nproc_high ;
+#$job_list{'RunBgpert'}{'RESOURCES'}     = $submit_type.'-l EC_memory_per_task='.$memory_high.'MB' ;
+#$job_list{'RunBgpert'}{'ZNPROCX'}       = 'export NPROCX=1';
+#$job_list{'RunBgpert'}{'ZNPROCY'}       = 'export NPROCY='.$nproc_high ;
+#$job_list{'RunBgpert'}{'ZNPROC'}        = 'export NPROC='.$nproc_high ;
+#$job_list{'RunBgpert'}{'ZMPPEXEC'}      = 'export MPPEXEC="aprun -n '.$nproc_high.'"' ;
+#$job_list{'RunBgpert'}{'ZMTM'}          = 'export MPI_TYPE_MAX=250000' ;
+#$job_list{'RunBgpert'}{'ZZOMP'}         = 'export OMP_NUM_THREADS=1' ;
+#$job_list{'RunBgpert'}{'ZENSSIZE'}      = 'export ENSSIZE='.$ENV{ENSSIZE} ;
+
+#$job_list{'4DVminim'}{'TASK_PER_NODE'} = $submit_type.'-l EC_tasks_per_node='.$tasks_high4 ;
+#$job_list{'4DVminim'}{'TOTAL_TASKS'}   = $submit_type.'-l EC_total_tasks='.$nproc4 ;
+#$job_list{'4DVminim'}{'RESOURCES'}     = $submit_type.'-l EC_memory_per_task='.$memory_high4.'MB' ;
+#$job_list{'4DVminim'}{'ZNPROCX'}       = 'export NPROCX=1' ;
+#$job_list{'4DVminim'}{'ZNPROCY'}       = 'export NPROCY='.$nproc4 ;
+#$job_list{'4DVminim'}{'ZNPROC'}        = 'export NPROC='.$nproc4 ;
+#$job_list{'4DVminim'}{'ZMPPEXEC'}      = 'export MPPEXEC="aprun -n '.$nproc4.'"' ;
+#$job_list{'4DVminim'}{'ZMTM'}          = 'export MPI_TYPE_MAX=250000' ;
+#$job_list{'4DVminim'}{'ZZOMP'}         = 'export OMP_NUM_THREADS=1' ;
+
+
+
+# Forecast/Dfi
+#$job_list{'Dfi'}{'TASK_PER_NODE'} = $submit_type.'-l EC_tasks_per_node='.$taskspn ;
+#$job_list{'Dfi'}{'TOTAL_TASKS'}   = $submit_type.'-l EC_total_tasks='.$nproc_fc ;
+#$job_list{'Dfi'}{'RESOURCES'}     = $submit_type.'-l EC_memory_per_task='.$memory_low.'MB' ;
+#$job_list{'Dfi'}{'ENV'}           = $submit_type.'-v OMP_NUM_THREADS='.$ompthr_fc ;
+#$job_list{'Dfi'}{'ZZOMP'}         = 'export OMP_NUM_THREADS='.$ompthr_fc;
+#$job_list{'Dfi'}{'ZZENV'}         = 'export XLSMPOPTS="STACK=134217728"';
+#$job_list{'Dfi'}{'ZZMPI1'}        = 'export MP_TASK_AFFINITY=MCM';
+#$job_list{'Dfi'}{'ZNPROC_IO'}     = 'export NPROC_IO='.$nproc_io;
+#$job_list{'Dfi'}{'ZMPPEXEC'}      = 'export MPPEXEC=\'eval yt() { aprun -n 1 -N 1 $bind "$@" : -n '.($nproc_fc - 1).' $bind "$@"; }; yt\'' ;
+
+$job_list{'Forecast'}{'NTASKS'}         = $submit_type.'--nodes='.$nodes_low;
+$job_list{'Forecast'}{'TASKS_PER_NODE'} = $submit_type.'--ntasks-per-node='.$tasks_low ;
+if ( $ompthr_fc > 1 ){
+  $job_list{'Forecast'}{'CPUS_PER_TASK'}    = $submit_type.'--cpus-per-task='.$ompthr_fc;
+  $job_list{'Forecast'}{'MTHINT'}           = $submit_type.'--hint=multithread';
+  $job_list{'Forecast'}{'ZOMP_NUM_THREADS'} = 'export OMP_NUM_THREADS='.$ompthr_fc;
+  $job_list{'Forecast'}{'ZZOMPPLA'}         = 'export OMP_PLACES=threads';
+  $job_list{'Forecast'}{'ZZOMPNES'}         = 'export OMP_NESTED=false';
+  $job_list{'Forecast'}{'ZZOMPDYN'}         = 'export OMP_DYNAMIC=false';
+  $job_list{'Forecast'}{'ZZOMPSTA'}         = 'export OMP_STACKSIZE=256m';
+  $job_list{'Forecast'}{'ZZENVSTA'}         = 'export STACKSIZE=256m';
+##  $job_list{'Forecast'}{'ZZULIMST'}         = 'ulimit -s 256000';
+##  $job_list{'Forecast'}{'ZZTHRSAF'}         = 'export MPICH_MAX_THREAD_SAFETY=multiple';
+} else {
+  $job_list{'Forecast'}{'MTHINT'}           = $submit_type.'--hint=nomultithread';
+}
+$job_list{'Forecast'}{'ZMPPEXEC'}      = 'export MPPEXEC="srun"';
+##$job_list{'Forecast'}{'ZZOMP'}         = 'export OMP_NUM_THREADS='.$ompthr_fc;
+##$job_list{'Forecast'}{'ZZENV'}         = 'export XLSMPOPTS="STACK=134217728"';
+##$job_list{'Forecast'}{'ZZMPI1'}        = 'export MP_TASK_AFFINITY=MCM';
+$job_list{'Forecast'}{'ZNPROC_IO'}     = 'export NPROC_IO='.$nproc_io;
+$job_list{'Forecast'}{'ZZXPMEM'}       = 'export OMPI_MCA_btl="^vader"';
+
+$job_list{'Listen'}{'ZNPROC_IO'}       = 'export NPROC_IO='.$nproc_io;
+
+# Soda_oi_main/SODA
+#$job_list{'Soda_oi_main'}{'TASK_PER_NODE'} = $submit_type.'-l EC_tasks_per_node=1' ;
+#$job_list{'Soda_oi_main'}{'TOTAL_TASKS'}   = $submit_type.'-l EC_total_tasks=1' ;
+#$job_list{'Soda_oi_main'}{'RESOURCES'}     = $submit_type.'resources      = ConsumableCPUs('.$ompthr_oim.') ConsumableMemory(12000 MB)' ;
+#$job_list{'Soda_oi_main'}{'ENV'}           = $submit_type."environment    = OMP_NUM_THREADS=$ompthr_oim";
+#$job_list{'Soda_oi_main'}{'ZZOMP'}         = 'export OMP_NUM_THREADS='.$ompthr_oim;
+
+# Build_rootpack
+#$job_list{'Build_rootpack'}{'TASK_PER_NODE'} = $submit_type.'-l EC_tasks_per_node=8' ;
+#$job_list{'Build_rootpack'}{'TOTAL_TASKS'}   = $submit_type.'-l EC_total_tasks=8' ;
+#$job_list{'Build_rootpack'}{'RESOURCES'}     = $submit_type.'-l EC_memory_per_task=8000MB' ;
+#$job_list{'Build_rootpack'}{'ZNPROC'}        = 'export NPROC=8' ;
+#$job_list{'Build_rootpack'}{'ZGMK_THREADS'}  = 'export GMK_THREADS=8' ;
+
+# Makeup_configure
+#$job_list{'Makeup_configure'}{'TASK_PER_NODE'} = $submit_type.'-l EC_tasks_per_node=8' ;
+#$job_list{'Makeup_configure'}{'TOTAL_TASKS'}   = $submit_type.'-l EC_total_tasks=16' ;
+#$job_list{'Makeup_configure'}{'RESOURCES'}     = $submit_type.'-l EC_memory_per_task=1000MB' ;
+
+# Makeup
+$job_list{'Makeup'}{'NTASKS'}            = $submit_type.'--ntasks=8';
+$job_list{'Makeup'}{'ZNPROC'}            = 'export NPROC=8';
+
+# Carra_grib
+# ns
+$job_list{'Carra_grib_extract'}{'MEM_PER_CPU'}     = $submit_type.'--mem-per-cpu=8000' ;
+$job_list{'Carra_grib_archive'}{'MEM_PER_CPU'}     = $submit_type.'--mem-per-cpu=8000' ;
+#test for means
+$job_list{'Carra_grib_daily_means'}{'MEM_PER_CPU'}     = $submit_type.'--mem-per-cpu=16000' ;
+
+# PostAnalysis
+$job_list{'Makegrib_an'}{'MEM_PER_CPU'}     = $submit_type.'--mem-per-cpu=12000' ;
+
+# Cheap obsmon tasks
+for $task ( 'obsmon_stat_synop_sfc','obsmon_stat_synop', 
+            'obsmon_stat_temp','obsmon_stat_aircraft', 'obsmon_stat_pilot',
+            'obsmon_stat_atms','obsmon_stat_amv','obsmon_stat_msu',
+            'obsmon_stat_paob', 'obsmon_stat_scatt',
+            'obsmon_stat_radar','obsmon_stat_limb' ){
+ $job_list{$task}{'NTASKS'}         = $submit_type.'--ntasks=1' ;
+ $job_list{$task}{'CPUS_PER_TASK'}  = $submit_type.'--cpus-per-task=8' ;
+ $job_list{$task}{'MEM_PER_CPU'}    = $submit_type.'--mem-per-cpu=2000' ;
+ $job_list{$task}{'ZmaxPartsAtSameTime'} = 'export maxPartsAtSameTime=8' ;
+ $job_list{$task}{'QUEUE'}          = $submit_type.'--qos=nf' ;
+}
+
+# Heavy obsmon tasks
+for $task ( 'obsmon_stat_amsua','obsmon_stat_amsub', 'obsmon_stat_iasi'){
+ $job_list{$task}{'NTASKS'}        = $submit_type.'--ntasks=1' ;
+ $job_list{$task}{'CPUS_PER_TASK'} = $submit_type.'--cpus-per-task=8' ;
+ $job_list{$task}{'MEM_PER_CPU'}   = $submit_type.'--mem-per-cpu=5000' ;
+ $job_list{$task}{'ZmaxPartsAtSameTime'} = 'export maxPartsAtSameTime=8' ;
+ $job_list{$task}{'QUEUE'}         = $submit_type.'--qos=nf' ;
+}
+
+# multitask obsmon tasks
+for $task ( 'obsmon_stat_ecma', 'obsmon_stat_ccma'){
+  $job_list{$task}{'NTASKS'}         = $submit_type.'--ntasks='.78 ;
+  $job_list{$task}{'ZNPROC'}         = 'export NPROC='.78 ;
+  $job_list{$task}{'ZNPROCX'}        = 'export NPROCX='.1 ;
+  $job_list{$task}{'ZNPROCY'}        = 'export NPROCY='.78;
+  $job_list{$task}{'QUEUE'}         = $submit_type.'--qos=np' ;
+}
+for $task ( 'obsmon_stat_sfc'){
+  $job_list{$task}{'NTASKS'}         = $submit_type.'--ntasks='.3 ;
+  $job_list{$task}{'ZNPROC'}         = 'export NPROC='.3 ;
+  $job_list{$task}{'ZNPROCX'}        = 'export NPROCX='.1 ;
+  $job_list{$task}{'ZNPROCY'}        = 'export NPROCY='.3;
+  $job_list{$task}{'QUEUE'}         = $submit_type.'--qos=np' ;
+}
+
+# Prep_ini_surfex
+#
+for $task ( 'Prep_ini_surfex','4DVprolog_surfex'){
+ $job_list{$task}{'MEM_PER_CPU'}      = $submit_type.'--mem-per-cpu='.int(58000/$ompthr_pis);
+ $job_list{$task}{'CPUS_PER_TASK'}    = $submit_type.'--cpus-per-task='.$ompthr_pis;
+ $job_list{$task}{'ZOMP_NUM_THREADS'} = 'export OMP_NUM_THREADS='.$ompthr_pis;
+ $job_list{$task}{'ZOMP_STACKSIZE'}   = 'export OMP_STACKSIZE=128m';
+ $job_list{$task}{'QUEUE'}            = $submit_type.'--qos=nf';
+ $job_list{$task}{'ZDR_HOOK_NOT_MPI'} = 'export DR_HOOK_NOT_MPI=0';
+}
+
+# gl_bd,Fldextr runs with OpenMP
+for $task ('Listen2file','gl_bd','Fldextr') {
+  $job_list{$task}{'QUEUE'}            = $submit_type.'--qos=nf';
+  $job_list{$task}{'MEM_PER_CPU'}      = $submit_type.'--mem-per-cpu='. int(58000/$ompthr_gl);
+  $job_list{$task}{'NTASKS'}           = $submit_type.'--ntasks=1' ;
+  $job_list{$task}{'CPUS_PER_TASK'}    = $submit_type.'--cpus-per-task='.$ompthr_gl;
+  $job_list{$task}{'ZOMP_NUM_THREADS'} = 'export OMP_NUM_THREADS='.$ompthr_gl;
+  $job_list{$task}{'ZOMP_STACKSIZE'}   = 'export OMP_STACKSIZE=128m';
+}
+$job_list{'Listen2file'}{'ZLISTENER_MAXPIDS'} = 'export LISTENER_MAXPIDS=2';
+$job_list{'Listen2file'}{'ZNPROC_IO'}         = 'export NPROC_IO='.$nproc_io;
+
+# PGD
+for $task ( 'Prepare_pgd_lfi','Prepare_pgd_fa',
+            'Prepare_pgd_lfi_Lowres','Prepare_pgd_fa_Lowres'
+            ) {
+  $job_list{$task}{'MEM_PER_CPU'} = $submit_type.'--mem-per-cpu=16000' ;
+  $job_list{$task}{'ZDR_HOOK_NOT_MPI'} = 'export DR_HOOK_NOT_MPI=0' ;
+}
+
+for $task ( 'Femars'  ) {
+  $job_list{$task}{'MEM_PER_CPU'} = $submit_type.'--mem-per-cpu=40000' ;
+  $job_list{$task}{'ZDR_HOOK_NOT_MPI'} = 'export DR_HOOK_NOT_MPI=0' ;
+}
+
+#for $task ('Prepare_pgd_lfi','Prepare_pgd_lfi_Lowres','Prepare_pgd_fa','Prepare_pgd_fa_Lowres') {
+#  $job_list{$task}{'ZZMODULE_LOAD'} = 'module load gdal/1.11.1 ';
+#}
+
+$job_list{'BlendBgpert'}{'ZENSSIZE'}      = 'export ENSSIZE='.$ENV{ENSSIZE} ;
+$job_list{'ListenMbr'}{'ZENSSIZE'}      = 'export ENSSIZE='.$ENV{ENSSIZE} ;
+$job_list{'Femars'}{'ZENSSIZE'}      = 'export ENSSIZE='.$ENV{ENSSIZE} ;
+
+# Festat, the number of nproc required depends on your sample
+#TODO:
+#$nproc_festat=240;
+#$job_list{'Festat'}{'TASK_PER_NODE'}    = $submit_type.'-l EC_tasks_per_node=24' ;
+#$job_list{'Festat'}{'TOTAL_TASKS'}      = $submit_type.'-l EC_total_tasks='.$nproc_festat ;
+#$job_list{'Festat'}{'MEM_PER_CPU'}        = $submit_type.'--mem-per-cpu=2500' ;
+#$job_list{'Festat'}{'THREADS_PER_TASK'} = $submit_type.'-l EC_threads_per_task=1' ;
+#$job_list{'Festat'}{'ZMPPEXEC'}         = 'export MPPEXEC="aprun -n '.$nproc_festat.'"' ;
+
+# Postpp etc.
+#for $task ( 'Listen4Postpp','fph2l' ) {
+#    $job_list{$task}{'TASK_PER_NODE'} = $submit_type.'-l EC_tasks_per_node=4' ;
+#    $job_list{$task}{'TOTAL_TASKS'}   = $submit_type.'-l EC_total_tasks=1' ;
+#    $job_list{$task}{'MEM_PER_CPU'}     = $submit_type.'--mem-per-cpu=12000' ;
+#    $job_list{$task}{'ZNPROC'}        = 'export NPROC=4' ;
+#    $job_list{$task}{'ZNPROCX'}       = 'export NPROCX=1' ;
+#    $job_list{$task}{'ZNPROCY'}       = 'export NPROCY=4' ;
+#}
+
+#for $task ( '4DVprolog','fpl2h_fg','fpl2h_an' ) {
+#    $job_list{$task}{'TASK_PER_NODE'} = $submit_type.'-l EC_tasks_per_node=6' ;
+#    $job_list{$task}{'TOTAL_TASKS'}   = $submit_type.'-l EC_total_tasks=1' ;
+#    $job_list{$task}{'MEM_PER_CPU'}     = $submit_type.'--mem-per-cpu=8000' ;
+#    $job_list{$task}{'ZMPPEXEC'}      = 'export MPPEXEC="aprun -n 6"' ;
+#    $job_list{$task}{'ZNPROC'}        = 'export NPROC=6' ;
+#    $job_list{$task}{'ZNPROCX'}       = 'export NPROCX=1' ;
+#    $job_list{$task}{'ZNPROCY'}       = 'export NPROCY=6' ;
+#}
+
+# Set NPOOLS correctly
+$job_list{'FirstGuess'}{'ZNPOOLS'}     = 'export NPOOLS='.$npools ;
+$job_list{'Bator'}{'ZNPOOLS'}          = 'export NPOOLS='.$npools ;
+$job_list{'Bator'}{'ZNPOOLS_CANARI'}   = 'export NPOOLS_CANARI='.$npools_canari ;
+$job_list{'Bator'}{'MEM_PER_CPU'}        = $submit_type.'--mem-per-cpu=16000' ;
+
+$task = 'Canari' ;
+$job_list{$task}{'NTASKS'}         = $submit_type.'--ntasks='.$npools_canari ;
+$job_list{$task}{'ZNPROC'}         = 'export NPROC='.$npools_canari ;
+$job_list{$task}{'ZNPROCX'}        = 'export NPROCX='.1 ;
+$job_list{$task}{'ZNPROCY'}        = 'export NPROCY='.$npools_canari;
+$job_list{$task}{'ZNPOOLS'}        = 'export NPOOLS='.$npools_canari ;
+
+
+###########################
+# End of user definitions #
+###########################
+
+ return &return_job($job) ;
+
+}
+########################################
+########################################
+########################################
+sub print_job {
+  $family = shift ;
+  for $role ( sort keys %{ $job_list{$family} } ) {
+    print "$job_list{$family}{$role} \n";
+  }
+}
+
+1;
