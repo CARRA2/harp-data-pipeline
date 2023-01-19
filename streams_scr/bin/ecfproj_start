@@ -98,7 +98,7 @@ default_config="aa"
 # Default experiment name
 # This can be changed with the -e flag to set up a parallel experiment in the
 # same ecFlow server
-default_exp="harp_sqlite"
+default_exp="daily_means"
 export EXP=${EXP:-$default_exp}
 
 # Default start_dtg follows operational cycling

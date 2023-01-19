@@ -77,61 +77,21 @@ suite.add_variable("ICM_MAX",        ICM_MAX)
 suite.add_limit("par", 10)
 
 # Create the vobs conversion family
-def create_sqlite_vobs(run_hhmm):
+def create_sqlite_vobs(run_hhmm,stream):
     run = ec.Family("run")
     run.add_inlimit("par")
     run.add_repeat(ec.RepeatDate("YMD",int(start_ymd), 20990101, 1))
     run.add_trigger("((run:YMD + %s) < :ECF_DATE) or ((run:YMD + %s) == :ECF_DATE and :TIME >= %s)" %(DELAY_VOBS,DELAY_VOBS,run_hhmm))
-    t1 = run.add_task("bufr2vobs2sql")
+    t1 = run.add_task(f"{stream}")
 
     return run
-
-# Create the vfld conversion family
-def create_sqlite_vfld(run_hhmm):
-    run = ec.Family("run")
-    run.add_inlimit("par")
-    run.add_repeat(ec.RepeatDate("YMD",int(start_ymd), 20990101, 1))
-    run.add_trigger("((run:YMD + %s) < :ECF_DATE) or ((run:YMD + %s) == :ECF_DATE and :TIME >= %s)" %(DELAY_VFLD,DELAY_VFLD,run_hhmm))
-    t1 = run.add_task("vfld2sql")
-
-    return run
-
-# Create the grib extraction family
-def create_grib_extract():
-    run = ec.Family("run")
-    run.add_inlimit("par")
-    run.add_repeat(ec.RepeatDate("YMD",int(start_ymd), 20990101, 1))
-    for cycle in ('00','06','12','18'):
-        fc = run.add_family(cycle).add_inlimit("par")
-        fc.add_variable("HH", cycle)
-        # What time to run this cycle (DTG + 05:44)
-        hh = int(cycle)
-        mm = 00
-        run_hhmm = str(hh).zfill(2) + str(mm).zfill(2)
-        fc.add_trigger("((../run:YMD + %s) < :ECF_DATE) or ((../run:YMD + %s) == :ECF_DATE and :TIME >= %s)" %(DELAY_GRIB,DELAY_GRIB,run_hhmm))
-        # Add a meter to indicate progress
-        t1 = fc.add_task("Makegribver")
-        meter = ec.Meter("LL",int(ICM_MIN),int(ICM_MAX),int(ICM_MAX))
-        t1.add_meter(meter)
-
-    return run
-
 
 # Create the families in the suite
 for ecfproj_stream in ecfproj_streams:
     fs = suite.add_family(ecfproj_stream)
     fs.add_variable("ECFPROJ_STREAM", ecfproj_stream)
-    if (ecfproj_stream == "DINI_OBS"):
-        run_hhmm="0900"
-        fs.add_family(create_sqlite_vobs(run_hhmm))
-    elif ((ecfproj_stream == "IFSHRES") or (ecfproj_stream == "ECDS") or (ecfproj_stream == "KNMI_oper") or (ecfproj_stream == "METIE_oper") or (ecfproj_stream == "DMI_oper") or (ecfproj_stream == "DMI_IGB")):
-        run_hhmm="0900"
-        fs.add_family(create_sqlite_vfld(run_hhmm))
-    elif (ecfproj_stream == "GRIB_VER"):
-        fs.add_family(create_grib_extract())
-    else:
-        print("ERROR: The stream %s is not considered, aborting" %(ecfproj_stream))
-        exit(2)
+    run_hhmm="0900"
+    fs.add_family(create_sqlite_vobs(run_hhmm,ecfproj_stream))
 
 if __name__=="__main__":
     # Define a client object with the target ecFlow server
@@ -140,6 +100,7 @@ if __name__=="__main__":
     # Save the definition to a .def file
     print("Saving definition to file '%s.def'"%EXP)
     defs.save_as_defs("%s.def"%EXP)
+
     # If the force flag is set, load the suite regardless of whether an
     # experiment of the same name exists in the ecFlow server
     if FORCE == "True":
