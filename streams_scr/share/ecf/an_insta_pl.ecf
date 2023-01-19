@@ -1,0 +1,28 @@
+%include <%SUB_H%>
+%include <head.h>
+%include <ecfprojhead.h>
+
+%manual
+an_insta_pl.ecf:
+
+REFERENCE:
+    TEST
+
+DESCRIPTION:
+    Some description in here
+
+1ST LINE:
+    Instructions for "1st line" operators.
+
+2ND LINE:
+    Instructions for "2nd line" on-call team.
+
+%end
+
+%ECFPROJ_LIB%/bin/carra_mean_an_insta_pl.sh $YMD $ORIGIN || exit 1
+
+%include <tail.h>
+
+%comment
+$Id$
+%end
