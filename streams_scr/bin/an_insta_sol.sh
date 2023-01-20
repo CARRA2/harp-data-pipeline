@@ -2,11 +2,12 @@
 # PRODUCTION for SOL levels, AN files
 # The output is one file per day with all the daily means for the given level type
 
+##remove these??
 #SBATCH --mem-per-cpu=8GB
 #SBATCH --time=48:00:00
 #SBATCH --account=c3srra
 
-
+### move this to the config.aa file under share
 ml ecmwf-toolbox #eccodes and the like
 ml eclib # includes scripts like newdata to get correct dates, including leap years
 source $HOME/bin/utils.sh #a few other functions I need below

@@ -64,34 +64,38 @@ suite.add_variable("ECF_JOB_CMD",       ECF_JOB_CMD)
 suite.add_variable("ECF_KILL_CMD",      ECF_KILL_CMD)
 suite.add_variable("ECF_STATUS_CMD",    ECF_STATUS_CMD)
 suite.add_variable("QUEUE",             'nf')
-suite.add_variable("SUB_H",             "sbatch." + ECFPROJ_CONFIG + ".h")
-# Added
+suite.add_variable("SUB_H",             "sbatch." + ECFPROJ_CONFIG + ".h") #submissions settings. Common for all tasks in suite
+# Added (variables recognized by the ecflow server)
 suite.add_variable("TASK",           "")
 suite.add_variable("YMD",            "")
 suite.add_variable("HH",             "")
 suite.add_variable("ICM_MIN",        ICM_MIN)
 suite.add_variable("ICM_INT",        ICM_INT)
 suite.add_variable("ICM_MAX",        ICM_MAX)
+suite.add_variable("DTG_NE",            "")
+suite.add_variable("DTG_IGB",            "")
+suite.add_variable("HHOME",            "")
+suite.add_variable("RESDIR",            "")
 
 # Add common "par" limit to jobs
 suite.add_limit("par", 10)
 
-# Create the vobs conversion family
-def create_sqlite_vobs(run_hhmm,stream):
-    run = ec.Family("run")
-    run.add_inlimit("par")
-    run.add_repeat(ec.RepeatDate("YMD",int(start_ymd), 20990101, 1))
-    run.add_trigger("((run:YMD + %s) < :ECF_DATE) or ((run:YMD + %s) == :ECF_DATE and :TIME >= %s)" %(DELAY_VOBS,DELAY_VOBS,run_hhmm))
-    t1 = run.add_task(f"{stream}")
+def create_jobs(run_hhmm,stream):
+     #ECF_DATE: ecflow clock (current date)
+     run = ec.Family("run")
+     run.add_inlimit("par")
+     run.add_repeat(ec.RepeatDate("YMD",int(start_ymd), 20990101, 1))# this will loop the start date in ecflow
+     run.add_trigger("((run:YMD + %s) < :ECF_DATE) or ((run:YMD + %s) == :ECF_DATE and :TIME >= %s)" %(DELAY_VOBS,DELAY_VOBS,run_hhmm))
+     t1 = run.add_task(f"{stream}")
 
-    return run
+     return run
 
 # Create the families in the suite
 for ecfproj_stream in ecfproj_streams:
     fs = suite.add_family(ecfproj_stream)
     fs.add_variable("ECFPROJ_STREAM", ecfproj_stream)
     run_hhmm="0900"
-    fs.add_family(create_sqlite_vobs(run_hhmm,ecfproj_stream))
+    fs.add_family(create_jobs(run_hhmm,ecfproj_stream))
 
 if __name__=="__main__":
     # Define a client object with the target ecFlow server

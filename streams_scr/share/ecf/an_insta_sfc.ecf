@@ -19,7 +19,8 @@ DESCRIPTION:
 
 %end
 
-%ECFPROJ_LIB%/bin/carra_mean_an_insta_sfc.sh $YMD $ORIGIN || exit 1
+%ECFPROJ_LIB%/bin/an_insta_sfc.sh ${DTG_NE} carra_NE_TU || exit 1
+%ECFPROJ_LIB%/bin/an_insta_sfc.sh ${DTG_IGB} carra_NE_IGB || exit 1
 
 %include <tail.h>
 

@@ -166,9 +166,9 @@ def surface_pressure(ds):
     PRJ = pyproj.Proj(proj.proj4_init)
 
     # Plotting parameters
-    pcontours = np.arange(960,1060,2)
-    precip_levels = [0.5,2,4,10,25,50,100,250]
-    precip_colors = ['aqua','dodgerblue','blue','m','magenta','darkorange','red']
+    pcontours = np.arange(960,1060,100)
+    pressure_levels = [-400,-200,-100,-20,0,20,100,200,400]
+    pressure_colors = ['navy','dodgerblue','forestgreen','limegreen','white','yellow','darkorange','red','saddlebrown']
 
     # Fields to plot
     mslp = ds['params']['sp']['field']/100
@@ -182,6 +182,15 @@ def surface_pressure(ds):
                     linewidths=[2,1,1,1,1])
 
     ax.clabel(CS,inline=1,fmt='%d')
+
+    CS2 = ax.contourf(lons,lats,mslp,
+                          transform=ccrs.PlateCarree(),
+                          levels=pressure_levels,
+                          colors=pressure_colors,
+                          zorder=2,
+                          alpha=0.9)
+    plt.colorbar(CS2,shrink=0.5,orientation='vertical')
+
     land_50m = cfeature.NaturalEarthFeature('physical', 'land', '50m',
                                             edgecolor='face',
                                             facecolor=cfeature.COLORS['land'])
@@ -194,8 +203,8 @@ def surface_pressure(ds):
     x1,y1 = PRJ(lons[-1,-1],lats[-1,-1])
     #print(f"Plot limits: x0,y0: {x0,y0} and x1,y1: {x1,y1}")
     N = 10000
-    ax.set_xlim(x0-N,x1+N)
-    ax.set_ylim(y0-N,y1+N)
+    #ax.set_xlim(x0-N,x1+N)
+    #ax.set_ylim(y0-N,y1+N)
     #plt.title("acc precip and MSLP \n%s UTC + %dh" % (dt.strftime('%Y-%m-%d %H:00'), fcstep))
     title_pre="Surface pressure\n"
 
@@ -280,14 +289,13 @@ if __name__=="__main__":
     yyyy="2021"
     mm="06"
     day="30"
-    origin="no-ar-ce"
+    origin="no-ar-cw"
     prod="backlog"
     bpath="/ec/res4/scratch/nhd/mars-pull"
     leveltype="sfc"
     ftype="an"
     daily=True
     check=False
-    #params = {'sp':{"param":"134","level":0,"typeOfLevel":"surface","levelType":"sfc"}}
 
     params = {'10u':{"param":"165","level":10,"typeOfLevel":"heightAboveGround","levelType":"sfc"},
     '10v':{"param":"166","level":10,"typeOfLevel":"heightAboveGround","levelType":"sfc"}}
@@ -295,6 +303,8 @@ if __name__=="__main__":
 
     params = {'t2m':{"param":"167","level":2,"typeOfLevel":"heightAboveGround","levelType":"sfc"}}
     suf_pre="t2m"
+    params = {'sp':{"param":"134","level":0,"typeOfLevel":"surface","levelType":"sfc"}}
+    suf_pre="sp"
 
 
     #gribfile="/ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2021/07/daily_mean_no-ar-ce_an_sfc_20210715_insta.grib"
