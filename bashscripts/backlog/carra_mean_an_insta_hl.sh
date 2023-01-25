@@ -23,7 +23,6 @@ levtype=hl
 levelist="500/400/300/250/200/150/100/75/50/30/15" 
 param="10/54/130/157/246/247/3031"
 
-
 if [[ -z $1 ]]; then
   echo "Please provide period and domain to process"
   echo "Example: 202106 no-ar-cw"
@@ -45,7 +44,7 @@ date_beg=${period}01
 #including the date before the beginning for ydat below
 #Call the mars staging first...
 alldates="$date_beg/TO/$date_end"
-param="all"
+#param="all"
 echo "Doing mars staging for the period $date_beg to $date_end"
 com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$param"
  mars << eof
@@ -74,4 +73,4 @@ eof
 done
 
 #remove the temporary files
-rm -f $WDIR/${origin}_${type}_${levtype}_*.grib
+rm -f $WDIR/${origin}_${type}_${levtype}_*insta.grib

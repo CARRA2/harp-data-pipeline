@@ -3,9 +3,10 @@
 #SBATCH --time=48:00:00
 #SBATCH --account=c3srra
 
-# BACKLOG for the monthly means
-# This script takes all the days and calculates the monthly mean for all level types
-# EXCEPT ML (done in do_monthly_means_an_ml.sh)
+# BACKLOG for the monthly means. Calculating:
+# 1. monthly means for an files, instantaneous.  EXCEPT ML (done in do_monthly_means_an_ml.sh)
+# 2. monthly means for fc files, instantaneous (only sfc params)
+# 3. monthly means of accumulated parameters (fc only)
 
 ml ecmwf-toolbox #eccodes and the like
 ml eclib # includes scripts like newdata to get correct dates, including leap years
@@ -32,11 +33,15 @@ fi
 maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
 date_end=${period}$MAXDAY
 date_beg=${period}01
-type=an
 
 #############################################
 #monthly mean for instantaneous parameters
 #############################################
+# For an files
+do_monthly_an_insta()
+{
+type=an
+echo "Doing monthly means for analysis instantaneous parameters of type hl pl sfc sol"
 for levtype in hl pl sfc sol; do
  input_files=()
  counts_files=()
@@ -56,3 +61,68 @@ for levtype in hl pl sfc sol; do
  echo "Final count of parameters in $OUT: $final_count"
  echo "Number of parameters in all $levtype files: ${counts_files[@]}"
 done
+}
+
+do_monthly_fc_insta()
+{
+# for fc files
+type=fc
+levtype=sfc
+echo "Doing monthly means for $type instantaneous parameters of type ${levtype}"
+ input_files=()
+ counts_files=()
+ for date in $(seq -w $date_beg $date_end); do
+   IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}_insta.grib
+   if [ ! -f $IN ]; then
+     echo "ERROR: data stream incomplete! Date $date is missing: $IN"
+     exit 1     
+   fi
+   input_files+=("-i $IN") # this creates the whole string for all the input files
+   counts_files+=($(grib_count $IN))
+ done
+ OUT=$WDIR/monthly_mean_${origin}_${type}_${levtype}_$period.grib
+ $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
+ #check number of fields:
+ final_count=$(grib_count $OUT)
+ echo "Final count of parameters in $OUT: $final_count"
+ echo "Number of parameters in all $levtype files: ${counts_files[@]}"
+}
+
+do_monthly_fc_accum()
+{
+# for fc files, accumulated
+type=fc
+levtype=sfc
+echo "Doing monthly means for accumulated $type parameters of type $levtype"
+ input_files=()
+ counts_files=()
+ for date in $(seq -w $date_beg $date_end); do
+   IN=$WDIR/${origin}_${type}_${levtype}_${date}_sum.grib
+   if [ ! -f $IN ]; then
+     echo "ERROR: data stream incomplete! Date $date is missing: $IN"
+     exit 1     
+   fi
+   input_files+=("-i $IN") # this creates the whole string for all the input files
+   counts_files+=($(grib_count $IN))
+ done
+ OUT=$WDIR/monthly_mean_accum_${origin}_${type}_${levtype}_$period.grib
+ $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
+ #check number of fields:
+ final_count=$(grib_count $OUT)
+ echo "Final count of parameters in $OUT: $final_count"
+ echo "Number of parameters in all $levtype files: ${counts_files[@]}"
+ #echo "${input_files[@]}"
+}
+
+
+# an files:
+do_monthly_an_insta
+#NOTE: remember to call the ml levels separately! Do sbatch ./do_monthly_means_an_ml.sh $period $origin
+
+# fc files:
+do_monthly_fc_insta
+
+# Accumulated fc files
+do_monthly_fc_accum
+
+

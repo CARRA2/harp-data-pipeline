@@ -48,7 +48,7 @@ date_ydat=$(newdate -D ${period}01 -1)
 #Call the mars staging first...
 #note: for fc fields I retrieve from the day before for the first hours of the forecast, hence start staging from day before
 alldates="$date_ydat/TO/$date_end"
-param="all"
+#param="all"
 echo "Doing mars staging for the period $date_ydat to $date_end"
 com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$param"
  mars << eof
@@ -76,5 +76,5 @@ eof
 
 done
 
-#remove the files
-rm -f $WDIR/${origin}_${type}_${levtype}_*.grib
+#remove the temporary files
+rm -f $WDIR/${origin}_${type}_${levtype}_*insta.grib

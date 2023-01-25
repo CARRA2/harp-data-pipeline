@@ -19,8 +19,6 @@ DESCRIPTION:
 
 %end
 
-%%% style: use only one per ecf file?
-%%% name the shell file same as the ecf file (ie, get rid of the carra_mean part)
 %ECFPROJ_LIB%/bin/an_insta_hl.sh ${DTG_NE} "carra_NE_TU" || exit 1
 %ECFPROJ_LIB%/bin/an_insta_hl.sh ${DTG_IGB} "carra_IGB_TU" || exit 1
 

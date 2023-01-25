@@ -46,7 +46,7 @@ date_beg=${period}01
 
 #Call the mars staging first...
 alldates="$date_beg/TO/$date_end"
-param="all"
+#param="all"
 echo "Doing mars staging for the period $date_beg to $date_end"
 com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$param"
  mars << eof
@@ -73,5 +73,5 @@ eof
 
 done
 
-#remove the files
-rm -f $WDIR/${origin}_${type}_${levtype}_*.grib
+#remove the temporary input files
+rm -f $WDIR/${origin}_${type}_${levtype}_*insta.grib
