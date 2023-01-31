@@ -5,7 +5,7 @@
 
 # BACKLOG for the monthly means, only for ML levels
 # This script takes all the days and calculates the monthly mean for ML levels
-# The files are merged in one per day for all ML parameters
+# The files are merged in one per day for all daily ML parameters
 # and one monthly file per period at the end
 
 ml ecmwf-toolbox #eccodes and the like

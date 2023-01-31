@@ -21,13 +21,15 @@ if [[ -z $1 ]]; then
 else
   date=$1
   origin=$2
-  # Only using origin in local experiments, otherwise taking from env vars in Carra_grib_daily_means
+  # Only using origin in local experiments, otherwise taking from env vars in config.aa
   [ -z $origin ] && origin=$suiteName
   [ -z $RESDIR ] && RESDIR=$SCRATCH/production/$origin/$YYYY/$MM  
-  [ -z $HHOME ] && HHOME=$SCRATCH/carra_tu_mock_data/hm_home/$origin #mock data
+  if [ -z $HHOME ]; then
+       HHOME=$SCRATCH/carra_tu_mock_data/hm_home/$origin #mock data
+  else
+     HHOME=$HHOME/$origin #adding the stream from the CLI in production	  
+  fi
   [[ ! -d $RESDIR ]] && mkdir -p $RESDIR
-  #HHOME=$SCRATCH/hm_home/$origin #change for the production
-  #HHOME=$SCRATCH/carra_tu_mock_data/hm_home/$origin #mock data
   echo "Using $HHOME to read the input data"
   echo "Using $RESDIR to write the output data"
 fi
@@ -52,21 +54,33 @@ for p in ${param[@]}; do
     write "$out";
     }
 EOF
-  grib_filter $ffile $in
-  concat_cycles+=($out)
-  done #cycles
-  gfile=$RESDIR/${type}_${p}_${levtype}_${date}_insta.grib
-  cat ${concat_cycles[@]} > $gfile
-  base=$(basename $gfile)
-  mfile=$RESDIR/daily_mean_${base}
-  $gmean -k time,step -i $gfile -o $mfile -n 8
-  rm -f $gfile
-  rm -f ${concat_cycles[@]}
-  concat_params+=($mfile) #add this parameter to array to concat at the end
+   if [ -f $in ]; then
+      grib_filter $ffile $in
+      concat_cycles+=($out)
+      done #cycles
+      gfile=$RESDIR/${type}_${p}_${levtype}_${date}_insta.grib
+      cat ${concat_cycles[@]} > $gfile
+      base=$(basename $gfile)
+      mfile=$RESDIR/daily_mean_${base}
+      $gmean -k time,step -i $gfile -o $mfile -n 8
+      rm -f $gfile
+      rm -f ${concat_cycles[@]}
+      concat_params+=($mfile) #add this parameter to array to concat at the end
+  else
+      echo "$in not found! Not processing this file"
+      continue      
+  fi    
 done #for the parameters
-#put it all in one file at the end
-out=$RESDIR/daily_mean_${type}_${levtype}_${date}_insta.grib
-cat ${concat_params[@]} > $out
-rm -f ${concat_params[@]}
-rm -f $ffile
-chmod 755 $out
+#put it all in one file at the end, IF all the files are there!
+
+if [ ${#concat_params[@]} == 8 ]; then
+    out=$RESDIR/daily_mean_${type}_${levtype}_${date}_insta.grib
+    cat ${concat_params[@]} > $out
+    rm -f ${concat_params[@]}
+    rm -f $ffile
+    chmod 755 $out
+else
+    echo "Not enough cycles to concat for hl levels"
+    echo "Only following levels are available"
+    echo "${concat_params[@]}"    
+fi

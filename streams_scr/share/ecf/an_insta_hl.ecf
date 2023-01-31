@@ -19,8 +19,8 @@ DESCRIPTION:
 
 %end
 
-%ECFPROJ_LIB%/bin/an_insta_hl.sh ${DTG_NE} "carra_NE_TU" || exit 1
-%ECFPROJ_LIB%/bin/an_insta_hl.sh ${DTG_IGB} "carra_IGB_TU" || exit 1
+%ECFPROJ_LIB%/bin/an_insta_hl.sh ${YDAY_NE} "carra_NE_TU" || exit 1
+%ECFPROJ_LIB%/bin/an_insta_hl.sh ${YDAY_IGB} "carra_IGB_TU" || exit 1
 
 %include <tail.h>
 

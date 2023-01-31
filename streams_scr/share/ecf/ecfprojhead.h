@@ -7,6 +7,11 @@ DTG_NE=%DTG_NE%         export DTG_NE
 DTG_IGB=%DTG_IGB%       export DTG_IGB
 HHOME=%HHOME%           export HHOME
 RESDIR=%RESDIR%         export RESDIR
+YDAY_SIM=%YDAY_SIM%       export YDAY_SIM
+YDAY_NE=%YDAY_NE%       export YDAY_NE
+YDAY_IGB=%YDAY_IGB%       export YDAY_IGB
+PROLOG_IGB=%PROLOG_IGB%       export PROLOG_IGB
+PROLOG_NE=%PROLOG_NE%       export PROLOG_NE
 
 ECFPROJ_LIB=%ECFPROJ_LIB%     export ECFPROJ_LIB
 EXP=%EXP%               export EXP

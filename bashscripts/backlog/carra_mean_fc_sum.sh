@@ -58,7 +58,7 @@ eof
 echo "Doing mars retrieval and means calculation for the period $date_beg to $date_end"
 for date in $(seq -w $date_beg $date_end); do
     #1. pull the data
-    gfile=$WDIR/${origin}_${type}_${levtype}_${date}_sum.grib
+    gfile=$WDIR/daily_sum_${origin}_${type}_${levtype}_${date}.grib
     if [[ ! -s $gfile ]] ; then
       ydat=$(newdate -D $date -1)
      #com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=$param"
@@ -68,15 +68,27 @@ for date in $(seq -w $date_beg $date_end); do
      #acc6to18 = M(N,Z=0,t=18) - M(N,Z=0,t=06)
      #acc18to24 = M(N,Z=12,t=12) - M(N,Z=12,t=06)
      mars << eof
-     retrieve, $com, date=$ydat,time=12,step=18,fieldset=ym06
-     retrieve, $com, date=$ydat,time=12,step=12,fieldset=yp00
-     retrieve, $com, date=$date,time=00,step=18,fieldset=ym18
-     retrieve, $com, date=$date,time=00,step=06,fieldset=yp06
-     retrieve, $com, date=$date,time=12,step=12,fieldset=ym24
-     retrieve, $com, date=$date,time=12,step=06,fieldset=yp18
-     compute, formula="(ym06 - yp00) + (ym18 - yp06) + (ym24 - yp18)",
+     retrieve, $com, date=$ydat,time=12,step=18,fieldset=yd_12_18
+     retrieve, $com, date=$ydat,time=12,step=12,fieldset=yd_12_12
+     retrieve, $com, date=$date,time=00,step=18,fieldset=td_00_18
+     retrieve, $com, date=$date,time=00,step=06,fieldset=td_00_06
+     retrieve, $com, date=$date,time=12,step=12,fieldset=td_12_12
+     retrieve, $com, date=$date,time=12,step=06,fieldset=td_12_06
+     compute, formula="(yd_12_18 - yd_12_12) + (td_00_18 - td_00_06) + (td_12_12 - td_12_06)",
      target="$gfile"
 eof
+
+
+#     mars << eof
+#     retrieve, $com, date=$ydat,time=12,step=18,fieldset=ym06
+#     retrieve, $com, date=$ydat,time=12,step=12,fieldset=yp00
+#     retrieve, $com, date=$date,time=00,step=18,fieldset=ym18
+#     retrieve, $com, date=$date,time=00,step=06,fieldset=yp06
+#     retrieve, $com, date=$date,time=12,step=12,fieldset=ym24
+#     retrieve, $com, date=$date,time=12,step=06,fieldset=yp18
+#     compute, formula="(ym06 - yp00) + (ym18 - yp06) + (ym24 - yp18)",
+#     target="$gfile"
+#eof
      #original suggestion from Hans. There seems to be an error in first term?
 #      mars << eof
 #     retrieve, $com, date=$ydat,time=12,step=12,fieldset=ym00

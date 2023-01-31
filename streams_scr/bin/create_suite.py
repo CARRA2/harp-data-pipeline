@@ -76,6 +76,11 @@ suite.add_variable("DTG_NE",            "")
 suite.add_variable("DTG_IGB",            "")
 suite.add_variable("HHOME",            "")
 suite.add_variable("RESDIR",            "")
+suite.add_variable("YDAY_SIM",            "")
+suite.add_variable("YDAY_NE",            "")
+suite.add_variable("YDAY_IGB",            "")
+suite.add_variable("PROLOG_IGB",            "")
+suite.add_variable("PROLOG_NE",            "")
 
 # Add common "par" limit to jobs
 suite.add_limit("par", 10)
