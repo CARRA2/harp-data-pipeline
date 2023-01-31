@@ -23,7 +23,7 @@ step=3
 levtype=sfc
 levelist=off
 #these are the only insta params apperaring exclusively in fc files. Removed the static ones
-param="202/175/177/169/176/201"
+param="202/201"
 
 
 if [[ -z $1 ]]; then
