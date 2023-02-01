@@ -1,0 +1,88 @@
+#
+# TEST!
+# carra means configuration for ECMWF Atos
+#
+
+# this is the path of the runs
+HHOME="/ec/res4/scratch/nhx/hm_home"
+
+# this is the path where I will write the means temporarily
+RESDIR=$SCRATCH/production/ #$origin/$YYYY/$MM
+
+# This is to check current progress log
+PROGLOG_NE="/home/nhx/hm_home/carra_NE_TU/progress.log"
+PROGLOG_IGB="/home/nhx/hm_home/carra_IGB_TU/progress.log"
+#take current DTG from IGB, since it is slower? Or split 
+DTG_NE=$(head -n1 ${PROGLOG_NE} | cut -d'=' -f2 | awk '{print $1}')
+DTG_IGB=$(head -n1 ${PROGLOG_IGB} | cut -d'=' -f2 | awk '{print $1}')
+
+TODAY=$(head -n1 ${PROGLOG_NE} | cut -d'=' -f2 | awk '{print $1}' | awk '{print substr($1,1,8)}')
+YDAY_NE=$(date -d "${TODAY} - 1 days" +'%Y%m%d')
+TODAY=$(head -n1 ${PROGLOG_IGB} | cut -d'=' -f2 | awk '{print $1}' | awk '{print substr($1,1,8)}')
+YDAY_IGB=$(date -d "${TODAY} - 1 days" +'%Y%m%d')
+export YDAY_NE
+export YDAY_IGB
+
+
+# carra_means directory
+MEANS_DIR="/home/nhd/scripts/carra/carra_means"
+
+# A work directory for the calculation
+WRKDIR="/ec/res4/scratch/nhd/production"
+
+# List of STREAMS to process (defined under EXP/STREAM)
+ECFPROJ_STREAMS="an_insta_hl,an_insta_ml,an_insta_pl,an_insta_sfc,an_insta_sol,fc_insta_sfc,fc_sum"
+export ECFPROJ_STREAMS
+
+# Define the DELAY in vfld/vobs generation and removal
+DELAY_VFLD=0 # Days
+DELAY_VOBS=0 # Days
+DELAY_GRIB=1 # Days
+DELAY_ARCHIVE_SQLITE=2 # Months
+
+# Some variables for the grib extraction
+ICM_MIN=00
+ICM_INT=1
+ICM_MAX=48
+ICM_ROOT="/ec/res4/scratch/duuw/hm_home"
+GRIB_DIR="/ec/res4/scratch/duuw/verification/ecflow/grib"
+GRIB_VER_NLIST="nam_postprocess_DINI"
+ECDEFPATH="/ec/res4/hpcperm/duuw/uwcw_verif/util/gl/definitions/" # Part of ECCODES_DEFINITION_PATH
+export ECDEFPATH
+
+# Minimum file size for vobs
+MINFSIZE=3000
+# Run the bufr to vobs conversion (set to "no" to just do the vobs to sqlite)
+RUN_BUFRVOBS="yes"
+
+# Archive? Set to yes to copy the FCTABLE to ECFS
+ARCHIVE_FCTABLE="yes"
+ARCH_ROOT="/duuw/verification/FCTABLE"
+
+# A flag to clean out FCTABLEs after DELAY_ARCHIVE_SQLITE months
+CLEAN_FCTABLE="no"
+
+export DELAY_VFLD DELAY_VOBS DELAY_ARCHIVE_SQLITE DELAY_GRIB
+export ICM_MIN ICM_INT ICM_MAX ICM_ROOT GRIB_DIR GRIB_VER_NLIST
+
+# Load modules
+#
+module unload eccodes
+module unload ecmwf-toolbox
+module load ecmwf-toolbox/2021.08.3.0
+module unload python
+module load python3/3.8.8-01
+module unload ecflow
+module load ecflow ecflow/5.7.0
+module unload troika
+module load troika/0.1.4
+# Add in additional modules for bufr to vobs conversion
+module load ecmwf-toolbox #eccodes and the like
+module load eclib # includes scripts like newdata to get correct dates, including leap y
+
+# ecFlow server
+# port_number is set based on the unique users numeric uid.
+export ECF_PORT=3141
+export ECF_HOST="ecflow-gen-${USER}-001"
+
+

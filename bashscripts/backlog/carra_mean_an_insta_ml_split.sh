@@ -6,7 +6,11 @@
 # BACKLOG for ML levels, AN files
 # All data is staged, retrieved and processed below. The output is one single file
 # The output is one file per day with all the daily means for the given level type
-# This version will split the output in separate files for different parameters
+# For ML parameters the script will split the output in separate files for different parameters
+# This is because otherwise the whole thing requires too much memory.
+# NOTE that the output goes in an extra ML path in the final directory.
+# The final parameters are merged into one file afterwards, when the
+# daily mean is merged in do_daily_monthly_means_an_ml.sh (this will remove the ML directory at the end)
 
 
 ml ecmwf-toolbox #eccodes and the like
@@ -57,7 +61,7 @@ echo "Doing mars retrieval and means calculation for the period $date_beg to $da
 for date in $(seq -w $date_beg $date_end); do
  for param in 75 76 130 131 132 133 246 247 260028 260155 260257; do
     #1. pull the data
-    gfile=$WDIR/${origin}_${type}_${levtype}_${date}_${param}_insta.grib
+    gfile=$WDIR/${origin}_${type}_${levtype}_${date}_${param}.grib
     if [[ ! -s $gfile ]] ; then
       ydat=$(newdate -D $date -1)
      com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$param"
@@ -75,5 +79,4 @@ eof
 done #date
 
 #remove the temporary input files
-rm -f $WDIR/${origin}_${type}_${levtype}_*insta.grib
-
+rm -f $WDIR/${origin}_${type}_${levtype}_*.grib

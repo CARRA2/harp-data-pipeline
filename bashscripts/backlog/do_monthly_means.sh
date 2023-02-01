@@ -46,7 +46,7 @@ for levtype in hl pl sfc sol; do
  input_files=()
  counts_files=()
  for date in $(seq -w $date_beg $date_end); do
-   IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}_insta.grib
+   IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib
    if [ ! -f $IN ]; then
      echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      exit 1     
@@ -72,7 +72,7 @@ echo "Doing monthly means for $type instantaneous parameters of type ${levtype}"
  input_files=()
  counts_files=()
  for date in $(seq -w $date_beg $date_end); do
-   IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}_insta.grib
+   IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib
    if [ ! -f $IN ]; then
      echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      exit 1     
@@ -97,7 +97,7 @@ echo "Doing monthly means for accumulated $type parameters of type $levtype"
  input_files=()
  counts_files=()
  for date in $(seq -w $date_beg $date_end); do
-   IN=$WDIR/${origin}_${type}_${levtype}_${date}_sum.grib
+   IN=$WDIR/daily_sum_${origin}_${type}_${levtype}_${date}.grib
    if [ ! -f $IN ]; then
      echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      exit 1     
