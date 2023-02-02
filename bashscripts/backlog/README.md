@@ -8,22 +8,22 @@ for a few sfc parameters only found on fc files (only 2 parameters).
 
 All the scripts that start with carra_mean calculate DAILY means (except for one that calculate accumulations)
 
-All the carra_mean scripts produce ONE file per day, EXCEPT the one for ml, ending in   `_split` below. This one produces
-a file per parameter per day. These are later concatenaed in one file when the monthly mean is produced.
+All the carra_mean scripts produce ONE file per day, EXCEPT the one for ml. This one produces
+a file per parameter per day. These are later merged in one file when the monthly mean is produced.
 
 ## Daily means
-- carra_mean_an_insta_pl.sh: daily means for pl variables, instantaneous
-- carra_mean_an_insta_ml_split.sh: daily means for ml variables, instantaneous. Splitting in different files for processing purposes
-- carra_mean_an_insta_sol.sh
-- carra_mean_an_insta_sfc.sh
-- carra_mean_an_insta_hl.sh
-- carra_mean_fc_sum.sh: calculates ONLY sums of the accumulated variables
-- carra_mean_fc_insta_sfc.sh
+- daily_mean_an_insta_pl.sh: daily means for pl variables, instantaneous. All from an files.
+- daily_mean_an_insta_ml.sh: daily means for ml variables, instantaneous.  All from an files.
+- daily_mean_an_insta_sol.sh: daily means for sol variables, instantaneous. All from an files.
+- daily_mean_an_insta_sfc.sh:  daily means for sfc variables, instantaneous. All from an files.
+- daily_mean_an_insta_hl.sh: daily means for hl variables, instantaneous. All from an files.
+- carra_mean_fc_insta_sfc.sh: daily means for sfc variables, instantaneous. All from fc files. Only 2 parameters here.
+- daily_sum_fc_accum.sh: daily sums of the accumulated variables. All from fc files.
 
 
 ## monthly means
-
-##
+- monthly_means_insta_accum.sh: calculates monthly means for all daily means and accumulated variables. Only for hl,pl,sfc and sol, plus accumulated on sfc levels. 
+- monthly_means_insta_ml.sh: calculates monthly means for ml levels. Merges all daily means in one file.
 
 ## Usage:
 Submit all daily means using
@@ -33,3 +33,6 @@ Submit all daily means using
 
 Calculate monthly means using:
 
+```
+./submit_mothly_means period (in format yyyymm)
+```
