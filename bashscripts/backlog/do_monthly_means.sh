@@ -4,7 +4,7 @@
 #SBATCH --account=c3srra
 
 # BACKLOG for the monthly means. Calculating:
-# 1. monthly means for an files, instantaneous.  EXCEPT ML (done in do_monthly_means_an_ml.sh)
+# 1. monthly means for an files, instantaneous.  EXCEPT ML (done in do_monthly_merge_an_ml.sh)
 # 2. monthly means for fc files, instantaneous (only sfc params)
 # 3. monthly means of accumulated parameters (fc only)
 
