@@ -7,7 +7,7 @@ if [ -z $1 ]; then
 else
  PERIOD=$1
 fi
-#DOM=no-ar-cw
+
 for DOM in no-ar-ce no-ar-cw; do
   # AN files, instantaneous parameters for hl,pl,sol and sfc
   sbatch carra_mean_an_insta_hl.sh $PERIOD $DOM
