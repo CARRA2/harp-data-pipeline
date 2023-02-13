@@ -166,7 +166,7 @@ def surface_pressure(ds):
     PRJ = pyproj.Proj(proj.proj4_init)
 
     # Plotting parameters
-    pcontours = np.arange(960,1060,100)
+    pcontours = np.arange(960,1060,50)
     pressure_levels = [-400,-200,-100,-20,0,20,100,200,400]
     pressure_colors = ['navy','dodgerblue','forestgreen','limegreen','white','yellow','darkorange','red','saddlebrown']
 
@@ -287,14 +287,15 @@ def wind_vel(ds):
 
 if __name__=="__main__":
     yyyy="2021"
-    mm="06"
+    mm="01"
     day="30"
     origin="no-ar-cw"
     prod="backlog"
     bpath="/ec/res4/scratch/nhd/mars-pull"
     leveltype="sfc"
     ftype="an"
-    daily=True
+    daily=False
+    monthly=True
     check=False
 
     params = {'10u':{"param":"165","level":10,"typeOfLevel":"heightAboveGround","levelType":"sfc"},
@@ -314,7 +315,16 @@ if __name__=="__main__":
         sys.exit(0)
     if daily:
         gribfile=os.path.join(bpath,prod,origin,yyyy,mm,"_".join(["daily_mean",origin,ftype,leveltype,yyyy+mm+day,"insta"])+".grib")
-        outfig="_".join([suf_pre,origin,yyyy+mm+day])+".png"
+        outfig="_".join(["daily_"+suf_pre,origin,yyyy+mm+day])+".png"
+        if suf_pre == "t2m":
+            plot_t2m(gribfile,params,outfig)
+        if suf_pre == "sp":
+            plot_sp(gribfile,params,outfig)
+        if suf_pre == "u10":
+            plot_wind_vel(gribfile,params,outfig)
+    if monthly:
+        gribfile=os.path.join(bpath,prod,origin,yyyy,mm,"_".join(["monthly_mean",origin,ftype,leveltype,yyyy+mm])+".grib")
+        outfig="_".join(["monthly_"+suf_pre,origin,yyyy+mm])+".png"
         if suf_pre == "t2m":
             plot_t2m(gribfile,params,outfig)
         if suf_pre == "sp":

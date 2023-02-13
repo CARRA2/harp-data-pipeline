@@ -34,6 +34,10 @@ if [[ -z $1 ]]; then
 else
   period=$1
   origin=$2
+  day_beg=$3
+  day_end=$4
+  [ -z $day_beg ] && day_beg=01
+  [ -z $day_end ] && day_end=$MAXDAY
 fi
 
 YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
@@ -42,9 +46,9 @@ WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p
 
 maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
 #get the date of yesterday for the start of the period
-date_end=${period}$MAXDAY
-date_beg=${period}01
-date_ydat=$(newdate -D ${period}01 -1)
+date_end=${period}${day_end}
+date_beg=${period}${day_beg}
+date_ydat=$(newdate -D ${period}${day_beg} -1)
 
 #Call the mars staging first...
 alldates="$date_ydat/TO/$date_end"

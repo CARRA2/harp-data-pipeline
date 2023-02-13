@@ -45,7 +45,7 @@ REPORT=$WDIR/summary.txt
 
 [ -f $FOUND ] && rm $FOUND
 echo "----------------------------------------------------------" > $FOUND
-echo "Summary of files for period: $period, stream: $origin" >> $FOUND
+echo "Summary of parameters for period: $period, stream: $origin" >> $FOUND
 echo "----------------------------------------------------------" >> $FOUND
 
 [ -f $ERRORS ] && rm $ERRORS
@@ -119,11 +119,62 @@ count_par_fc()
  done
 }
 
+count_daily()
+{
+ for DD in $(seq -w 1 $MAXDAY); do
+    FILE=$WDIR/daily_${output}_${origin}_${ftype}_${level}_${period}${DD}.grib
+    [ ! -f $FILE ] && echo "$FILE missing!"
+ done
+}
 
+count_files()
+{
+ ftype=an
+ output=mean
+ for level in sfc pl sol sfc ml hl; do
+   ndaily=$(ls -al $WDIR/daily_${output}_${origin}_${ftype}_${level}_*grib | wc -l)
+   if [ $ndaily != $MAXDAY ] ; then
+     echo "Daily mean files for $ftype $level are incomplete! See $REPORT for details" 
+     echo "Daily mean files are incomplete!" >> $ERRORS
+     echo "Expected: $MAXDAY" >> $ERRORS
+     echo "Found: $ndaily" >> $ERRORS
+     count_daily >> $ERRORS
+   fi
+ done
+   ftype=fc
+   level="sfc"
+   output=sum
+   ndaily=$(ls -al $WDIR/daily_${output}_${origin}_${ftype}_${level}_*grib | wc -l)
+   if [ $ndaily != $MAXDAY ] ; then
+     echo "Daily sum files are incomplete! See $REPORT for details"
+     echo "Daily sum files incomplete!" >> $ERRORS
+     echo "Expected: $MAXDAY" >> $ERRORS
+     echo "Found: $ndaily" >> $ERRORS
+     output="sum"
+     count_daily >> $ERRORS
+   fi
+  
+   output=mean
+   ndaily=$(ls -al $WDIR/daily_${output}_${origin}_${ftype}_${level}_*grib | wc -l)
+   if [ $ndaily != $MAXDAY ] ; then
+     echo "Daily mean files for $ftype $level are incomplete! See $REPORT for details"
+     echo "Daily mean files for $ftype $level are incomplete!" >> $ERRORS
+     echo "Expected: $MAXDAY" >> $ERRORS
+     echo "Found: $ndaily" >> $ERRORS
+     count_daily >> $ERRORS
+   fi
+}
+
+# ------------------------------------------------
+# Count the files to see if something is missing
+# ------------------------------------------------
+count_files
+# ----------------------------------------------
+# Count the fields on the files
+# ----------------------------------------------
 count_par_an
 count_par_fc
-
-# merge two files
+## merge two files in final report 
 cat $FOUND $ERRORS > $REPORT
 rm $FOUND
 rm $ERRORS
