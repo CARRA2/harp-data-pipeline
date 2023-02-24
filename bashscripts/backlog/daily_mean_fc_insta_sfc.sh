@@ -37,6 +37,9 @@ else
   day_end=$4
   #If I give two extra arguments it will set the initial and final of the month
   #Otherwise it will do the whole month. This is just for testing
+  YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
+  MM=$(substring $period 5 6)
+  maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
   [ -z $day_beg ] && day_beg=01
   [ -z $day_end ] && day_end=$MAXDAY
 fi

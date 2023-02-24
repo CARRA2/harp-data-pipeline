@@ -166,12 +166,18 @@ def surface_pressure(ds):
     PRJ = pyproj.Proj(proj.proj4_init)
 
     # Plotting parameters
-    pcontours = np.arange(960,1060,50)
-    pressure_levels = [-400,-200,-100,-20,0,20,100,200,400]
+    #pcontours = np.arange(960,1060,50)
+    pcontours = np.arange(900,1100,4)
+    #pressure_levels = [-400,-200,-100,-20,0,20,100,200,400]
+    pressure_levels = [100,200,300,400,500,600,700,800,900]
     pressure_colors = ['navy','dodgerblue','forestgreen','limegreen','white','yellow','darkorange','red','saddlebrown']
 
-    # Fields to plot
-    mslp = ds['params']['sp']['field']/100
+    # Fields to plot. 
+    #mslp = ds['params']['sp']['field']/100 #conver to hPa
+    mslp = ds['params']['mslp']['field']/100 #conver to hPa
+    #pressure_levels = np.linspace(start=mslp.data.min(),stop=mslp.data.max(),num=9) #[0,100,200,300,400,500,600,700,800]
+    print(mslp.data.min())
+    print(mslp.data.max())
     fig = plt.figure(figsize=[12,9],edgecolor='k')
     ax = plt.axes(projection=proj)
     CS = ax.contour(lons,lats,mslp,
@@ -182,14 +188,14 @@ def surface_pressure(ds):
                     linewidths=[2,1,1,1,1])
 
     ax.clabel(CS,inline=1,fmt='%d')
-
-    CS2 = ax.contourf(lons,lats,mslp,
-                          transform=ccrs.PlateCarree(),
-                          levels=pressure_levels,
-                          colors=pressure_colors,
-                          zorder=2,
-                          alpha=0.9)
-    plt.colorbar(CS2,shrink=0.5,orientation='vertical')
+    #turning this off for the monent
+    #CS2 = ax.contourf(lons,lats,mslp,
+    #                      transform=ccrs.PlateCarree(),
+    #                      levels=pressure_levels,
+    #                      colors=pressure_colors,
+    #                      zorder=2,
+    #                      alpha=0.9)
+    #plt.colorbar(CS2,shrink=0.5,orientation='vertical')
 
     land_50m = cfeature.NaturalEarthFeature('physical', 'land', '50m',
                                             edgecolor='face',
@@ -287,7 +293,7 @@ def wind_vel(ds):
 
 if __name__=="__main__":
     yyyy="2021"
-    mm="01"
+    mm="02"
     day="30"
     origin="no-ar-cw"
     prod="backlog"
@@ -304,30 +310,38 @@ if __name__=="__main__":
 
     params = {'t2m':{"param":"167","level":2,"typeOfLevel":"heightAboveGround","levelType":"sfc"}}
     suf_pre="t2m"
+    #this is surface pressure
     params = {'sp':{"param":"134","level":0,"typeOfLevel":"surface","levelType":"sfc"}}
     suf_pre="sp"
+    #this is mslp
+    params = {'mslp':{"param":"151","level":0,"typeOfLevel":"meanSea","levelType":"sfc"}}
+    suf_pre="mslp"
 
 
     #gribfile="/ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2021/07/daily_mean_no-ar-ce_an_sfc_20210715_insta.grib"
     if check:
-        gribfile=os.path.join(bpath,prod,origin,yyyy,mm,"_".join(["daily_mean",origin,ftype,leveltype,yyyy+mm+day,"insta"])+".grib")
-        check_codes(gribfile,"10 metre U wind component")
+        if daily: gribfile=os.path.join(bpath,prod,origin,yyyy,mm,"_".join(["daily_mean",origin,ftype,leveltype,yyyy+mm+day,"insta"])+".grib")
+
+        if monthly: gribfile=os.path.join(bpath,prod,origin,yyyy,mm,"_".join(["monthly_mean",origin,ftype,leveltype,yyyy+mm])+".grib")
+        #check_codes(gribfile,"10 metre U wind component")
+        check_codes(gribfile,"Mean sea level pressure")
         sys.exit(0)
     if daily:
         gribfile=os.path.join(bpath,prod,origin,yyyy,mm,"_".join(["daily_mean",origin,ftype,leveltype,yyyy+mm+day,"insta"])+".grib")
         outfig="_".join(["daily_"+suf_pre,origin,yyyy+mm+day])+".png"
         if suf_pre == "t2m":
             plot_t2m(gribfile,params,outfig)
-        if suf_pre == "sp":
+        if suf_pre == "sp" or suf_pre == "mslp":
             plot_sp(gribfile,params,outfig)
         if suf_pre == "u10":
             plot_wind_vel(gribfile,params,outfig)
     if monthly:
         gribfile=os.path.join(bpath,prod,origin,yyyy,mm,"_".join(["monthly_mean",origin,ftype,leveltype,yyyy+mm])+".grib")
+        print(f"Reading {gribfile}")
         outfig="_".join(["monthly_"+suf_pre,origin,yyyy+mm])+".png"
         if suf_pre == "t2m":
             plot_t2m(gribfile,params,outfig)
-        if suf_pre == "sp":
+        if suf_pre == "sp" or suf_pre == "mslp":
             plot_sp(gribfile,params,outfig)
         if suf_pre == "u10":
             plot_wind_vel(gribfile,params,outfig)

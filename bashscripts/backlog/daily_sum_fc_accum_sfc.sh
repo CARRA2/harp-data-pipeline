@@ -36,15 +36,15 @@ else
   origin=$2
   day_beg=$3
   day_end=$4
+  YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
+  MM=$(substring $period 5 6)
+  maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
   [ -z $day_beg ] && day_beg=01
   [ -z $day_end ] && day_end=$MAXDAY
 fi
 
-YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
-MM=$(substring $period 5 6)
 WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR
 
-maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
 #get the date of yesterday for the start of the period
 date_end=${period}${day_end}
 date_beg=${period}${day_beg}

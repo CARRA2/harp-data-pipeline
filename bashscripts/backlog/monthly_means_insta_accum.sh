@@ -117,7 +117,7 @@ echo "Doing monthly means for accumulated $type parameters of type $levtype"
 
 # an files:
 do_monthly_an_insta
-#NOTE: remember to call the ml levels separately! Do sbatch ./do_monthly_means_an_ml.sh $period $origin
+#NOTE: remember to call the ml levels separately! Do sbatch ./monthly_means_insta_ml.sh $period $origin
 
 # fc files:
 do_monthly_fc_insta
