@@ -21,38 +21,42 @@ exp_an[sfc]=21 #21 params, 1 level
 exp_an[sol]=2 #1 param, 2 levels
 
 #instantaneous and accumlated
-exp_fc[sfc_ins]=2 # 2 instantaneous params, 1 level
+exp_fc[sfc_ins]=5 # 5 instantaneous params, 1 level
 exp_fc[sfc_acc]=23 # 23 accumulated params at sfc level
 
 if [[ -z $1 ]]; then
   echo "Please provide period and domain to process"
   echo "Example: 202106 no-ar-cw"
+  echo "If no origin is given it will do both (no-ar-ce, no-ar-cw)"
   exit 1
 else
   period=$1
   origin=$2
 fi
 
-YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
-MM=$(substring $period 5 6)
-maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
-date_end=${period}$MAXDAY
-date_beg=${period}01
-WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM
-FOUND=$WDIR/found.txt
-ERRORS=$WDIR/missing.txt
-REPORT=$WDIR/summary.txt
+setup_output()
+{
+  YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
+  MM=$(substring $period 5 6)
+  maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
+  date_end=${period}$MAXDAY
+  date_beg=${period}01
+  WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM
+  FOUND=$WDIR/found.txt
+  ERRORS=$WDIR/missing.txt
+  REPORT=$WDIR/summary_${origin}_${period}.txt
 
-[ -f $FOUND ] && rm $FOUND
-echo "----------------------------------------------------------" > $FOUND
-echo "Summary of parameters for period: $period, stream: $origin" >> $FOUND
-echo "----------------------------------------------------------" >> $FOUND
+  [ -f $FOUND ] && rm $FOUND
+  echo "----------------------------------------------------------" > $FOUND
+  echo "Summary of parameters for period: $period, stream: $origin" >> $FOUND
+  echo "----------------------------------------------------------" >> $FOUND
 
-[ -f $ERRORS ] && rm $ERRORS
-echo "----------------------------------------------------------" > $ERRORS
-echo "Errors for period: $period, stream: $origin" >> $ERRORS
-echo "----------------------------------------------------------" >> $ERRORS
+  [ -f $ERRORS ] && rm $ERRORS
+  echo "----------------------------------------------------------" > $ERRORS
+  echo "Errors for period: $period, stream: $origin" >> $ERRORS
+  echo "----------------------------------------------------------" >> $ERRORS
 
+}
 count_par_an()
 {
 ftype=an
@@ -165,16 +169,39 @@ count_files()
    fi
 }
 
-# ------------------------------------------------
-# Count the files to see if something is missing
-# ------------------------------------------------
-count_files
-# ----------------------------------------------
-# Count the fields on the files
-# ----------------------------------------------
-count_par_an
-count_par_fc
-## merge two files in final report 
-cat $FOUND $ERRORS > $REPORT
-rm $FOUND
-rm $ERRORS
+#if no origin given, do them both
+if [ -z $origin ]; then
+  echo "Doing both no-ar-ce and no-ar-cw"
+  for origin in no-ar-ce no-ar-cw; do
+    setup_output
+    # ------------------------------------------------
+    # Count the files to see if something is missing
+    # ------------------------------------------------
+    count_files
+    # ----------------------------------------------
+    # Count the fields on the files
+    # ----------------------------------------------
+    count_par_an
+    count_par_fc
+    ## merge two files in final report 
+    cat $FOUND $ERRORS > $REPORT
+    rm $FOUND
+    rm $ERRORS
+  done 
+else
+    echo "Doing both $origin"
+    setup_output
+    # ------------------------------------------------
+    # Count the files to see if something is missing
+    # ------------------------------------------------
+    count_files
+    # ----------------------------------------------
+    # Count the fields on the files
+    # ----------------------------------------------
+    count_par_an
+    count_par_fc
+    ## merge two files in final report 
+    cat $FOUND $ERRORS > $REPORT
+    rm $FOUND
+    rm $ERRORS
+fi   

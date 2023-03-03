@@ -47,6 +47,7 @@ def read_vars(gribfile,params):
     '''
     Reads a file that contains only one time step
     '''
+    print("in read_vars")
     ds = {}
     vars = copy.deepcopy(params)
     f = pygrib.open(gribfile)
@@ -113,9 +114,10 @@ def plot_t2m(ifile,params,suf_png):
     '''
      Plot t2m and wind velocity
     '''
-    print(f"Plotting t2m for {ifile}")
+    print(f"Plotting {params} for {ifile}")
     ds = read_vars(ifile,params)
     fig=t2m(ds)
+    print(f"Saving plot to {suf_png}")
     plt.savefig(suf_png)
     fig.clf()
     plt.close(fig)
@@ -135,9 +137,11 @@ def t2m(ds):
                 '#e6cce6','#e6e6e6']
     t_levels = np.array([-80,-70,-60,-52,-48,-44,-40,-36,-32,-28,-24,-20,-16,-12,-8,-4,0,
                 4,8,12,16,20,24,28,32,36,40,44,48,52,56])
-
+    variable = [key for key in ds["params"].keys()][0]
+    print(f"Using {variable} to plot temperature")
     # Fields to plot
-    t2m = ds['params']['t2m']['field'] - 273.15
+    #t2m = ds['params']['t2m']['field'] - 273.15
+    t2m = ds['params'][variable]['field'] - 273.15
 
     fig = plt.figure(figsize=[12,9])
     ax = plt.axes(projection=proj)
@@ -148,7 +152,9 @@ def t2m(ds):
     ax.coastlines('50m')
     ax.gridlines()
 
-    plt.title("T2M \n%s UTC + %dh" % (dt.strftime('%Y-%m-%d %H:00'), fcstep))
+    #plt.title("T2M \n%s UTC + %dh" % (dt.strftime('%Y-%m-%d %H:00'), fcstep))
+    period=dt.strftime('%Y%m')
+    plt.title(f"{variable} {period}")
 
     return fig
  
@@ -214,7 +220,8 @@ def surface_pressure(ds):
     #plt.title("acc precip and MSLP \n%s UTC + %dh" % (dt.strftime('%Y-%m-%d %H:00'), fcstep))
     title_pre="Surface pressure\n"
 
-    plt.title(title_pre+"%s UTC + %dh" % (dt.strftime('%Y-%m-%d %H:00'), fcstep))
+    plt.title(title_pre+"%s"%(dt.strftime('%Y%m')))
+    #plt.title(title_pre+"%s UTC + %dh" % (dt.strftime('%Y%m'), fcstep))
 
 def plot_sp(ifile,params,suf_png):
     '''
@@ -292,58 +299,68 @@ def wind_vel(ds):
                 
 
 if __name__=="__main__":
-    yyyy="2021"
+
+    yyyy="2022"
     mm="02"
-    day="30"
+    day="01"
     origin="no-ar-cw"
     prod="backlog"
     bpath="/ec/res4/scratch/nhd/mars-pull"
     leveltype="sfc"
-    ftype="an"
+    ftype="fc"
     daily=False
     monthly=True
-    check=False
+    check=False #print some codes and exit
 
     params = {'10u':{"param":"165","level":10,"typeOfLevel":"heightAboveGround","levelType":"sfc"},
     '10v':{"param":"166","level":10,"typeOfLevel":"heightAboveGround","levelType":"sfc"}}
-    suf_pre="u10" #t2m,sp
+    param_short_name="u10" #t2m,sp
 
     params = {'t2m':{"param":"167","level":2,"typeOfLevel":"heightAboveGround","levelType":"sfc"}}
-    suf_pre="t2m"
+    param_short_name="t2m"
     #this is surface pressure
     params = {'sp':{"param":"134","level":0,"typeOfLevel":"surface","levelType":"sfc"}}
-    suf_pre="sp"
+    param_short_name="sp"
     #this is mslp
     params = {'mslp':{"param":"151","level":0,"typeOfLevel":"meanSea","levelType":"sfc"}}
-    suf_pre="mslp"
+    param_short_name="mslp"
 
+    #this is Minimum temperature at 2 metres since previous post-processing
+    param_long_name="Minimum temperature at 2 metres since previous post-processing"
+    params = {'mn2t':{"param":"202","level":2,"typeOfLevel":"heightAboveGround","levelType":"sfc"}}
+    param_short_name="mn2t"
+    #this is Maximum temperature at 2 metres since previous post-processing
+    params = {'mx2t':{"param":"201","level":2,"typeOfLevel":"heightAboveGround","levelType":"sfc"}}
+    param_short_name="mx2t"
+    param_long_name="Maximum temperature at 2 metres since previous post-processing"
 
     #gribfile="/ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2021/07/daily_mean_no-ar-ce_an_sfc_20210715_insta.grib"
-    if check:
-        if daily: gribfile=os.path.join(bpath,prod,origin,yyyy,mm,"_".join(["daily_mean",origin,ftype,leveltype,yyyy+mm+day,"insta"])+".grib")
+    if daily: gribfile=os.path.join(bpath,prod,origin,yyyy,mm,"_".join(["daily_mean",origin,ftype,leveltype,yyyy+mm+day,"insta"])+".grib")
 
-        if monthly: gribfile=os.path.join(bpath,prod,origin,yyyy,mm,"_".join(["monthly_mean",origin,ftype,leveltype,yyyy+mm])+".grib")
+    if monthly: gribfile=os.path.join(bpath,prod,origin,yyyy,mm,"_".join(["monthly_mean",origin,ftype,leveltype,yyyy+mm])+".grib")
+    if check:
         #check_codes(gribfile,"10 metre U wind component")
-        check_codes(gribfile,"Mean sea level pressure")
+        #check_codes(gribfile,"Mean sea level pressure")
+        check_codes(gribfile,param_long_name)
         sys.exit(0)
     if daily:
         gribfile=os.path.join(bpath,prod,origin,yyyy,mm,"_".join(["daily_mean",origin,ftype,leveltype,yyyy+mm+day,"insta"])+".grib")
-        outfig="_".join(["daily_"+suf_pre,origin,yyyy+mm+day])+".png"
-        if suf_pre == "t2m":
+        outfig="_".join(["daily_"+param_short_name,origin,yyyy+mm+day])+".png"
+        if param_short_name == "t2m" or param_short_name == "mn2t":
             plot_t2m(gribfile,params,outfig)
-        if suf_pre == "sp" or suf_pre == "mslp":
+        if param_short_name == "sp" or param_short_name == "mslp":
             plot_sp(gribfile,params,outfig)
-        if suf_pre == "u10":
+        if param_short_name == "u10":
             plot_wind_vel(gribfile,params,outfig)
     if monthly:
         gribfile=os.path.join(bpath,prod,origin,yyyy,mm,"_".join(["monthly_mean",origin,ftype,leveltype,yyyy+mm])+".grib")
         print(f"Reading {gribfile}")
-        outfig="_".join(["monthly_"+suf_pre,origin,yyyy+mm])+".png"
-        if suf_pre == "t2m":
+        outfig="_".join(["monthly_"+param_short_name,origin,yyyy+mm])+".png"
+        if param_short_name in ["t2m","mn2t","mx2t"]:
             plot_t2m(gribfile,params,outfig)
-        if suf_pre == "sp" or suf_pre == "mslp":
+        if param_short_name == "sp" or param_short_name == "mslp":
             plot_sp(gribfile,params,outfig)
-        if suf_pre == "u10":
+        if param_short_name == "u10":
             plot_wind_vel(gribfile,params,outfig)
     else:
         print("Monthly not done yet")

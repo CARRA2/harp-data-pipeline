@@ -1,7 +1,11 @@
 #!/bin/bash
-# BACKLOG for SFC levels, AN files
+# BACKLOG for SFC levels, FC files
 # All data is staged, retrieved and processed below. The output is one single file
 # The output is one file per day with all the daily means for the given level type
+
+# This file processes a few surface parameters not found in the analysis files.
+# They are all min/max or some sort. The daily mean of the day is based on the
+# min or max or the corresponding variable. See below for details
 
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
@@ -19,11 +23,18 @@ expver=prod
 class=rr
 stream=oper
 type=fc
-step=3  
+step="1/2/3"
 levtype=sfc
 levelist=off
 #these are the only insta params apperaring exclusively in fc files. Removed the static ones
-param="202/201"
+#Currently considering only the min/max variables below:
+#10m eastward wind gust since previous post-processing. CODE: 260646
+#10m northward wind gust since previous post-processing. CODE: 260647
+#10m wind gust since previous post-processing:          CODE: 49
+#Maximum 2m temperature since previous post-processing  CODE: 201 
+#Minimum 2m temperature since previous post-processing  CODE: 202
+
+param="49/201/202/260646/260647" #This is only used in the mars "staging" part. The retrievals are done separately
 
 
 if [[ -z $1 ]]; then
@@ -52,13 +63,11 @@ maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
 #get the date of yesterday for the start of the period
 date_end=${period}${day_end}
 date_beg=${period}${day_beg}
-date_ydat=$(newdate -D ${period}${day_beg} -1)
 
 #Call the mars staging first...
-#note: for fc fields I retrieve from the day before for the first hours of the forecast, hence start staging from day before
-alldates="$date_ydat/TO/$date_end"
+alldates="$date_beg/TO/$date_end"
 #param="all"
-echo "Doing mars staging for the period $date_ydat to $date_end"
+echo "Doing mars staging for the period $date_beg to $date_end"
 com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$param"
  mars << eof
      stage, $com, date=$alldates,time=0000/0300/0600/0900/1200/1500/1800/2100
@@ -67,23 +76,75 @@ eof
 echo "Doing mars retrieval and means calculation for the period $date_beg to $date_end"
 for date in $(seq -w $date_beg $date_end); do
     #1. pull the data
-    gfile=$WDIR/${origin}_${type}_${levtype}_${date}.grib
-    if [[ ! -s $gfile ]] ; then
-      ydat=$(newdate -D $date -1)
-     # note: I am taking step 3 from each init time, so I start from time 21 the day before
-     com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$param"
+    g_tmax=$WDIR/201_${origin}_${type}_${levtype}_${date}.grib
+
+    #writing the codes explicitly below, since I will use max or min depending on the variable
+    #merging everything in one file at the end, since I do not want to re-write the variables
+    # (maybe there is a way to do that)
+
+    #tmax
+    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=201,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
      mars << eof
-     retrieve, $com, date=$ydat,time=21          ,target="$gfile"
-     retrieve, $com, date=$date,time=0/to/18/by/3,target="$gfile"
+     retrieve, $com,fieldset=max2t
+     compute, formula="max(max2t)",
+     target="$g_tmax"
 eof
-    fi
-  base=$(basename $gfile)
-  mfile=$WDIR/daily_mean_${base}
-  $gmean -k date,time -i $gfile -o $mfile -s date=$date,time=00,step=24 -n 8
-  #ls -lh $mfile $gfile
+
+    #tmin
+    g_tmin=$WDIR/202_${origin}_${type}_${levtype}_${date}.grib
+    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=202,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
+     mars << eof
+     retrieve, $com,fieldset=min2t
+     compute, formula="min(min2t)",
+     target="$g_tmin"
+eof
+
+    #10m wind gust
+    g_wg=$WDIR/49_${origin}_${type}_${levtype}_${date}.grib
+    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=49,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
+     mars << eof
+     retrieve, $com,fieldset=10fg
+     compute, formula="max(10fg)",
+     target="$g_wg"
+eof
+
+    #10m eastward wind gust
+    g_wge=$WDIR/260646_${origin}_${type}_${levtype}_${date}.grib
+    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=260646,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
+     mars << eof
+     retrieve, $com,fieldset=10efg
+     compute, formula="max(10efg)",
+     target="$g_wge"
+eof
+
+    #10m northward wind gust
+    g_wgn=$WDIR/260647_${origin}_${type}_${levtype}_${date}.grib
+    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=260647,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
+     mars << eof
+     retrieve, $com,fieldset=10nfg
+     compute, formula="max(10nfg)",
+     target="$g_wgn"
+eof
+
+    gfile=$WDIR/${origin}_${type}_${levtype}_${date}.grib #
+    base=$(basename $gfile)
+    mfile=$WDIR/daily_mean_${base}
+    cat $g_tmin $g_tmax $g_wg $g_wge $g_wgn > $mfile
+#      ydat=$(newdate -D $date -1)
+#     # note: I am taking step 3 from each init time, so I start from time 21 the day before
+#     com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$param"
+#     mars << eof
+#     retrieve, $com, date=$ydat,time=21          ,target="$gfile"
+#     retrieve, $com, date=$date,time=0/to/18/by/3,target="$gfile"
+#eof
+  #not using this here anymore...
+  #$gmean -k date,time -i $gfile -o $mfile -s date=$date,time=00,step=24 -n 8
   chmod 755 $mfile
 
 done
 
 #remove the temporary files
-rm -f $WDIR/${origin}_${type}_${levtype}_*.grib
+rm -f $WDIR/201_${origin}_${type}_${levtype}_*.grib
+rm -f $WDIR/202_${origin}_${type}_${levtype}_*.grib
+rm -f $WDIR/49_${origin}_${type}_${levtype}_*.grib
+rm -f $WDIR/26064?_${origin}_${type}_${levtype}_*.grib
