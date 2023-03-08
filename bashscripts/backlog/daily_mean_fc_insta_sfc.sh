@@ -75,14 +75,12 @@ eof
 
 echo "Doing mars retrieval and means calculation for the period $date_beg to $date_end"
 for date in $(seq -w $date_beg $date_end); do
-    #1. pull the data
-    g_tmax=$WDIR/201_${origin}_${type}_${levtype}_${date}.grib
-
     #writing the codes explicitly below, since I will use max or min depending on the variable
     #merging everything in one file at the end, since I do not want to re-write the variables
     # (maybe there is a way to do that)
 
     #tmax
+    g_tmax=$WDIR/201_${origin}_${type}_${levtype}_${date}.grib2
     com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=201,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
      mars << eof
      retrieve, $com,fieldset=max2t
@@ -91,7 +89,7 @@ for date in $(seq -w $date_beg $date_end); do
 eof
 
     #tmin
-    g_tmin=$WDIR/202_${origin}_${type}_${levtype}_${date}.grib
+    g_tmin=$WDIR/202_${origin}_${type}_${levtype}_${date}.grib2
     com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=202,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
      mars << eof
      retrieve, $com,fieldset=min2t
@@ -100,7 +98,7 @@ eof
 eof
 
     #10m wind gust
-    g_wg=$WDIR/49_${origin}_${type}_${levtype}_${date}.grib
+    g_wg=$WDIR/49_${origin}_${type}_${levtype}_${date}.grib2
     com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=49,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
      mars << eof
      retrieve, $com,fieldset=10fg
@@ -109,7 +107,7 @@ eof
 eof
 
     #10m eastward wind gust
-    g_wge=$WDIR/260646_${origin}_${type}_${levtype}_${date}.grib
+    g_wge=$WDIR/260646_${origin}_${type}_${levtype}_${date}.grib2
     com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=260646,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
      mars << eof
      retrieve, $com,fieldset=10efg
@@ -118,7 +116,7 @@ eof
 eof
 
     #10m northward wind gust
-    g_wgn=$WDIR/260647_${origin}_${type}_${levtype}_${date}.grib
+    g_wgn=$WDIR/260647_${origin}_${type}_${levtype}_${date}.grib2
     com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=260647,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
      mars << eof
      retrieve, $com,fieldset=10nfg
@@ -126,25 +124,16 @@ eof
      target="$g_wgn"
 eof
 
-    gfile=$WDIR/${origin}_${type}_${levtype}_${date}.grib #
+    gfile=$WDIR/${origin}_${type}_${levtype}_${date}.grib2
     base=$(basename $gfile)
     mfile=$WDIR/daily_mean_${base}
     cat $g_tmin $g_tmax $g_wg $g_wge $g_wgn > $mfile
-#      ydat=$(newdate -D $date -1)
-#     # note: I am taking step 3 from each init time, so I start from time 21 the day before
-#     com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$param"
-#     mars << eof
-#     retrieve, $com, date=$ydat,time=21          ,target="$gfile"
-#     retrieve, $com, date=$date,time=0/to/18/by/3,target="$gfile"
-#eof
-  #not using this here anymore...
-  #$gmean -k date,time -i $gfile -o $mfile -s date=$date,time=00,step=24 -n 8
   chmod 755 $mfile
 
 done
 
 #remove the temporary files
-rm -f $WDIR/201_${origin}_${type}_${levtype}_*.grib
-rm -f $WDIR/202_${origin}_${type}_${levtype}_*.grib
-rm -f $WDIR/49_${origin}_${type}_${levtype}_*.grib
-rm -f $WDIR/26064?_${origin}_${type}_${levtype}_*.grib
+rm -f $WDIR/201_${origin}_${type}_${levtype}_*.grib2
+rm -f $WDIR/202_${origin}_${type}_${levtype}_*.grib2
+rm -f $WDIR/49_${origin}_${type}_${levtype}_*.grib2
+rm -f $WDIR/26064?_${origin}_${type}_${levtype}_*.grib2

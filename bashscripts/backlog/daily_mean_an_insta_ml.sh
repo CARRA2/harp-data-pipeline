@@ -61,7 +61,7 @@ echo "Doing mars retrieval and means calculation for the period $date_beg to $da
 for date in $(seq -w $date_beg $date_end); do
  for param in 75 76 130 131 132 133 246 247 260028 260155 260257; do
     #1. pull the data
-    gfile=$WDIR/${origin}_${type}_${levtype}_${date}_${param}.grib
+    gfile=$WDIR/${origin}_${type}_${levtype}_${date}_${param}.grib2
     if [[ ! -s $gfile ]] ; then
       ydat=$(newdate -D $date -1)
      com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$param"
@@ -79,4 +79,4 @@ eof
 done #date
 
 #remove the temporary input files
-rm -f $WDIR/${origin}_${type}_${levtype}_*.grib
+rm -f $WDIR/${origin}_${type}_${levtype}_*.grib2

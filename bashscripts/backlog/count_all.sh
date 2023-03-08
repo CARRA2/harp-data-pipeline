@@ -63,7 +63,7 @@ ftype=an
 for levtype in hl ml pl sfc sol; do
   EXP_COUNT=${exp_an[$levtype]}
   for date in $(seq -w $date_beg $date_end); do
-    IN=$WDIR/daily_mean_${origin}_${ftype}_${levtype}_${date}.grib
+    IN=$WDIR/daily_mean_${origin}_${ftype}_${levtype}_${date}.grib2
     #check number of fields:
     if [ -f $IN ]; then
       count=$(grib_count $IN)
@@ -74,7 +74,7 @@ for levtype in hl ml pl sfc sol; do
    fi
  done
   if [ -f $IN ]; then
-    IN=$WDIR/monthly_mean_${origin}_${ftype}_${levtype}_${period}.grib
+    IN=$WDIR/monthly_mean_${origin}_${ftype}_${levtype}_${period}.grib2
     SHORT=$(basename $IN)
     count=$(grib_count $IN)
     echo "Final count in $SHORT: $count (expected: $EXP_COUNT)" >> $FOUND
@@ -90,7 +90,7 @@ count_par_fc()
   levtype=sfc
   EXP_COUNT=${exp_fc[sfc_ins]}
   for date in $(seq -w $date_beg $date_end); do
-    IN=$WDIR/daily_mean_${origin}_${ftype}_${levtype}_${date}.grib
+    IN=$WDIR/daily_mean_${origin}_${ftype}_${levtype}_${date}.grib2
     #check number of fields:
     if [ -f $IN ]; then
       count=$(grib_count $IN)
@@ -101,7 +101,7 @@ count_par_fc()
    fi
 
   EXP_COUNT=${exp_fc[sfc_acc]}
-    IN=$WDIR/daily_sum_${origin}_${ftype}_${levtype}_${date}.grib
+    IN=$WDIR/daily_sum_${origin}_${ftype}_${levtype}_${date}.grib2
     #check number of fields:
     if [ -f $IN ]; then
       count=$(grib_count $IN)
@@ -112,7 +112,7 @@ count_par_fc()
    fi
 
   EXP_COUNT=${exp_fc[sfc_ins]}
-  IN=$WDIR/monthly_mean_${origin}_${ftype}_${levtype}_${period}.grib
+  IN=$WDIR/monthly_mean_${origin}_${ftype}_${levtype}_${period}.grib2
   if [ -f $IN ]; then
     SHORT=$(basename $IN)
     count=$(grib_count $IN)
@@ -126,7 +126,7 @@ count_par_fc()
 count_daily()
 {
  for DD in $(seq -w 1 $MAXDAY); do
-    FILE=$WDIR/daily_${output}_${origin}_${ftype}_${level}_${period}${DD}.grib
+    FILE=$WDIR/daily_${output}_${origin}_${ftype}_${level}_${period}${DD}.grib2
     [ ! -f $FILE ] && echo "$FILE missing!"
  done
 }
@@ -136,7 +136,7 @@ count_files()
  ftype=an
  output=mean
  for level in sfc pl sol sfc ml hl; do
-   ndaily=$(ls -al $WDIR/daily_${output}_${origin}_${ftype}_${level}_*grib | wc -l)
+   ndaily=$(ls -al $WDIR/daily_${output}_${origin}_${ftype}_${level}_*grib2 | wc -l)
    if [ $ndaily != $MAXDAY ] ; then
      echo "Daily mean files for $ftype $level are incomplete! See $REPORT for details" 
      echo "Daily mean files are incomplete!" >> $ERRORS
@@ -148,7 +148,7 @@ count_files()
    ftype=fc
    level="sfc"
    output=sum
-   ndaily=$(ls -al $WDIR/daily_${output}_${origin}_${ftype}_${level}_*grib | wc -l)
+   ndaily=$(ls -al $WDIR/daily_${output}_${origin}_${ftype}_${level}_*grib2 | wc -l)
    if [ $ndaily != $MAXDAY ] ; then
      echo "Daily sum files are incomplete! See $REPORT for details"
      echo "Daily sum files incomplete!" >> $ERRORS
@@ -159,7 +159,7 @@ count_files()
    fi
   
    output=mean
-   ndaily=$(ls -al $WDIR/daily_${output}_${origin}_${ftype}_${level}_*grib | wc -l)
+   ndaily=$(ls -al $WDIR/daily_${output}_${origin}_${ftype}_${level}_*grib2 | wc -l)
    if [ $ndaily != $MAXDAY ] ; then
      echo "Daily mean files for $ftype $level are incomplete! See $REPORT for details"
      echo "Daily mean files for $ftype $level are incomplete!" >> $ERRORS
