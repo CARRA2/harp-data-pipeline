@@ -18,7 +18,7 @@ exp_an[hl]=77 #7 params, 11 levels
 exp_an[ml]=715 #11 params, 65 levels
 exp_an[pl]=322 # 14 params, 23 levels
 exp_an[sfc]=21 #21 params, 1 level
-exp_an[sol]=2 #1 param, 2 levels
+exp_an[sol]=4 #2 param, 2 levels
 
 #instantaneous and accumlated
 exp_fc[sfc_ins]=5 # 5 instantaneous params, 1 level
