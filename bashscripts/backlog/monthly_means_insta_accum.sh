@@ -46,7 +46,7 @@ for levtype in hl pl sfc sol; do
  input_files=()
  counts_files=()
  for date in $(seq -w $date_beg $date_end); do
-   IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib
+   IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib2
    if [ ! -f $IN ]; then
      echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      exit 1     
@@ -54,7 +54,7 @@ for levtype in hl pl sfc sol; do
    input_files+=("-i $IN") # this creates the whole string for all the input files
    counts_files+=($(grib_count $IN))
  done
- OUT=$WDIR/monthly_mean_${origin}_${type}_${levtype}_$period.grib
+ OUT=$WDIR/monthly_mean_${origin}_${type}_${levtype}_$period.grib2
  $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
  #check number of fields:
  final_count=$(grib_count $OUT)
@@ -72,7 +72,7 @@ echo "Doing monthly means for $type instantaneous parameters of type ${levtype}"
  input_files=()
  counts_files=()
  for date in $(seq -w $date_beg $date_end); do
-   IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib
+   IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib2
    if [ ! -f $IN ]; then
      echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      exit 1     
@@ -80,7 +80,7 @@ echo "Doing monthly means for $type instantaneous parameters of type ${levtype}"
    input_files+=("-i $IN") # this creates the whole string for all the input files
    counts_files+=($(grib_count $IN))
  done
- OUT=$WDIR/monthly_mean_${origin}_${type}_${levtype}_$period.grib
+ OUT=$WDIR/monthly_mean_${origin}_${type}_${levtype}_$period.grib2
  $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
  #check number of fields:
  final_count=$(grib_count $OUT)
@@ -97,7 +97,7 @@ echo "Doing monthly means for accumulated $type parameters of type $levtype"
  input_files=()
  counts_files=()
  for date in $(seq -w $date_beg $date_end); do
-   IN=$WDIR/daily_sum_${origin}_${type}_${levtype}_${date}.grib
+   IN=$WDIR/daily_sum_${origin}_${type}_${levtype}_${date}.grib2
    if [ ! -f $IN ]; then
      echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      exit 1     
@@ -105,7 +105,7 @@ echo "Doing monthly means for accumulated $type parameters of type $levtype"
    input_files+=("-i $IN") # this creates the whole string for all the input files
    counts_files+=($(grib_count $IN))
  done
- OUT=$WDIR/monthly_mean_accum_${origin}_${type}_${levtype}_$period.grib
+ OUT=$WDIR/monthly_mean_accum_${origin}_${type}_${levtype}_$period.grib2
  $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
  #check number of fields:
  final_count=$(grib_count $OUT)

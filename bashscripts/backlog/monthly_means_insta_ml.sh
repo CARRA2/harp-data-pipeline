@@ -44,7 +44,7 @@ for param in 75 76 130 131 132 133 246 247 260028 260155 260257; do
  input_files=() # to feed the gmean command
  counts_files=() # just to check number of fields in each file
  for date in $(seq -w $date_beg $date_end); do
-   IN=$MLDIR/daily_mean_${origin}_${type}_${levtype}_${date}_${param}.grib
+   IN=$MLDIR/daily_mean_${origin}_${type}_${levtype}_${date}_${param}.grib2
    if [ ! -f $IN ]; then
      echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      exit 1     
@@ -52,7 +52,7 @@ for param in 75 76 130 131 132 133 246 247 260028 260155 260257; do
    input_files+=("-i $IN") # this creates the whole string for the gmean command
    counts_files+=($(grib_count $IN))
  done
- OUT=$MLDIR/monthly_mean_${origin}_${type}_${param}_${levtype}_$period.grib
+ OUT=$MLDIR/monthly_mean_${origin}_${type}_${param}_${levtype}_$period.grib2
  $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
  chmod 755 $OUT
  #check number of fields:
@@ -68,10 +68,10 @@ merge_files()
 # also merge the daily means in one file
 month_means=() # to concatenate monthly means in one file at the end
 for param in 75 76 130 131 132 133 246 247 260028 260155 260257; do
- OUT=$MLDIR/monthly_mean_${origin}_${type}_${param}_${levtype}_$period.grib
+ OUT=$MLDIR/monthly_mean_${origin}_${type}_${param}_${levtype}_$period.grib2
  month_means+=($OUT) # saving to concatenate at the end
 done
-MM=$WDIR/monthly_mean_${origin}_${type}_${levtype}_${period}.grib
+MM=$WDIR/monthly_mean_${origin}_${type}_${levtype}_${period}.grib2
 echo "Merging the monthly means in one file for ML levels: $MM"
 cat ${month_means[@]} > $MM
 FCOUNT=$(grib_count $MM)
@@ -81,10 +81,10 @@ echo "Final count of fields: $FCOUNT (expected: $NF_EXP)"
  for date in $(seq -w $date_beg $date_end); do
   day_means=() # to concat day means
   for param in 75 76 130 131 132 133 246 247 260028 260155 260257; do
-   IN=$MLDIR/daily_mean_${origin}_${type}_${levtype}_${date}_${param}.grib
+   IN=$MLDIR/daily_mean_${origin}_${type}_${levtype}_${date}_${param}.grib2
    day_means+=($IN)
   done
-  MD=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib
+  MD=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib2
   echo "Merging the daily means for $date in one file for ML levels: $DM"
   cat ${day_means[@]} > $MD
   FCOUNT=$(grib_count $MD)
