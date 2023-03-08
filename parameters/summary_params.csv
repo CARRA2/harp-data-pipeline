@@ -81,3 +81,4 @@ Top net solar radiation,178,fc,sfc,accum
 Top net thermal radiation,179,fc,sfc,accum
 Total Precipitation,228228,fc,sfc,accum
 Volumetric soil moisture,260199,an,sol,insta
+Volumetric soil ice,260644,an,sol,insta

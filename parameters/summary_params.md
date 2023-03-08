@@ -40,6 +40,7 @@ Cloud cover,260257
 
 sol: 1
 Volumetric soil moisture,260199
+Volumetric soil ice,260644
 
 sfc: 21
 Snow density,33         
