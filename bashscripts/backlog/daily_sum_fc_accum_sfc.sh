@@ -62,7 +62,7 @@ eof
 echo "Doing mars retrieval and means calculation for the period $date_beg to $date_end"
 for date in $(seq -w $date_beg $date_end); do
     #1. pull the data
-    gfile=$WDIR/daily_sum_${origin}_${type}_${levtype}_${date}.grib
+    gfile=$WDIR/daily_sum_${origin}_${type}_${levtype}_${date}.grib2
     if [[ ! -s $gfile ]] ; then
       ydat=$(newdate -D $date -1)
      #com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=$param"
