@@ -17,7 +17,7 @@ declare -A exp_fc
 exp_an[hl]=77 #7 params, 11 levels
 exp_an[ml]=715 #11 params, 65 levels
 exp_an[pl]=322 # 14 params, 23 levels
-exp_an[sfc]=22 #22 params, 1 level
+exp_an[sfc]=23 #22 params, 1 level
 exp_an[sol]=4 #2 param, 2 levels
 
 #instantaneous and accumlated
