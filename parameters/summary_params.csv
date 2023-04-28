@@ -52,6 +52,8 @@ Surface pressure,134,an,sfc,insta
 Total Cloud Cover,228164,an,sfc,insta
 Total column integrated water vapour,260057,an,sfc,insta
 Visibility,3020,an,sfc,insta
+Fraction of snow cover,260289,an,sfc,insta
+Precipitation type,260015,fc,sfc,insta
 Minimum temperature at 2 metres since previous post-processing,202,fc,sfc,insta
 Maximum temperature at 2 metres since previous post-processing,201,fc,sfc,insta
 10 metre wind gust since previous post-processing,49,fc,sfc,insta

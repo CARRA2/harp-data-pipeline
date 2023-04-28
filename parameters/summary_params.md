@@ -1,4 +1,4 @@
-Instantaneous
+# Instantaneous, AN
 
 hl: 7
 Wind speed,10
@@ -42,7 +42,7 @@ sol: 1
 Volumetric soil moisture,260199
 Volumetric soil ice,260644
 
-sfc: 21
+sfc: 22
 Snow density,33         
 Sea surface temperature,34         
 Surface pressure,134        
@@ -64,8 +64,19 @@ Cloud top,260108
 2 metre relative humidity,260242     
 10 metre wind direction,260260     
 Albedo,260509     
+Fraction of snow cover,260289
 
-Accumulated
+# Instantaneous, FC, SFC
+
+Minimum temperature at 2 metres since previous post-processing,202,
+Maximum temperature at 2 metres since previous post-processing,201
+10 metre wind gust since previous post-processing,49
+10 metre eastward wind gust since previous post-processing,260646
+10 metre northward wind gust since previous post-processing,260647
+Precipitation type 260015
+
+
+# Accumulated, FC
 sfc: 23 params
 
 total Precipitation  228228     
@@ -91,4 +102,3 @@ Top net solar radiation  178
 Top net thermal radiation  179        
 Time integral of surface eastward momentum flux  235017     
 Time integral of surface northward momentum flux  235018     
-
