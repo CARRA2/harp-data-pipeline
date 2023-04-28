@@ -8,10 +8,10 @@
 #SBATCH --time=48:00:00
 #SBATCH --account=c3srra
 
-
+source env.sh #set some environment variables below
 ml ecmwf-toolbox #eccodes and the like
 ml eclib # includes scripts like newdata to get correct dates, including leap years
-source $HOME/bin/utils.sh #a few other functions I need below
+#source $HOME/bin/utils.sh #a few other functions I need below
 
 gmean=/home/nhd/scripts/carra/carra_means/src/grib_mean.x
 
@@ -22,7 +22,7 @@ type=fc
 step=3  
 levtype=sfc
 #This list I got from the google doc in https://docs.google.com/document/d/1rULkNAdFGBgzksslRGZNvhwB03xR8vkWrEozhMS6dgM/edit#
-param="228228/235015/260645/174008/260430/260259/235072/146/147/235019/235071/47/260264/176/169/210/177/175/211/178/179/235017/235018"
+param=$CARRA_PAR_FC_ACC
 #param="228228/235015/260645/174008/260430/260259/235072/146/147/260264"
 
 
@@ -43,7 +43,8 @@ else
   [ -z $day_end ] && day_end=$MAXDAY
 fi
 
-WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR
+#this is now done in env.sh
+#WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR
 
 #get the date of yesterday for the start of the period
 date_end=${period}${day_end}

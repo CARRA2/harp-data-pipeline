@@ -6,11 +6,10 @@
 #SBATCH --time=48:00:00
 #SBATCH --account=c3srra
 
-
-
+source env.sh #set some env variables below
 ml ecmwf-toolbox #eccodes and the like
 ml eclib # includes scripts like newdata to get correct dates, including leap years
-source $HOME/bin/utils.sh #a few other functions I need below
+#source $HOME/bin/utils.sh #a few other functions I need below
 gmean=/home/nhd/scripts/carra/carra_means/src/grib_mean.x
 
 expver=prod
@@ -19,7 +18,7 @@ stream=oper
 type=an  
 step=3  
 levtype=pl
-param="60/75/76/129/130/131/132/157/246/247/3014/260028/260238/260257"
+param=$CARRA_PAR_AN_PL
 levelist="10/20/30/50/70/100/150/200/250/300/400/500/600/700/750/800/825/850/875/900/925/950/1000"
 
 if [[ -z $1 ]]; then
@@ -33,7 +32,9 @@ fi
 
 YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
 MM=$(substring $period 5 6)
-WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR
+
+#this is now done in env.sh
+#WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR
 
 maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
 #get the date of yesterday for the start of the period

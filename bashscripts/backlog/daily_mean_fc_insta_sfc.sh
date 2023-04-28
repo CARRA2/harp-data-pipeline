@@ -12,10 +12,10 @@
 #SBATCH --account=c3srra
 
 
-
+source env.sh ##set some env variables below
 ml ecmwf-toolbox #eccodes and the like
 ml eclib # includes scripts like newdata to get correct dates, including leap years
-source $HOME/bin/utils.sh #a few other functions I need below
+#source $HOME/bin/utils.sh #a few other functions I need below
 
 gmean=/home/nhd/scripts/carra/carra_means/src/grib_mean.x
 
@@ -34,7 +34,7 @@ levelist=off
 #Maximum 2m temperature since previous post-processing  CODE: 201 
 #Minimum 2m temperature since previous post-processing  CODE: 202
 
-param="49/201/202/260646/260647" #This is only used in the mars "staging" part. The retrievals are done separately
+param=$CARRA_PAR_FC_SFC #This is only used in the mars "staging" part. The retrievals are done separately
 
 
 if [[ -z $1 ]]; then
@@ -57,6 +57,8 @@ fi
 
 YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
 MM=$(substring $period 5 6)
+
+#this is now done in env.sh
 WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR
 
 maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
@@ -123,6 +125,7 @@ eof
      compute, formula="max(10nfg)",
      target="$g_wgn"
 eof
+    #Precipitation type:
 
     gfile=$WDIR/${origin}_${type}_${levtype}_${date}.grib2
     base=$(basename $gfile)
