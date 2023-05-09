@@ -43,8 +43,7 @@ else
   [ -z $day_end ] && day_end=$MAXDAY
 fi
 
-#this is now done in env.sh
-#WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR
+WDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR
 
 #get the date of yesterday for the start of the period
 date_end=${period}${day_end}

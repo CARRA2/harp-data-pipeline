@@ -20,15 +20,16 @@ export CARRA_PAR_AN_SFC="33/34/134/151/165/166/167/207/235/3020/3073/3074/3075/2
 export CARRA_PAR_AN_ML="75/76/130/131/132/133/246/247/260028/260155/260257"
 
 #for daily_mean_fc_insta_sfc.sh
-#Note that these are done differently than the rest.
+# Note that these are done differently than the rest.
 # This list affects the staging only. The variables
-# are extracted separately in the script.
+# are extracted separately in the script. This is because most of them are min or max
+# and the script calculates min or max of the variable over the whole day directly on mars.
+# Only the variable 260015 (ptype) is excluded from the calculation
 export CARRA_PAR_FC_SFC="49/201/202/260646/260647/260015"
 
 #for daily_sum_fc_accum_sfc.sh
 export CARRA_PAR_FC_ACC="228228/235015/260645/174008/260430/260259/235072/146/147/235019/235071/47/260264/176/169/210/177/175/211/178/179/235017/235018"
 
-# Set the destination directory
-export WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM  
-[[ ! -d $WDIR ]] && mkdir -p $WDIR
+# Set the first path of destination directory
+export MEANS_OUTPUT=$SCRATCH/mars-pull/backlog
 

@@ -58,8 +58,7 @@ fi
 YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
 MM=$(substring $period 5 6)
 
-#this is now done in env.sh
-WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR
+WDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR
 
 maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
 #get the date of yesterday for the start of the period
@@ -125,12 +124,19 @@ eof
      compute, formula="max(10nfg)",
      target="$g_wgn"
 eof
-    #Precipitation type:
-
+    #Precipitation type: included here, but no operation performed on it. Including since it is the only other
+    #fc sfc variables in the same list. Consider moving to other script if list grows
+    g_pt=$WDIR/260015_${origin}_${type}_${levtype}_${date}.grib2
+    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=260015,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
+     mars << eof
+     retrieve, $com,fieldset=ptype,
+     compute, formula="mean(ptype)",
+     target="$g_pt"
+eof
     gfile=$WDIR/${origin}_${type}_${levtype}_${date}.grib2
     base=$(basename $gfile)
     mfile=$WDIR/daily_mean_${base}
-    cat $g_tmin $g_tmax $g_wg $g_wge $g_wgn > $mfile
+    cat $g_tmin $g_tmax $g_wg $g_wge $g_wgn $g_pt > $mfile
   chmod 755 $mfile
 
 done
@@ -139,4 +145,4 @@ done
 rm -f $WDIR/201_${origin}_${type}_${levtype}_*.grib2
 rm -f $WDIR/202_${origin}_${type}_${levtype}_*.grib2
 rm -f $WDIR/49_${origin}_${type}_${levtype}_*.grib2
-rm -f $WDIR/26064?_${origin}_${type}_${levtype}_*.grib2
+rm -f $WDIR/2606??_${origin}_${type}_${levtype}_*.grib2 #not deleting 260015 yet
