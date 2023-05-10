@@ -8,9 +8,10 @@
 # 2. monthly means for fc files, instantaneous (only sfc params)
 # 3. monthly means of accumulated parameters (fc only)
 
+source env.sh ##set some env variables below
 ml ecmwf-toolbox #eccodes and the like
 ml eclib # includes scripts like newdata to get correct dates, including leap years
-source $HOME/bin/utils.sh #a few other functions I need below
+#source $HOME/bin/utils.sh #a few other functions I need below
 
 gmean=/home/nhd/scripts/carra/carra_means/src/grib_mean.x
 
@@ -25,7 +26,8 @@ fi
 
 YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
 MM=$(substring $period 5 6)
-WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM 
+WDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM
+
 if [ ! -d $WDIR ]; then
  echo "ERROR: data path $WDIR does not exist!"
  exit 1

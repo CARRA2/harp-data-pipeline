@@ -10,7 +10,8 @@
 NF_EXP=715 #expected number of fields in monthly or daily file
 ml ecmwf-toolbox #eccodes and the like
 ml eclib # includes scripts like newdata to get correct dates, including leap years
-source $HOME/bin/utils.sh #a few other functions I need below
+#source $HOME/bin/utils.sh #a few other functions I need below
+source env.sh ##set some env variables below
 
 gmean=/home/nhd/scripts/carra/carra_means/src/grib_mean.x
 
@@ -25,9 +26,10 @@ fi
 
 YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
 MM=$(substring $period 5 6)
-WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR #final results
-MLDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM/ML ; [[ ! -d $MLDIR ]] && mkdir -p $MLDIR #just temporary
-
+#WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR #final results
+#MLDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM/ML ; [[ ! -d $MLDIR ]] && mkdir -p $MLDIR #just temporary
+WDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR #final results
+MLDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM/ML ; [[ ! -d $MLDIR ]] && mkdir -p $MLDIR #just temporary
 
 maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
 date_end=${period}$MAXDAY
