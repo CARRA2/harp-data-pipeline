@@ -129,7 +129,7 @@ eof
     g_pt=$WDIR/260015_${origin}_${type}_${levtype}_${date}.grib2
     com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=260015,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
      mars << eof
-     retrieve, $com,fieldset=ptype,
+     retrieve, $com,fieldset=ptype
      compute, formula="mean(ptype)",
      target="$g_pt"
 eof
