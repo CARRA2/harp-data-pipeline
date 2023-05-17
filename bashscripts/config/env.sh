@@ -4,6 +4,12 @@
 #some functions I use for the dates. Copy locally if needed
 source $HOME/bin/utils.sh
 
+# set the account for SBUs
+# dkhirlam for DMI
+# c3srra for CARRA TU 
+export SBU_CARRA_MEANS="dkhirlam"
+
+
 #for daily_mean_an_insta_hl.sh
 export CARRA_PAR_AN_HL="10/54/130/157/246/247/3031"
 
