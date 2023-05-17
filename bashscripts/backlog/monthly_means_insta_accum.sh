@@ -1,14 +1,15 @@
 #!/bin/bash
+source env.sh ##set some env variables below
 #SBATCH --mem-per-cpu=64GB
 #SBATCH --time=48:00:00
-#SBATCH --account=c3srra
+#SBATCH --account=$SBU_CARRA_MEANS
+
 
 # BACKLOG for the monthly means. Calculating:
 # 1. monthly means for an files, instantaneous.  EXCEPT ML (done in do_monthly_merge_an_ml.sh)
 # 2. monthly means for fc files, instantaneous (only sfc params)
 # 3. monthly means of accumulated parameters (fc only)
 
-source env.sh ##set some env variables below
 ml ecmwf-toolbox #eccodes and the like
 ml eclib # includes scripts like newdata to get correct dates, including leap years
 #source $HOME/bin/utils.sh #a few other functions I need below

@@ -1,7 +1,9 @@
 #!/bin/bash
+source env.sh #set some env variables below
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
-#SBATCH --account=c3srra
+#SBATCH --account=$SBU_CARRA_MEANS
+
 
 # BACKLOG for ML levels, AN files
 # All data is staged, retrieved and processed below. The output is one single file
@@ -12,7 +14,6 @@
 # The final parameters are merged into one file afterwards, when the
 # daily mean is merged in do_daily_monthly_means_an_ml.sh (this will remove the ML directory at the end)
 
-source env.sh #set some env variables below
 ml ecmwf-toolbox #eccodes and the like
 ml eclib # includes scripts like newdata to get correct dates, including leap years
 #source $HOME/bin/utils.sh #a few other functions I need below

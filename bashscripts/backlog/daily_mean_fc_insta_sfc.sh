@@ -7,12 +7,11 @@
 # They are all min/max or some sort. The daily mean of the day is based on the
 # min or max or the corresponding variable. See below for details
 
+source env.sh ##set some env variables below
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
-#SBATCH --account=c3srra
+#SBATCH --account=$SBU_CARRA_MEANS
 
-
-source env.sh ##set some env variables below
 ml ecmwf-toolbox #eccodes and the like
 ml eclib # includes scripts like newdata to get correct dates, including leap years
 #source $HOME/bin/utils.sh #a few other functions I need below
