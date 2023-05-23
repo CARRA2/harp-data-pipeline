@@ -51,7 +51,7 @@ class grib:
 
     """
     def __init__(self, gribfile:str, indicatorOfParameter:int, levelType:int, level:int, timeRangeIndicator:int) -> None:
-        level_types = {100:"pl", 105:"sfc",103:"sfc"} # not sure how write these as integer in grib messages
+        level_types = {100:"pl", 105:"sfc",103:"sfc",1:"sfc"} # not sure how write these as integer in grib messages
         self.engine='eccodes' #maybe add pygrib later as a backup
         self.gribfile = gribfile
         self.indicatorOfParameter = indicatorOfParameter
@@ -323,6 +323,10 @@ class netcdf:
         if parameter=='t2m' and stattype == 'monthly_mean_full_day':
             description='Statistics for T2m'
             param = 'T2M'
+            statattribute = stattype
+        elif parameter=='TP' and stattype == 'monthly_mean_full_day':
+            description='Statistics for total precipitation'
+            param = 'TP'
             statattribute = stattype
         else:
             print("Parameter {} with stattype {} not supported".format(parameter,stattype))
