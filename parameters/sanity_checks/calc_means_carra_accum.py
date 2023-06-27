@@ -22,10 +22,10 @@ indicatorOfParameter=167 #note: this is really "param" when reading the grib2 fi
 levelType=103
 level=2
 timeRangeIndicator=0
-date_str="20210101"
+date_str="20230101"
 jason_data = "/ec/res4/scratch/nhd/CARRA/jason_data"
 
-local_relative_gribfile = os.path.join(jason_data,"t2m-20210102.grib2")
+local_relative_gribfile = os.path.join(jason_data,"t2m-20230102.grib2")
 gribReader = grib(local_relative_gribfile, indicatorOfParameter, levelType, level, timeRangeIndicator)
 #    # 3. Read the data
 data = gribReader.get_data()
@@ -36,7 +36,7 @@ def read_grib(date,param):
     if param == "t2m":
         local_relative_gribfile = os.path.join(jason_data,"t2m-"+date+".grib2")
     elif param == "TP":
-        local_relative_gribfile = os.path.join(jason_data,"daily_sum_no-ar-cw_fc_sfc_"+date+".grib")    
+        local_relative_gribfile = os.path.join(jason_data,"daily_sum_no-ar-cw_fc_sfc_"+date+".grib2")    
     gribReader = grib(local_relative_gribfile, indicatorOfParameter, levelType, level, timeRangeIndicator)
     data = gribReader.get_data()
     return data
@@ -79,13 +79,13 @@ levelType=1
 level=0
 timeRangeIndicator=0
 #this is where I got the total precipitation data
-jason_data = "/ec/res4/scratch/nhd/mars-pull/backlog/no-ar-cw/2021/02"
+jason_data = "/ec/res4/scratch/nhd/mars-pull/backlog/no-ar-cw/2023/01"
 parameter="TP"
 output_var = "TP"
 
-year=2021 #doing month of february below
+year=2023 #doing month of february below
 import netCDF4 as nc
-for month in [str(i).zfill(2) for i in range(2,3)]:
+for month in [str(i).zfill(2) for i in range(1,2)]:
     ndays=calendar.monthrange(year, int(month))[1]
     dates = pd.date_range(start = "-".join([str(year),month,"01"]),end="-".join([str(year),month,str(ndays)]), freq='D')
     i=0
@@ -99,7 +99,7 @@ for month in [str(i).zfill(2) for i in range(2,3)]:
         i+=1
 
     avg_month = np.mean(values_month, axis=0)
-    intermediate_file=os.path.join(jason_data,"-".join([parameter,"jason",month,str(year)])+".nc")
+    intermediate_file=os.path.join(jason_data,"-".join([parameter,"tmp",month,str(year)])+".nc")
     if not os.path.isfile(intermediate_file):
         date = dates.values[0]
         #data = avg_month

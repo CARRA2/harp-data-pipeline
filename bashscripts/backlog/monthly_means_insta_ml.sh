@@ -27,10 +27,8 @@ fi
 
 YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
 MM=$(substring $period 5 6)
-#WDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR #final results
-#MLDIR=$SCRATCH/mars-pull/backlog/$origin/$YYYY/$MM/ML ; [[ ! -d $MLDIR ]] && mkdir -p $MLDIR #just temporary
 WDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR #final results
-MLDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM/ML ; [[ ! -d $MLDIR ]] && mkdir -p $MLDIR #just temporary
+MLDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM/ML 
 
 maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
 date_end=${period}$MAXDAY

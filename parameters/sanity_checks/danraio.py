@@ -361,9 +361,14 @@ class netcdf:
                 lonvar[:,:] = danra_data['lons']
 
                 paramvar = f.createVariable(param, 'f4', ('LAT', 'LON'), fill_value=-9999.0)
-                paramvar.units = 'K'
-                paramvar.long_name = 'Temperature 2 metre above ground'
-                paramvar.standard_name = 'air_temperature'
+                if param == 'T2M':
+                    paramvar.units = 'K'
+                    paramvar.long_name = 'Temperature 2 metre above ground'
+                    paramvar.standard_name = 'air_temperature'
+                elif param == 'TP':
+                    paramvar.units = 'kg m**-2'
+                    paramvar.long_name = 'Total precipitation'
+                    paramvar.standard_name = 'total_precipitation'
                 paramvar.missing_value = -9999.0
                 paramvar.fill_value = -9999.0
 

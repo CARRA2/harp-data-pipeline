@@ -20,16 +20,16 @@ indicatorOfParameter=167
 levelType=103
 level=2
 timeRangeIndicator=0
-date_str="20210101"
-jason_data = "/ec/res4/scratch/nhd/CARRA/jason_data"
+date_str="20210201"
+data_path = "/ec/res4/scratch/nhd/CARRA/jason_data"
 
-local_relative_gribfile = os.path.join(jason_data,"t2m-20210102.grib2")
+local_relative_gribfile = os.path.join(data_path,"t2m-20230101.grib2")
 gribReader = grib(local_relative_gribfile, indicatorOfParameter, levelType, level, timeRangeIndicator)
 #    # 3. Read the data
 data = gribReader.get_data()
 
 def read_grib(date):
-    local_relative_gribfile = os.path.join(jason_data,"t2m-"+date+".grib2")
+    local_relative_gribfile = os.path.join(data_path,"t2m-"+date+".grib2")
     gribReader = grib(local_relative_gribfile, indicatorOfParameter, levelType, level, timeRangeIndicator)
     data = gribReader.get_data()
     return data
@@ -40,13 +40,13 @@ def read_grib(date):
 #danra_data = danraio.retrieve_grib_data(filename, parameter, date)
 parameter="t2m"
 #create the nc file to dump dthe data
-intermediate_file=os.path.join(jason_data,"t2m.nc")
+intermediate_file=os.path.join(data_path,"t2m.nc")
 uses3=False
 stattype = "monthly_mean_full_day"
 date = datetime.strptime(date_str,"%Y%m%d")
 if not os.path.isfile(intermediate_file):
     dataset = danraio.netcdf.create_new_intermediate_file(intermediate_file, parameter, date, uses3, data, stattype)
-#dataset, intermediate_file = danraio.retrieve_intermediate_dataset(stattype, parameter, date, jason_data, uses3)
+#dataset, intermediate_file = danraio.retrieve_intermediate_dataset(stattype, parameter, date, data_path, uses3)
 from danraio import netcdf as netcdf
 
 dataset = netcdf.read_from_file(intermediate_file)
@@ -64,9 +64,9 @@ def daily_avg(data,latdim,londim):
     return values_average
 
 #values_month = np.zeros([12, latdim, londim], dtype=np.float32)
-year=2021
+year=2023
 import netCDF4 as nc
-for month in [str(i).zfill(2) for i in range(1,2)]:
+for month in [str(i).zfill(2) for i in range(1,2)]: #doing month 1 for the moment
     ndays=calendar.monthrange(year, int(month))[1]
     dates = pd.date_range(start = "-".join([str(year),month,"01"]),end="-".join([str(year),month,str(ndays)]), freq='D')
     i=0
@@ -80,7 +80,7 @@ for month in [str(i).zfill(2) for i in range(1,2)]:
         i+=1
 
     avg_month = np.mean(values_month, axis=0)
-    intermediate_file=os.path.join(jason_data,"-".join([parameter,"jason",month,str(year)])+".nc")
+    intermediate_file=os.path.join(data_path,"-".join([parameter,"jason",month,str(year)])+".nc")
     if not os.path.isfile(intermediate_file):
         date = dates.values[0]
         #data = avg_month
@@ -93,7 +93,7 @@ for month in [str(i).zfill(2) for i in range(1,2)]:
     import xarray as xr
     ds=xr.open_dataset(intermediate_file)
     ds["T2M"][:,:] = avg_month
-    final_file = os.path.join(jason_data,"-".join([parameter,"alt",month,str(year)])+".nc")
+    final_file = os.path.join(data_path,"-".join([parameter,"alt",month,str(year)])+".nc")
     ds.to_netcdf(final_file) #'modified_test.nc')
 
         #import pdb
