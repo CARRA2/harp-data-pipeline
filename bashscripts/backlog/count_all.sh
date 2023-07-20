@@ -2,30 +2,69 @@
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
 #SBATCH --account=c3srra
-
 # Count the number of fields in the output, generate a report
+
+source env.sh ##set some env variables below
 
 ml ecmwf-toolbox #eccodes and the like
 ml eclib
-source $HOME/bin/utils.sh #a few other functions I need below
+#this is now sourced in env.sh:
+#source $HOME/bin/utils.sh #a few other functions I need below
 
-#dictionary with expected values:
 declare -A exp_an
 declare -A exp_fc
 
+gen_dict()
+{
+# Generate dictionaries with the expected number of fields on each file
+#dictionary with expected values:
+NP=$(echo $CARRA_PAR_AN_HL | awk -F"/" '{print NF}') 
+NF_HL=$(echo "$NP * $N_HL" | bc)
+
+NP=$(echo $CARRA_PAR_AN_ML | awk -F"/" '{print NF}') 
+NF_ML=$(echo "$NP * $N_ML" | bc)
+
+NP=$(echo $CARRA_PAR_AN_PL | awk -F"/" '{print NF}') 
+NF_PL=$(echo "$NP * $N_PL" | bc)
+
+NF_SFC=$(echo $CARRA_PAR_AN_SFC | awk -F"/" '{print NF}') 
+
+NP=$(echo $CARRA_PAR_AN_SOL | awk -F"/" '{print NF}') 
+NF_SOL=$(echo "$NP * $N_SOL" | bc)
+
+#these are all instantaneous, an type
+exp_an[hl]=$NF_HL
+exp_an[ml]=$NF_ML
+exp_an[pl]=$NF_PL
+exp_an[sfc]=$NF_SFC
+exp_an[sol]=$NF_SOL
+
+#instantaneous and accumulated, fc type
+exp_fc[sfc_ins_mm]=$(echo $CARRA_PAR_FC_SFC_MM | awk -F"/" '{print NF}')
+exp_fc[sfc_ins]=$(echo $CARRA_PAR_FC_SFC_IN | awk -F"/" '{print NF}')
+exp_fc[sfc_acc]=$(echo $CARRA_PAR_FC_ACC | awk -F"/" '{print NF}')
+
 #these are all instantaneous
-exp_an[hl]=77 #7 params, 11 levels
-exp_an[ml]=715 #11 params, 65 levels
-exp_an[pl]=322 # 14 params, 23 levels
-exp_an[sfc]=23 #22 params, 1 level
-exp_an[sol]=4 #2 param, 2 levels
+#exp_an[hl]=77 #7 params, 11 levels
+#exp_an[ml]=715 #11 params, 65 levels
+#exp_an[pl]=322 # 14 params, 23 levels
+#exp_an[sfc]=23 #22 params, 1 level
+#exp_an[sol]=4 #2 param, 2 levels
 
 #instantaneous and accumlated
-exp_fc[sfc_ins]=5 # 5 instantaneous params, 1 level
-exp_fc[sfc_acc]=23 # 23 accumulated params at sfc level
+#exp_fc[sfc_ins]=5 # 5 instantaneous params, 1 level
+#exp_fc[sfc_acc]=23 # 23 accumulated params at sfc level
+for lev in hl ml pl sfc sol; do
+  echo "Expected number of inst. $lev fields in an files: ${exp_an[$lev]}"
+done
+echo "Expected number of inst. sfc fields in fc files: ${exp_fc[sfc_ins]}"
+echo "Expected number of inst. sfc fields in fc files, minmax: ${exp_fc[sfc_ins_mm]}"
+echo "Expected number of accum. sfc fields in fc files: ${exp_fc[sfc_acc]}"
+}
+
 
 if [[ -z $1 ]]; then
-  echo "Please provide period and domain to process"
+  echo "Please provide period and, optionally, domain to process"
   echo "Example: 202106 no-ar-cw"
   echo "If no origin is given it will do both (no-ar-ce, no-ar-cw)"
   exit 1
@@ -34,9 +73,12 @@ else
   origin=$2
 fi
 
+# Count all the expected fields based on the variables found in env.sh
+gen_dict
+
 setup_output()
 {
-  YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
+  YYYY=$(substring $period 1 4) #substring is part ot the eclib tools
   MM=$(substring $period 5 6)
   maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
   date_end=${period}$MAXDAY
@@ -57,10 +99,13 @@ setup_output()
   echo "----------------------------------------------------------" >> $ERRORS
 
 }
-count_par_an()
+count_fields_an()
 {
+# Counts fields in daily and monthly means. Type an 
 ftype=an
+echo "----------------------------------------------------------------------------" >> $FOUND
 for levtype in hl ml pl sfc sol; do
+echo ">>>>>>>>>>>>> LEVEL TYPE $levtype FOR AN FILES <<<<<<<<<<<<<<<<" >> $FOUND
   EXP_COUNT=${exp_an[$levtype]}
   for date in $(seq -w $date_beg $date_end); do
     IN=$WDIR/daily_mean_${origin}_${ftype}_${levtype}_${date}.grib2
@@ -68,7 +113,8 @@ for levtype in hl ml pl sfc sol; do
     if [ -f $IN ]; then
       count=$(grib_count $IN)
       SHORT=$(basename $IN)
-      echo "Final count in $SHORT: $count (expected: $EXP_COUNT)" >> $FOUND
+      echo "DAILY -- Final count in $SHORT: $count (expected: $EXP_COUNT)" >> $FOUND
+      [ $count != $EXP_COUNT ] && echo "Different number of fields found in $SHORT: $count (expected: $EXP_COUNT)" >> $ERRORS
    else
       echo "ERROR: $SHORT not found!" >> $ERRORS
    fi
@@ -77,53 +123,71 @@ for levtype in hl ml pl sfc sol; do
     IN=$WDIR/monthly_mean_${origin}_${ftype}_${levtype}_${period}.grib2
     SHORT=$(basename $IN)
     count=$(grib_count $IN)
-    echo "Final count in $SHORT: $count (expected: $EXP_COUNT)" >> $FOUND
+    echo "MONTHLY -- Final count in $SHORT: $count (expected: $EXP_COUNT)" >> $FOUND
+    [ $count != $EXP_COUNT ] && echo "Different number of fields found in $SHORT: $count (expected: $EXP_COUNT)" >> $ERRORS
   else
       echo "ERROR: $SHORT not found!" >> $ERRORS
   fi
 done
+echo "----------------------------------------------------------------------------" >> $FOUND
 }
 
-count_par_fc()
+count_fields_fc()
 {
   ftype=fc
   levtype=sfc
-  EXP_COUNT=${exp_fc[sfc_ins]}
+  # DAILY
+  echo "----------------------------------------------------------------------------" >> $FOUND
+  echo ">>>>>>>>>>>>> LEVEL TYPE $levtype FOR FC FILES <<<<<<<<<<<<<<<<" >> $FOUND
   for date in $(seq -w $date_beg $date_end); do
+    #in the daily files the minmax and the extra var are packed together.
+    EXP_COUNT=$(echo "${exp_fc[sfc_ins]} + ${exp_fc[sfc_ins_mm]}" | bc)
     IN=$WDIR/daily_mean_${origin}_${ftype}_${levtype}_${date}.grib2
     #check number of fields:
-    if [ -f $IN ]; then
+    if [[ -f $IN ]]; then
       count=$(grib_count $IN)
       SHORT=$(basename $IN)
-      echo "Final count in $SHORT: $count (expected: $EXP_COUNT)" >> $FOUND
+      echo "DAILY -- Final count in $SHORT: $count (expected: $EXP_COUNT)" >> $FOUND
+      [ $count != $EXP_COUNT ] && echo "Different number of fields found in $SHORT: $count (expected: $EXP_COUNT)" >> $ERRORS
    else
       echo "ERROR: $SHORT not found!" >> $ERRORS
    fi
 
-  EXP_COUNT=${exp_fc[sfc_acc]}
+    EXP_COUNT=${exp_fc[sfc_acc]}
     IN=$WDIR/daily_sum_${origin}_${ftype}_${levtype}_${date}.grib2
     #check number of fields:
     if [ -f $IN ]; then
       count=$(grib_count $IN)
       SHORT=$(basename $IN)
-      echo "Final count in $SHORT: $count (expected: $EXP_COUNT)" >> $FOUND
+      echo "DAILY -- Final count in $SHORT: $count (expected: $EXP_COUNT)" >> $FOUND
+      [ $count != $EXP_COUNT ] && echo "Different number of fields found in $SHORT: $count (expected: $EXP_COUNT)" >> $ERRORS
    else
       echo "ERROR: $SHORT not found!" >> $ERRORS
    fi
+ done
 
-  EXP_COUNT=${exp_fc[sfc_ins]}
-  IN=$WDIR/monthly_mean_${origin}_${ftype}_${levtype}_${period}.grib2
+  # MONTHLY
+  EXP_COUNT1=${exp_fc[sfc_ins]}
+  EXP_COUNT2=${exp_fc[sfc_ins_mm]}
+  IN1=$WDIR/monthly_mean_${origin}_${ftype}_${levtype}_${period}.grib2
+  IN2=$WDIR/monthly_minmax_${origin}_${ftype}_${levtype}_${period}.grib2
   if [ -f $IN ]; then
-    SHORT=$(basename $IN)
-    count=$(grib_count $IN)
-    echo "Final count in $SHORT: $count (expected: $EXP_COUNT)" >> $FOUND
+    SHORT1=$(basename $IN1)
+    SHORT2=$(basename $IN2)
+    count1=$(grib_count $IN1)
+    count2=$(grib_count $IN2)
+    count=$(echo "$count1 + $count2" | bc)
+    echo "MONTHLY -- Final count in $SHORT1: $count1 (expected: $EXP_COUNT1)" >> $FOUND
+    echo "MONTHLY -- Final count in $SHORT2: $count2 (expected: $EXP_COUNT2)" >> $FOUND
+    [ $count1 != $EXP_COUNT1 ] && echo "Different number of fields found in $SHORT1: $count1 (expected: $EXP_COUNT1)" >> $ERRORS
+    [ $count2 != $EXP_COUNT2 ] && echo "Different number of fields found in $SHORT2: $count2 (expected: $EXP_COUNT2)" >> $ERRORS
    else
       echo "ERROR: $SHORT not found!" >> $ERRORS
   fi
- done
+  echo "----------------------------------------------------------------------------" >> $FOUND
 }
 
-count_daily()
+check_daily_files()
 {
  for DD in $(seq -w 1 $MAXDAY); do
     FILE=$WDIR/daily_${output}_${origin}_${ftype}_${level}_${period}${DD}.grib2
@@ -142,7 +206,7 @@ count_files()
      echo "Daily mean files are incomplete!" >> $ERRORS
      echo "Expected: $MAXDAY" >> $ERRORS
      echo "Found: $ndaily" >> $ERRORS
-     count_daily >> $ERRORS
+     check_daily_files >> $ERRORS
    fi
  done
    ftype=fc
@@ -155,7 +219,7 @@ count_files()
      echo "Expected: $MAXDAY" >> $ERRORS
      echo "Found: $ndaily" >> $ERRORS
      output="sum"
-     count_daily >> $ERRORS
+     check_daily_files >> $ERRORS
    fi
   
    output=mean
@@ -165,7 +229,7 @@ count_files()
      echo "Daily mean files for $ftype $level are incomplete!" >> $ERRORS
      echo "Expected: $MAXDAY" >> $ERRORS
      echo "Found: $ndaily" >> $ERRORS
-     count_daily >> $ERRORS
+     check_daily_files >> $ERRORS
    fi
 }
 
@@ -179,10 +243,10 @@ if [ -z $origin ]; then
     # ------------------------------------------------
     count_files
     # ----------------------------------------------
-    # Count the fields on the files
+    # Count the fields on the files (ie, parameters per level and type)
     # ----------------------------------------------
-    count_par_an
-    count_par_fc
+    count_fields_an
+    count_fields_fc
     ## merge two files in final report 
     cat $FOUND $ERRORS > $REPORT
     rm $FOUND
@@ -196,10 +260,10 @@ else
     # ------------------------------------------------
     count_files
     # ----------------------------------------------
-    # Count the fields on the files
+    # Count the fields on the files (ie, parameters per level and type)
     # ----------------------------------------------
-    count_par_an
-    count_par_fc
+    count_fields_an
+    count_fields_fc
     ## merge two files in final report 
     cat $FOUND $ERRORS > $REPORT
     rm $FOUND
