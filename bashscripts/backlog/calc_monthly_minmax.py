@@ -55,7 +55,7 @@ while True:
     key = ecc.codes_get_long(msg, ikey)
     date = ecc.codes_get_long(msg, "date")
     if (key == param_code):
-        print(f"Found key and input for the {ndays}th time for {date}" )
+        print(f"Found key and input for {date}" )
         values[i,:] = ecc.codes_get_values(msg)
         i+=1
 gfile.close()

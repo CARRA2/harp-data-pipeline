@@ -37,6 +37,23 @@ maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
 date_end=${period}$MAXDAY
 date_beg=${period}01
 
+
+#Function to extract selected variable. Tested in do_monthly_fc_insta 
+# Not using at the moment since grib_mean can use -f param=param
+extract_var()
+{
+tmpfile=$WDIR/tmp_${param}_${date}.grib2
+cat >  filter_var << EOF
+if ( param == $param )
+{
+  write "${tmpfile}";
+}
+EOF
+
+grib_filter filter_var $IN
+
+}
+
 #############################################
 #monthly mean for instantaneous parameters
 #############################################
@@ -66,6 +83,9 @@ for levtype in hl pl sfc sol; do
 done
 }
 
+#This one is replaced by the script monthly_minmax.sh for all min/max quantities
+# Currently ONLY doing here the variable 260015, which is the only other variable
+# in the fc sfc files not being a min/max variable over the month
 do_monthly_fc_insta()
 {
 # for fc files
@@ -80,16 +100,30 @@ echo "Doing monthly means for $type instantaneous parameters of type ${levtype}"
      echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      exit 1     
    fi
+   #the two lines below use the grib_mean command 
    input_files+=("-i $IN") # this creates the whole string for all the input files
    counts_files+=($(grib_count $IN))
+
+   #the 4 lines below extract the variable (tested, not using now)
+   #extract_var  # extract from the file
+   #input_files+=("-i $tmpfile") # this creates the whole string for all the input files
+   #counts_files+=($(grib_count $tmpfile))
+   #rm_files+=("$tmpfile") # this creates the whole string for all the input files
  done
  OUT=$WDIR/monthly_mean_${origin}_${type}_${levtype}_$period.grib2
- $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
+ # concat at the end
+ #echo "$gmean -k date ${input_files[@]} -o $OUT -n $MAXDAY -s param=260015"
+ $gmean -k date ${input_files[@]} -o $OUT -n $MAXDAY -f param=260015
+ #$gmean -k date ${input_files[@]} -o $OUT -n $MAXDAY 
+ #remove tmp files
+ rm ${rm_files[@]}
+
  #check number of fields:
  final_count=$(grib_count $OUT)
  echo "Final count of parameters in $OUT: $final_count"
  echo "Number of parameters in all $levtype files: ${counts_files[@]}"
 }
+
 
 do_monthly_fc_accum()
 {
@@ -120,12 +154,14 @@ echo "Doing monthly means for accumulated $type parameters of type $levtype"
 
 # an files:
 do_monthly_an_insta
-#NOTE: remember to call the ml levels separately! Do sbatch ./monthly_means_insta_ml.sh $period $origin
+#NOTE: remember to call the ml levels separately! 
+# Do sbatch ./monthly_means_insta_ml.sh $period $origin
 
-# fc files:
+# fc files (only one variable being done now, since the rest are min or max over the month)
 do_monthly_fc_insta
 
 # Accumulated fc files
 do_monthly_fc_accum
+
 
 

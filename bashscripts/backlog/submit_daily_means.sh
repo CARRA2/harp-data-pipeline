@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 
 if [ -z $1 ]; then
- echo "Note: this script only submits the carra_mean scripts"
+ echo "This script only submits the carra_mean scripts"
  echo "Please provide period in format YYYYMM"
  echo "Alternatively include the domain (ie, no-ar-ce or no-ar-cw)"
+ echo "If not provided, it will do both!"
  exit 1
 else
  PERIOD=$1

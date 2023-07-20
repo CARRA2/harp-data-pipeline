@@ -139,9 +139,8 @@ eof
   chmod 755 $mfile
 
 done
-
 #remove the temporary files
 rm -f $WDIR/201_${origin}_${type}_${levtype}_*.grib2
 rm -f $WDIR/202_${origin}_${type}_${levtype}_*.grib2
 rm -f $WDIR/49_${origin}_${type}_${levtype}_*.grib2
-rm -f $WDIR/2606??_${origin}_${type}_${levtype}_*.grib2 #not deleting 260015 yet
+rm -f $WDIR/260*_${origin}_${type}_${levtype}_*.grib2
