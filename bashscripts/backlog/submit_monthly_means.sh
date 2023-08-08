@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+source env.sh #set some env variables below
+
+#SBATCH --mem-per-cpu=16GB
+#SBATCH --time=48:00:00
+#SBATCH --account=$SBU_CARRA_MEANS
 
 if [ -z $1 ]; then
  echo "This script *only submits* the carra_mean scripts"
@@ -11,17 +16,40 @@ else
  DOM=$2
 fi
 
-if [ -z $DOM ]; then
-  for DOM in no-ar-ce no-ar-cw; do
-    echo "Doing $DOM"
-    sbatch ./monthly_means_insta_accum.sh $PERIOD $DOM
-    sbatch ./monthly_means_insta_ml.sh $PERIOD $DOM
-    sbatch ./monthly_minmax.sh $PERIOD $DOM
+submit_all()
+{
+  if [ -z $DOM ]; then
+    for DOM in no-ar-ce no-ar-cw; do
+      echo "Doing $DOM"
+      sbatch ./monthly_means_insta_accum.sh $PERIOD $DOM
+      sbatch ./monthly_means_insta_ml.sh $PERIOD $DOM
+      sbatch ./monthly_minmax.sh $PERIOD $DOM
+  
+    done
+  else
+      echo "Only doing $DOM"
+      sbatch ./monthly_means_insta_accum.sh $PERIOD $DOM
+      sbatch ./monthly_means_insta_ml.sh $PERIOD $DOM
+      sbatch ./monthly_minmax.sh $PERIOD $DOM
+  fi
+}
 
-  done
+do_all()
+{
+    for DOMAIN in no-ar-ce no-ar-cw; do
+      echo "Doing $DOMAIN"
+      source ./monthly_means_insta_accum.sh $PERIOD $DOMAIN
+      source ./monthly_means_insta_ml.sh $PERIOD $DOMAIN
+      source ./monthly_minmax.sh $PERIOD $DOMAIN
+  
+    done
+}
+
+if [ $DOM == "doall" ]; then
+  echo "Doing all domains and levels in one script!"
+  do_all
 else
-    echo "Only doing $DOM"
-    sbatch ./monthly_means_insta_accum.sh $PERIOD $DOM
-    sbatch ./monthly_means_insta_ml.sh $PERIOD $DOM
-    sbatch ./monthly_minmax.sh $PERIOD $DOM
+  echo "Submitting all scripts separately"
+  submit_all
 fi
+

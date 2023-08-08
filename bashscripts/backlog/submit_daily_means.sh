@@ -1,16 +1,47 @@
 #!/usr/bin/env bash
 
+source env.sh #set some env variables below
+
 if [ -z $1 ]; then
- echo "This script only submits the carra_mean scripts"
- echo "Please provide period in format YYYYMM"
+ echo "This script submits the carra_mean scripts"
+ echo "Minimum argument is the period in format YYYYMM"
  echo "Alternatively include the domain (ie, no-ar-ce or no-ar-cw)"
- echo "If not provided, it will do both!"
+ echo "If not provided, it will submit the scripts for both!"
+ echo "If doall is provided as second argument it will do the whole set of means in one go"
+ echo "without splitting it in separate scripts"
+ echo "Example: sbatch submit_daily_means.sh 202202 doall"
  exit 1
 else
  PERIOD=$1
  DOM=$2
 fi
+export JOB_NAME_DMEANS=$PERIOD
+#SBATCH --mem-per-cpu=16GB
+#SBATCH --time=48:00:00
+#SBATCH --account=$SBU_CARRA_MEANS
+#SBATCH --job-name=$JOB_NAME_DMEANS
 
+#do all in this script
+do_all()
+{
+  for DOMAIN in no-ar-ce no-ar-cw; do
+    echo "Doing $DOMAIN"
+    # AN files, instantaneous parameters for hl,pl,sol and sfc
+    source daily_mean_an_insta_hl.sh $PERIOD $DOMAIN
+    source daily_mean_an_insta_pl.sh $PERIOD $DOMAIN
+    source daily_mean_an_insta_sol.sh $PERIOD $DOMAIN
+    source daily_mean_an_insta_sfc.sh $PERIOD $DOMAIN
+    source daily_mean_an_insta_ml.sh $PERIOD $DOMAIN
+    # FC files, instantaneous parameters
+    source daily_mean_fc_insta_sfc.sh $PERIOD $DOMAIN
+    # FC files, accumulations
+    source daily_sum_fc_accum_sfc.sh $PERIOD $DOMAIN
+  done
+}
+
+# submit independent scripts for each level type
+submit_all()
+{
 if [ -z $DOM ]; then
   for DOM in no-ar-ce no-ar-cw; do
     echo "Doing $DOM"
@@ -37,4 +68,13 @@ else
     sbatch daily_mean_fc_insta_sfc.sh $PERIOD $DOM
     # FC files, accumulations
     sbatch daily_sum_fc_accum_sfc.sh $PERIOD $DOM
+fi
+}
+
+if [ $DOM == "doall" ]; then
+  echo "Doing all domains and levels in one script!"
+  do_all
+else 
+  echo "Submitting all scripts separately"
+  submit_all
 fi

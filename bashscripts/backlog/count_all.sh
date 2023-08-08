@@ -6,8 +6,13 @@
 
 source env.sh ##set some env variables below
 
-ml ecmwf-toolbox #eccodes and the like
+ml prgenv/amd  aocc/4.0.0
+ml ecmwf-toolbox/2023.07.0.0
 ml eclib
+#ml ecmwf-toolbox
+#ml prgenv/pgi #this gets me eclib
+#ml eclib
+#ml ecmwf-toolbox/2023.07.0.0
 #this is now sourced in env.sh:
 #source $HOME/bin/utils.sh #a few other functions I need below
 
@@ -78,8 +83,11 @@ gen_dict
 
 setup_output()
 {
-  YYYY=$(substring $period 1 4) #substring is part ot the eclib tools
-  MM=$(substring $period 5 6)
+  #This fucking lib not working anymore after they changed loading libs
+  #YYYY=$(substring $period 1 4) #substring is part ot the eclib tools
+  #MM=$(substring $period 5 6)
+  YYYY=$(echo $period | awk '{print substr($1,1,4)}')
+  MM=$(echo $period | awk '{print substr($1,5,6)}')
   maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
   date_end=${period}$MAXDAY
   date_beg=${period}01
@@ -203,9 +211,9 @@ count_files()
    ndaily=$(ls -al $WDIR/daily_${output}_${origin}_${ftype}_${level}_*grib2 | wc -l)
    if [ $ndaily != $MAXDAY ] ; then
      echo "Daily mean files for $ftype $level are incomplete! See $REPORT for details" 
-     echo "Daily mean files are incomplete!" >> $ERRORS
-     echo "Expected: $MAXDAY" >> $ERRORS
-     echo "Found: $ndaily" >> $ERRORS
+     echo "Daily mean files are incomplete!: $ndaily (expected: $MAXDAY)" >> $ERRORS
+     #echo "Expected: $MAXDAY" >> $ERRORS
+     #echo "Found: $ndaily" >> $ERRORS
      check_daily_files >> $ERRORS
    fi
  done
@@ -215,9 +223,9 @@ count_files()
    ndaily=$(ls -al $WDIR/daily_${output}_${origin}_${ftype}_${level}_*grib2 | wc -l)
    if [ $ndaily != $MAXDAY ] ; then
      echo "Daily sum files are incomplete! See $REPORT for details"
-     echo "Daily sum files incomplete!" >> $ERRORS
-     echo "Expected: $MAXDAY" >> $ERRORS
-     echo "Found: $ndaily" >> $ERRORS
+     echo "Daily sum files incomplete!: $ndaily (expected: $MAXDAY)" >> $ERRORS
+     #echo "Expected: $MAXDAY" >> $ERRORS
+     #echo "Found: $ndaily" >> $ERRORS
      output="sum"
      check_daily_files >> $ERRORS
    fi
@@ -226,13 +234,15 @@ count_files()
    ndaily=$(ls -al $WDIR/daily_${output}_${origin}_${ftype}_${level}_*grib2 | wc -l)
    if [ $ndaily != $MAXDAY ] ; then
      echo "Daily mean files for $ftype $level are incomplete! See $REPORT for details"
-     echo "Daily mean files for $ftype $level are incomplete!" >> $ERRORS
-     echo "Expected: $MAXDAY" >> $ERRORS
-     echo "Found: $ndaily" >> $ERRORS
+     echo "Daily mean files for $ftype $level are incomplete!: $ndaily (expected: $MAXDAY)" >> $ERRORS
+     #echo "Expected: $MAXDAY" >> $ERRORS
+     #echo "Found: $ndaily" >> $ERRORS
      check_daily_files >> $ERRORS
    fi
 }
 
+gen_summary()
+{
 #if no origin given, do them both
 if [ -z $origin ]; then
   echo "Doing both no-ar-ce and no-ar-cw"
@@ -269,3 +279,55 @@ else
     rm $FOUND
     rm $ERRORS
 fi   
+}
+
+print_errors()
+{
+  #for ORIGIN in no-ar-ce no-ar-cw; do
+    #YYYY=$(substring $period 1 4) #substring is part ot the eclib tools
+    #MM=$(substring $period 5 6)
+    YYYY=$(echo $period | awk '{print substr($1,1,4)}')
+    MM=$(echo $period | awk '{print substr($1,5,6)}')
+    maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
+    date_end=${period}$MAXDAY
+    date_beg=${period}01
+    WDIR=$SCRATCH/mars-pull/backlog/$ORIGIN/$YYYY/$MM
+    REPORT=$WDIR/summary_${ORIGIN}_${period}.txt
+
+    if [ -z $NO_PRINT ]; then
+    echo "-----------------------------------------------------"
+    grep "Errors for period" $REPORT
+    awk '/Errors for period:/{y=1;next}y' $REPORT
+    echo "-----------------------------------------------------"
+    fi
+  #done
+
+}
+
+if [ -z $origin ]; then
+  echo "Doing summary"
+  gen_summary
+elif [[ $origin == "plot" ]] ; then
+  echo "Printing the errors section for both domains and $period"
+  if [ ${#period} == 4 ]; then
+    echo "period is a year: $period"
+    year=$period
+  fi
+  ml conda
+  conda activate glat
+  for ORIGIN in no-ar-ce no-ar-cw; do
+      process_files=()
+      for mm in $(seq -w 1 12); do
+        period=${year}${mm}
+        NO_PRINT=1
+        print_errors 
+        process_files+=( $REPORT)
+      done
+      #echo ${process_files[@]}
+      STRING=${process_files[@]}
+      JOIN=${STRING// /,} 
+      #echo $JOIN
+      ./parse_errors.py $JOIN
+      IFS="$SAVE_IFS"
+  done
+fi
