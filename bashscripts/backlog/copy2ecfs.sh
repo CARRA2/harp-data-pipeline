@@ -18,8 +18,10 @@ if [ -z $DOM ]; then
   for DOM in no-ar-ce no-ar-cw; do
     LOCAL=$LPATH/$DOM/$YYYY/$MM
     emkdir -p $EPATH/$DOM/$YYYY/$MM
-    echo "copying data to $EPATH/$DOM/$YYYY/$MM"
+    echo "copying monthly files to $EPATH/$DOM/$YYYY/$MM"
     ecp $LOCAL/monthly*grib2  $EPATH/$DOM/$YYYY/$MM/
+    echo "copying daily files to $EPATH/$DOM/$YYYY/$MM"
+    ecp $LOCAL/daily*grib2  $EPATH/$DOM/$YYYY/$MM/
   done
 else
     LOCAL=$LPATH/$DOM/$YYYY/$MM

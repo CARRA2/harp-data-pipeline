@@ -9,6 +9,13 @@ source $HOME/bin/utils.sh
 # c3srra for CARRA TU 
 export SBU_CARRA_MEANS="dkhirlam"
 
+# Number of levels for each type. Not including SFC for obvious reasons
+export N_ML=65
+export N_PL=23
+export N_HL=11
+export N_SOL=2
+
+
 #for daily_mean_an_insta_sfc.sh
 export CARRA_PAR_AN_SFC="235/167/228141/260260/207"
 

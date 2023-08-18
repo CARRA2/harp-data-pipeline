@@ -80,6 +80,7 @@ fi
 
 # Count all the expected fields based on the variables found in env.sh
 gen_dict
+exit
 
 setup_output()
 {
@@ -288,12 +289,13 @@ print_errors()
     #MM=$(substring $period 5 6)
     YYYY=$(echo $period | awk '{print substr($1,1,4)}')
     MM=$(echo $period | awk '{print substr($1,5,6)}')
-    maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
-    date_end=${period}$MAXDAY
-    date_beg=${period}01
+    #echo "YYYY from print_errors: $YYYY"
+    #echo "MM from print_errors: $MM"
+    #maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
+    #date_end=${period}$MAXDAY
+    #date_beg=${period}01
     WDIR=$SCRATCH/mars-pull/backlog/$ORIGIN/$YYYY/$MM
     REPORT=$WDIR/summary_${ORIGIN}_${period}.txt
-
     if [ -z $NO_PRINT ]; then
     echo "-----------------------------------------------------"
     grep "Errors for period" $REPORT
@@ -328,6 +330,6 @@ elif [[ $origin == "plot" ]] ; then
       JOIN=${STRING// /,} 
       #echo $JOIN
       ./parse_errors.py $JOIN
-      IFS="$SAVE_IFS"
+      #IFS="$SAVE_IFS"
   done
 fi

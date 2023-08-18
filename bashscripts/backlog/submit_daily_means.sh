@@ -6,7 +6,8 @@ if [ -z $1 ]; then
  echo "This script submits the carra_mean scripts"
  echo "Minimum argument is the period in format YYYYMM"
  echo "Alternatively include the domain (ie, no-ar-ce or no-ar-cw)"
- echo "If not provided, it will submit the scripts for both!"
+ echo "Example: ./submit_daily_means.sh 202301 no-ar-cw [1:IHL 1:IPL 1:ISL 1:ISF 1:IML 1:IAC]"
+ echo "If domain not provided, it will submit the scripts for both!"
  echo "If doall is provided as second argument it will do the whole set of means in one go"
  echo "without splitting it in separate scripts"
  echo "Example: sbatch submit_daily_means.sh 202202 doall"
@@ -14,7 +15,21 @@ if [ -z $1 ]; then
 else
  PERIOD=$1
  DOM=$2
+ IHL=$3
+ IPL=$4
+ ISL=$5
+ ISF=$6
+ IML=$7
+ IAC=$8
 fi
+[ -z $3 ] && IHL=1
+[ -z $4 ] && IPL=1
+[ -z $5 ] && ISL=1
+[ -z $6 ] && ISF=1
+[ -z $7 ] && IML=1
+[ -z $8 ] && IAC=1
+
+
 export JOB_NAME_DMEANS=$PERIOD
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
@@ -46,28 +61,28 @@ if [ -z $DOM ]; then
   for DOM in no-ar-ce no-ar-cw; do
     echo "Doing $DOM"
     # AN files, instantaneous parameters for hl,pl,sol and sfc
-    sbatch daily_mean_an_insta_hl.sh $PERIOD $DOM
-    sbatch daily_mean_an_insta_pl.sh $PERIOD $DOM
-    sbatch daily_mean_an_insta_sol.sh $PERIOD $DOM
-    sbatch daily_mean_an_insta_sfc.sh $PERIOD $DOM
-    sbatch daily_mean_an_insta_ml.sh $PERIOD $DOM
+    [ $IHL == 1 ] &&  sbatch daily_mean_an_insta_hl.sh $PERIOD $DOM
+    [ $IPL == 1 ] && sbatch daily_mean_an_insta_pl.sh $PERIOD $DOM
+    [ $ISL == 1 ] && sbatch daily_mean_an_insta_sol.sh $PERIOD $DOM
+    [ $ISF == 1 ] && sbatch daily_mean_an_insta_sfc.sh $PERIOD $DOM
+    [ $IML == 1 ] && sbatch daily_mean_an_insta_ml.sh $PERIOD $DOM
     # FC files, instantaneous parameters
-    sbatch daily_mean_fc_insta_sfc.sh $PERIOD $DOM
+    [ $ISF == 1 ] && sbatch daily_mean_fc_insta_sfc.sh $PERIOD $DOM
     # FC files, accumulations
-    sbatch daily_sum_fc_accum_sfc.sh $PERIOD $DOM
+    [ $IAC == 1 ] && sbatch daily_sum_fc_accum_sfc.sh $PERIOD $DOM
   done
 else
     echo "Only doing $DOM"
     # AN files, instantaneous parameters for hl,pl,sol and sfc
-    sbatch daily_mean_an_insta_hl.sh $PERIOD $DOM
-    sbatch daily_mean_an_insta_pl.sh $PERIOD $DOM
-    sbatch daily_mean_an_insta_sol.sh $PERIOD $DOM
-    sbatch daily_mean_an_insta_sfc.sh $PERIOD $DOM
-    sbatch daily_mean_an_insta_ml.sh $PERIOD $DOM
+    [ $IHL == 1 ] && sbatch daily_mean_an_insta_hl.sh $PERIOD $DOM
+    [ $IPL == 1 ] && sbatch daily_mean_an_insta_pl.sh $PERIOD $DOM
+    [ $ISL == 1 ] && sbatch daily_mean_an_insta_sol.sh $PERIOD $DOM
+    [ $ISF == 1 ] && sbatch daily_mean_an_insta_sfc.sh $PERIOD $DOM
+    [ $IML == 1 ] && sbatch daily_mean_an_insta_ml.sh $PERIOD $DOM
     # FC files, instantaneous parameters
-    sbatch daily_mean_fc_insta_sfc.sh $PERIOD $DOM
+    [ $ISF == 1 ] && sbatch daily_mean_fc_insta_sfc.sh $PERIOD $DOM
     # FC files, accumulations
-    sbatch daily_sum_fc_accum_sfc.sh $PERIOD $DOM
+    [ $IAC == 1 ] && sbatch daily_sum_fc_accum_sfc.sh $PERIOD $DOM
 fi
 }
 

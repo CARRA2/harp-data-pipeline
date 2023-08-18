@@ -14,6 +14,14 @@ from datetime import datetime
 from collections import OrderedDict
 from matplotlib.colors import ListedColormap
 
+expand_title = {"an_sfc": "surface params",
+               "an_ml": "model level params",
+               "an_pl": "pressure level params",
+               "an_hl": "height level params",
+               "an_sol": "soil level params",
+               "fc_sfc_ins":"surface level inst fcst params",
+               "fc_sfc_mm":"surface level min/max inst fcst params",
+               "fc_sfc_acc":"surface level accum fcst params"}
 def get_expected():
     """
     Get the expected number of parameters per file from
@@ -85,7 +93,7 @@ def full_month(period,stream):
 
 
 
-def plot_calendar(df:pd.DataFrame,ftype:str,ltype:str,year:str) -> None:
+def plot_calendar(df:pd.DataFrame,ftype:str,ltype:str,stream:str,year:str) -> None:
     """Plot the calendar
     :param df: dataframe
     :type df: pandas dataframe
@@ -100,12 +108,13 @@ def plot_calendar(df:pd.DataFrame,ftype:str,ltype:str,year:str) -> None:
     df_sel = df[(df.ftype == ftype) & (df.ltype==ltype)]
     nsize = df_sel.shape[0]
     print(f"Found {nsize} in {ftype} {ltype}")
-    outfile = "_".join(["calendar",ftype,ltype,year])+".png"
+    outfile = "_".join(["avail",ftype,ltype,stream,year])+".png"
+    add_title=expand_title[f"{ftype}_{ltype}"]
+    set_title = f"Daily means availability {add_title}"
     if nsize == 0:
         print("No data")
         return
     days=df_sel.set_index(pd.DatetimeIndex(df_sel['datetime']))
-    set_title = f"Availability for {ftype} and {ltype}"
     color_list = ['green' if i == 100  else 'yellow' if i < 100 and i > 0 else "red" for i in range(0,101)]
     cmap=ListedColormap(color_list)
     #cmap="YlGn"
@@ -116,9 +125,9 @@ def plot_calendar(df:pd.DataFrame,ftype:str,ltype:str,year:str) -> None:
     all_values=events.to_list()
     #only write numbers if not full
     if any(x< 100 for x in all_values): 
-        fig,ax=calplot.calplot(events,yearlabel_kws={'color': 'black',"fontsize":8},colorbar=False,suptitle=set_title,vmin=0,vmax=100,cmap=cmap,textformat='{:.0f}',textfiller='')
+        fig,ax=calplot.calplot(events,yearlabel_kws={'color': 'black',"fontsize":12},linewidth=1.2,edgecolor="black",colorbar=False,suptitle=set_title,vmin=0,vmax=100,cmap=cmap,textformat='{:.0f}',textfiller='')
     else:
-        fig,ax=calplot.calplot(events,yearlabel_kws={'color': 'black',"fontsize":8},colorbar=False,suptitle=set_title,vmin=0,vmax=100,cmap=cmap)
+        fig,ax=calplot.calplot(events,yearlabel_kws={'color': 'black',"fontsize":12},linewidth=1.2,edgecolor="black",colorbar=False,suptitle=set_title,vmin=0,vmax=100,cmap=cmap)
     #fig,ax=calplot.calplot(events, textformat='{:.0f}', textfiller='0', cmap='YlGn',colorbar=False,suptitle=set_title,vmin=0,vmax=100)
     #fig.colorbar(ax,orientation='horizontal',cmap="YlGn")
     cbar=fig.colorbar(ax[0].get_children()[1], ax=ax.ravel().tolist(), orientation='horizontal',shrink=0.9, pad = 0.15)
@@ -153,9 +162,9 @@ def parse_data(outfile,period,stream):
              fname = split_all[0].split()[-1]
              #daily_mean_no-ar-cw_fc_sfc_20221201.grib2
              try:
-                 extract = fname.split("daily_mean_")[-1].replace(".grib2","")
-                 _,ftype,ltype,date = extract.split("_")
-                 mean_type="daily"
+                 extract = fname.split("daily_")[-1].replace(".grib2","")
+                 _,mean_type,ftype,ltype,date = extract.split("_")
+                 #mean_type="daily"
                  avail = round(100*(ngot/nexpect),2)
                  data_row = pd.DataFrame({"date":[date],"stream":[stream],"ftype":[ftype],
                                          "ltype":[ltype],"expected":[nexpect],
@@ -215,7 +224,7 @@ def parse_data(outfile,period,stream):
     #merge and set second data set as priority
     print(f"Merging the period {period}")
     df_day_full = full_month(period,stream)
-    print(f"Full month {df_day_full.shape}")
+    #print(f"Full month {df_day_full.shape}")
     df_day_merge = pd.concat([df_day_full,df_day],sort=False)
     df_day_merge.drop_duplicates(['date','stream','ftype','ltype'],keep='last',inplace=True)
     del df_day_full
@@ -259,15 +268,14 @@ if __name__ == "__main__":
             #print(df_day.shape)
         year=period[0:4]
         df_plot=pd.concat(df_list,sort=False)
-        plot_calendar(df_plot,"an","hl",year)
-        plot_calendar(df_plot,"an","ml",year)
-        plot_calendar(df_plot,"an","pl",year)
-        plot_calendar(df_plot,"an","sfc",year)
-        plot_calendar(df_plot,"an","sol",year)
-        plot_calendar(df_plot,"fc","sfc",year)
-        plot_calendar(df_plot,"fc","sfc_ins",year)
-        plot_calendar(df_plot,"fc","sfc_accum",year)
-        plot_calendar(df_plot,"fc","sfc_mm",year)
+        plot_calendar(df_plot,"an","hl",stream,year)
+        plot_calendar(df_plot,"an","ml",stream,year)
+        plot_calendar(df_plot,"an","pl",stream,year)
+        plot_calendar(df_plot,"an","sfc",stream,year)
+        plot_calendar(df_plot,"an","sol",stream,year)
+        plot_calendar(df_plot,"fc","sfc_ins",stream,year)
+        plot_calendar(df_plot,"fc","sfc_acc",stream,year)
+        plot_calendar(df_plot,"fc","sfc_mm",stream,year)
     else:
         print(f"Please provide list of reports separated by commas")
         sys.exit(1)
