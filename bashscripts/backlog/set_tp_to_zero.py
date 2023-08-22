@@ -1,7 +1,11 @@
-# Set tottal precipitation to zero if the minimum is not zero in the monthly means
-# this is due to an issue with the grib packing, as described here:
+#!/usr/bin/env python
+# Set total precipitation to zero if the minimum is not zero in the monthly means
+# This is due to an issue with the grib packing, as described here:
+# https://confluence.ecmwf.int/display/UDOC/Why+are+there+sometimes+small+negative+precipitation+accumulations+-+ecCodes+GRIB+FAQ
+# We set the values to zero by hand to avoid confusion 
+# This is only done for total precipitation
 
-
+import os
 import sys
 import re
 import eccodes as ecc
@@ -26,6 +30,11 @@ print(f"parameter code: {param_code}")
 print(f"Domain: {origin}")
 print(f"yearmonth: {yyyymm}")
 
+if os.stat(infile).st_size==0:
+    print(f"{infile} is empty!")
+    sys.exit(1)
+
+
 ikey = "param"
 gfile = open(infile)
 values={}
@@ -40,7 +49,7 @@ ndays=calendar.monthrange(year, month)[1]
 # packing all values here
 values = np.zeros([ndays, latdim*londim], dtype=np.float32)
 i=0
-
+found_var=False
 while True:
     msg = ecc.codes_grib_new_from_file(gfile)
     if msg is None:
@@ -51,23 +60,29 @@ while True:
     if (key == param_code):
         print(f"Found key and input for {date}" )
         values[i,:] = ecc.codes_get_values(msg)
+        found_var=True
         i+=1
 gfile.close()
+if not found_var:
+    print(f"{param_code} not found in {infile}!")
+    sys.exit(1)
+# find the places where the values are negative. This is just for testing
+#find_values = np.argwhere(values < 0)
+#print("before")
+#print(find_values)
+#print(values[0,259])
 
-
-find_values = np.argwhere(values < 0)
-print("before")
-print(find_values)
-print(values[0,259])
 print(f"Setting all negative values to zero for {param_code}")
 set_values = np.where(values >= 0, values , 0.)
 find_values=np.argwhere(set_values < 0)
-print("after")
-print(find_values)
-print(set_values[0,259])
+
+#print("after")
+#print(find_values)
+#print(set_values[0,259])
 
 #clone one message, replace values later and keep everything else the same
 gfile = open(infile)
+print(f"opening {infile} again to clone")
 while True:
     msg_clone = ecc.codes_grib_new_from_file(gfile)
     #print(msg_clone)
@@ -79,7 +94,7 @@ while True:
         break
 gfile.close()
 
-
+#write the output
 with open(outfile,'wb') as test:
     ecc.codes_set_values(msg2, set_values)
     ecc.codes_write(msg2, test)
