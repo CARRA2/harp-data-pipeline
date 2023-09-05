@@ -19,6 +19,7 @@ ml eclib
 declare -A exp_an
 declare -A exp_fc
 
+origin_allowed=(no-ar-ce no-ar-cw)
 gen_dict()
 {
 # Generate dictionaries with the expected number of fields on each file
@@ -80,7 +81,6 @@ fi
 
 # Count all the expected fields based on the variables found in env.sh
 gen_dict
-exit
 
 setup_output()
 {
@@ -246,7 +246,7 @@ gen_summary()
 {
 #if no origin given, do them both
 if [ -z $origin ]; then
-  echo "Doing both no-ar-ce and no-ar-cw"
+  echo "Doing summary for both no-ar-ce and no-ar-cw"
   for origin in no-ar-ce no-ar-cw; do
     setup_output
     # ------------------------------------------------
@@ -264,7 +264,7 @@ if [ -z $origin ]; then
     rm $ERRORS
   done 
 else
-    echo "Doing both $origin"
+    echo "Doing summary only for $origin"
     setup_output
     # ------------------------------------------------
     # Count the files to see if something is missing
@@ -332,4 +332,6 @@ elif [[ $origin == "plot" ]] ; then
       ./parse_errors.py $JOIN
       #IFS="$SAVE_IFS"
   done
+else 
+  [[ ${origin_allowed[@]} =~ $origin ]] && gen_summary
 fi

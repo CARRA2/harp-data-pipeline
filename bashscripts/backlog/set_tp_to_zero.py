@@ -13,17 +13,21 @@ import numpy as np
 import calendar
 
 if len(sys.argv) < 4:
-    print("Please provide input,output file,origin and yearmonth")
+    print("Please provide input,output file,origin, yearmonth and number of fields")
     sys.exit(1)
 else:
     infile = sys.argv[1]
     outfile = sys.argv[2]
     origin = sys.argv[3]
     yyyymm = sys.argv[4]
+    #nf = sys.argv[5]
 
 domain={"no-ar-ce": {"Nx": 789,"Ny" : 989}, "no-ar-cw":{"Nx": 1069,"Ny" : 1269}}
 param_code = 228228 #total precipitation
 
+gfile = open(infile)
+nf=ecc.codes_count_in_file(gfile)
+gfile.close()
 print(f"input: {infile}")
 print(f"output: {outfile}")
 print(f"parameter code: {param_code}")
@@ -47,7 +51,8 @@ month=int(yyyymm[4:6])
 ndays=calendar.monthrange(year, month)[1]
 
 # packing all values here
-values = np.zeros([ndays, latdim*londim], dtype=np.float32)
+values = np.zeros([latdim*londim], dtype=np.float32)
+other_values=np.zeros([nf-1,latdim*londim], dtype=np.float32)
 i=0
 found_var=False
 while True:
@@ -59,8 +64,10 @@ while True:
     date = ecc.codes_get_long(msg, "date")
     if (key == param_code):
         print(f"Found key and input for {date}" )
-        values[i,:] = ecc.codes_get_values(msg)
+        values[:] = ecc.codes_get_values(msg)
         found_var=True
+    else:
+        other_values[i,:] = ecc.codes_get_values(msg)
         i+=1
 gfile.close()
 if not found_var:
@@ -83,6 +90,8 @@ find_values=np.argwhere(set_values < 0)
 #clone one message, replace values later and keep everything else the same
 gfile = open(infile)
 print(f"opening {infile} again to clone")
+other_msg=[] #np.zeros([nf-1], dtype=np.int64)
+i=0
 while True:
     msg_clone = ecc.codes_grib_new_from_file(gfile)
     #print(msg_clone)
@@ -91,12 +100,18 @@ while True:
     if (key == param_code):
         print(f"Found key for cloning the output" )
         msg2 = ecc.codes_clone(msg_clone)
-        break
+        #break
+    else:
+        get_msg = ecc.codes_clone(msg_clone)
+        other_msg.append(get_msg)
+        i+=1
 gfile.close()
 
 #write the output
-with open(outfile,'wb') as test:
+with open(outfile,'wb') as f:
     ecc.codes_set_values(msg2, set_values)
-    ecc.codes_write(msg2, test)
-
+    ecc.codes_write(msg2, f)
+    for i in range(nf-1):
+        ecc.codes_set_values(other_msg[i],other_values[i,:])
+        ecc.codes_write(other_msg[i], f)
 

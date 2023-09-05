@@ -11,7 +11,7 @@ source env.sh ##set some env variables below
 # 3. monthly means of accumulated parameters (fc only)
 
 ml ecmwf-toolbox #eccodes and the like
-ml eclib # includes scripts like newdata to get correct dates, including leap years
+#ml eclib # includes scripts like newdata to get correct dates, including leap years
 #source $HOME/bin/utils.sh #a few other functions I need below
 
 gmean=/home/nhd/scripts/carra/carra_means/src/grib_mean.x
@@ -25,8 +25,11 @@ else
   origin=$2
 fi
 
-YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
-MM=$(substring $period 5 6)
+#YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
+#MM=$(substring $period 5 6)
+YYYY=$(echo $period | awk '{print substr($1,1,4)}')
+MM=$(echo $period | awk '{print substr($1,5,6)}')
+
 WDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM
 
 if [ ! -d $WDIR ]; then
@@ -156,7 +159,6 @@ echo "Doing monthly means for accumulated $type parameters of type $levtype"
 do_monthly_an_insta
 #NOTE: remember to call the ml levels separately! 
 # Do sbatch ./monthly_means_insta_ml.sh $period $origin
-
 # fc files (only one variable being done now, since the rest are min or max over the month)
 do_monthly_fc_insta
 

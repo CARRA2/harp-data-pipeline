@@ -35,10 +35,14 @@ if [ -z $DOM ]; then
     for F in $MEANS_OUTPUT/$DOM/$YYYY/$MM/monthly_mean_accum_${DOM}_fc_sfc_$PERIOD.grib2; do
       OUT=$MEANS_OUTPUT/$DOM/$YYYY/$MM/$(basename $(basename $F) .grib2)_corr.grib2
       echo "Checking min value of tp before correction"
+      NF=$(grib_count $F)
       grib_get -F "%.6f" -p minimum -w shortName=tp $F
-      ./set_tp_to_zero.py $F $OUT $DOM $PERIOD
+      ./set_tp_to_zero.py $F $OUT $DOM $PERIOD $NF
       echo "Checking min value of tp after correction"
       grib_get -F "%.6f" -p minimum -w shortName=tp $OUT
+      #replace original file
+      mv $OUT $F
+      rm $OUT
     done
   done
 else
@@ -46,6 +50,9 @@ else
     for F in $MEANS_OUTPUT/$DOM/$YYYY/$MM/monthly_mean_accum_${DOM}_fc_sfc_$PERIOD.grib2; do
       OUT=$MEANS_OUTPUT/$DOM/$YYYY/$MM/$(basename $(basename $F) .grib2)_corr.grib2
       echo "./set_tp_to_zero.py $F $OUT $DOM $PERIOD"
+      #replace original file
+      mv $OUT $F
+      rm $OUT
     done
 fi
 
