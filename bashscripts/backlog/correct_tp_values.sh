@@ -33,6 +33,10 @@ if [ -z $DOM ]; then
   for DOM in no-ar-ce no-ar-cw; do
     echo "Doing $DOM"
     for F in $MEANS_OUTPUT/$DOM/$YYYY/$MM/monthly_mean_accum_${DOM}_fc_sfc_$PERIOD.grib2; do
+      if [ ! -f $F ] ; then
+        echo "$F missing!"
+        exit 1
+      fi
       OUT=$MEANS_OUTPUT/$DOM/$YYYY/$MM/$(basename $(basename $F) .grib2)_corr.grib2
       echo "Checking min value of tp before correction"
       NF=$(grib_count $F)
@@ -42,17 +46,19 @@ if [ -z $DOM ]; then
       grib_get -F "%.6f" -p minimum -w shortName=tp $OUT
       #replace original file
       mv $OUT $F
-      rm $OUT
     done
   done
 else
     echo "Only doing $DOM"
     for F in $MEANS_OUTPUT/$DOM/$YYYY/$MM/monthly_mean_accum_${DOM}_fc_sfc_$PERIOD.grib2; do
+      if [ ! -f $F ] ; then
+        echo "$F missing!"
+        exit 1
+      fi
       OUT=$MEANS_OUTPUT/$DOM/$YYYY/$MM/$(basename $(basename $F) .grib2)_corr.grib2
       echo "./set_tp_to_zero.py $F $OUT $DOM $PERIOD"
       #replace original file
       mv $OUT $F
-      rm $OUT
     done
 fi
 
