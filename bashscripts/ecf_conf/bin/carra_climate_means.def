@@ -1,0 +1,43 @@
+#5.7.0
+suite carra_climate_means
+  edit USER 'nhd'
+  edit ECFPROJ_LIB '/home/nhd/scripts/carra/carra_means/bashscripts/ecf_conf'
+  edit ECFPROJ_CONFIG 'means'
+  edit EXP 'carra_climate_means'
+  edit ECF_HOME '/home/nhd/ecflow_suites/carra_climate_means/work'
+  edit ECF_INCLUDE '/home/nhd/scripts/carra/carra_means/bashscripts/ecf_conf/share/ecf'
+  edit ECF_FILES '/home/nhd/scripts/carra/carra_means/bashscripts/ecf_conf/share/ecf'
+  edit SCHOST 'hpc'
+  edit ECF_JOB_CMD '%TROIKA% -c %TROIKA_CONFIG% submit -o %ECF_JOBOUT% %SCHOST% %ECF_JOB%'
+  edit ECF_KILL_CMD '%TROIKA% -c %TROIKA_CONFIG% kill %SCHOST% %ECF_JOB%'
+  edit ECF_STATUS_CMD '%TROIKA% -c %TROIKA_CONFIG% monitor %SCHOST% %ECF_JOB%'
+  edit QUEUE 'nf'
+  edit SUB_H 'sbatch.means.h'
+  edit TASK ''
+  edit CARRA_PERIOD '200001'
+  edit MEANS_SCR '/home/nhd/scripts/carra/carra_means/bashscripts/ecf_conf/bin'
+  limit par 10
+  family 200001
+    family east
+      edit ECFPROJ_STREAM 'no-ar-ce'
+      task daily_mean_an_hl
+      task daily_mean_an_pl
+      task daily_mean_an_sfc
+      task daily_mean_an_sol
+      task daily_mean_an_ml
+      task daily_mean_fc_sfc
+      task daily_sum_fc_sfc
+    endfamily
+    family west
+      edit ECFPROJ_STREAM 'no-ar-cw'
+      task daily_mean_an_hl
+      task daily_mean_an_pl
+      task daily_mean_an_sfc
+      task daily_mean_an_sol
+      task daily_mean_an_ml
+      task daily_mean_fc_sfc
+      task daily_sum_fc_sfc
+    endfamily
+  endfamily
+endsuite
+# enddef
