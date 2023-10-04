@@ -17,7 +17,7 @@ a file per parameter per day. These are later merged in one file when the monthl
 - daily_mean_an_insta_sol.sh: daily means for sol variables, instantaneous. All from an files.
 - daily_mean_an_insta_sfc.sh:  daily means for sfc variables, instantaneous. All from an files.
 - daily_mean_an_insta_hl.sh: daily means for hl variables, instantaneous. All from an files.
-- carra_mean_fc_insta_sfc.sh: daily means for sfc variables, instantaneous. All from fc files. Only 2 parameters here.
+- daily_mean_fc_insta_sfc.sh: daily means for sfc variables, instantaneous. All from fc files. Only 2 parameters here.
 - daily_sum_fc_accum.sh: daily sums of the accumulated variables. All from fc files.
 
 
@@ -36,3 +36,22 @@ Calculate monthly means using:
 ```
 ./submit_mothly_means period (in format yyyymm)
 ```
+
+
+
+## Do not use these
+
+submit_daily_means_selected.sh
+monthly_means_selected.sh
+
+monthly_minmax.sh
+daily_mean_fc_insta_sfc.sh
+submit_monthly_means.sh
+env.sh -> ../config/env.sh
+pack_daily.sh
+monthly_means_insta_accum.sh
+count_all.sh
+submit_daily_means.sh
+correct_tp_values.sh
+copy2ecfs.sh
+

@@ -28,7 +28,24 @@ conda activate glat
 YYYY=$(echo $PERIOD | awk '{print substr($1,1,4)}')
 MM=$(echo $PERIOD | awk '{print substr($1,5,6)}')
 
+check_min()
+{
+  for DOM in no-ar-ce no-ar-cw; do
+    echo "Doing $DOM"
+    for F in $MEANS_OUTPUT/$DOM/$YYYY/$MM/monthly_mean_accum_${DOM}_fc_sfc_$PERIOD.grib2; do
+      if [ ! -f $F ] ; then
+        echo "$F missing!"
+        exit 1
+      else
+      echo "minimum value for tp in $F"
+      grib_get -F "%.6f" -p minimum -w shortName=tp $F
+      fi
+    done
+  done
+}
 
+set_min_to_zero()
+{
 if [ -z $DOM ]; then
   for DOM in no-ar-ce no-ar-cw; do
     echo "Doing $DOM"
@@ -61,5 +78,7 @@ else
       mv $OUT $F
     done
 fi
+}
 
-
+set_min_to_zero
+check_min

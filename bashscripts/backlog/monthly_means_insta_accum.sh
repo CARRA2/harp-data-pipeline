@@ -119,7 +119,7 @@ echo "Doing monthly means for $type instantaneous parameters of type ${levtype}"
  $gmean -k date ${input_files[@]} -o $OUT -n $MAXDAY -f param=260015
  #$gmean -k date ${input_files[@]} -o $OUT -n $MAXDAY 
  #remove tmp files
- rm ${rm_files[@]}
+ #rm ${rm_files[@]}
 
  #check number of fields:
  final_count=$(grib_count $OUT)

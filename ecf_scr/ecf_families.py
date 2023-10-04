@@ -42,3 +42,16 @@ def create_1fam_1tas(familyname:str,
 
     return family
 
+def create_carra_backlog(familyname:str) -> ecf.Family:
+    """
+    Returns carra backlog definitin
+    """
+    family = ecf.Family(suiteName,
+                Task("daily_means"),
+                Task("confirm_daily"),
+                Task("monthly_means"),
+                Task("correct_tp"),
+                Task("create_report"),
+                Task("archive_to_ecfs"))
+
+    return family

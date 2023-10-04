@@ -46,7 +46,7 @@ do_all()
     source daily_mean_an_insta_pl.sh $PERIOD $DOMAIN
     source daily_mean_an_insta_sol.sh $PERIOD $DOMAIN
     source daily_mean_an_insta_sfc.sh $PERIOD $DOMAIN
-    source daily_mean_an_insta_ml.sh $PERIOD $DOMAIN
+    ###  OFF for now, since it takes very long source daily_mean_an_insta_ml.sh $PERIOD $DOMAIN
     # FC files, instantaneous parameters
     source daily_mean_fc_insta_sfc.sh $PERIOD $DOMAIN
     # FC files, accumulations
@@ -61,35 +61,36 @@ if [ -z $DOM ]; then
   for DOM in no-ar-ce no-ar-cw; do
     echo "Doing $DOM"
     # AN files, instantaneous parameters for hl,pl,sol and sfc
-    [ $IHL == 1 ] &&  sbatch daily_mean_an_insta_hl.sh $PERIOD $DOM
-    [ $IPL == 1 ] && sbatch daily_mean_an_insta_pl.sh $PERIOD $DOM
-    [ $ISL == 1 ] && sbatch daily_mean_an_insta_sol.sh $PERIOD $DOM
-    [ $ISF == 1 ] && sbatch daily_mean_an_insta_sfc.sh $PERIOD $DOM
-    [ $IML == 1 ] && sbatch daily_mean_an_insta_ml.sh $PERIOD $DOM
+    [ $IHL == 1 ] &&  sbatch daily_mean_an_insta_hl.sh $PERIOD $DOM --job-name=d_hl_${DOM:6:8}_${PERIOD:2:6}
+    [ $IPL == 1 ] && sbatch daily_mean_an_insta_pl.sh $PERIOD $DOM --job-name=d_pl_${DOM:6:8}_${PERIOD:2:6}
+    [ $ISL == 1 ] && sbatch daily_mean_an_insta_sol.sh $PERIOD $DOM --job-name=d_so_${DOM:6:8}_${PERIOD:2:6}
+    [ $ISF == 1 ] && sbatch daily_mean_an_insta_sfc.sh $PERIOD $DOM --job-name=d_sf_${DOM:6:8}_${PERIOD:2:6}
+    [ $IML == 1 ] && sbatch daily_mean_an_insta_ml.sh $PERIOD $DOM --job-name=d_ml_${DOM:6:8}_${PERIOD:2:6}
     # FC files, instantaneous parameters
-    [ $ISF == 1 ] && sbatch daily_mean_fc_insta_sfc.sh $PERIOD $DOM
+    [ $ISF == 1 ] && sbatch daily_mean_fc_insta_sfc.sh $PERIOD $DOM --job-name=d_fsf_${DOM:6:8}_${PERIOD:2:6}
     # FC files, accumulations
-    [ $IAC == 1 ] && sbatch daily_sum_fc_accum_sfc.sh $PERIOD $DOM
+    [ $IAC == 1 ] && sbatch daily_sum_fc_accum_sfc.sh $PERIOD $DOM --job-name=d_acc_${DOM:6:8}_${PERIOD:2:6}
   done
 else
     echo "Only doing $DOM"
     # AN files, instantaneous parameters for hl,pl,sol and sfc
-    [ $IHL == 1 ] && sbatch daily_mean_an_insta_hl.sh $PERIOD $DOM
-    [ $IPL == 1 ] && sbatch daily_mean_an_insta_pl.sh $PERIOD $DOM
-    [ $ISL == 1 ] && sbatch daily_mean_an_insta_sol.sh $PERIOD $DOM
-    [ $ISF == 1 ] && sbatch daily_mean_an_insta_sfc.sh $PERIOD $DOM
-    [ $IML == 1 ] && sbatch daily_mean_an_insta_ml.sh $PERIOD $DOM
+    [ $IHL == 1 ] && sbatch daily_mean_an_insta_hl.sh $PERIOD $DOM --job-name=d_hl_${DOM:6:8}_${PERIOD:2:6}
+    [ $IPL == 1 ] && sbatch daily_mean_an_insta_pl.sh $PERIOD $DOM --job-name=d_pl_${DOM:6:8}_${PERIOD:2:6}
+    [ $ISL == 1 ] && sbatch daily_mean_an_insta_sol.sh $PERIOD $DOM --job-name=d_so_${DOM:6:8}_${PERIOD:2:6}
+    [ $ISF == 1 ] && sbatch daily_mean_an_insta_sfc.sh $PERIOD $DOM --job-name=d_sf_${DOM:6:8}_${PERIOD:2:6}
+    [ $IML == 1 ] && sbatch daily_mean_an_insta_ml.sh $PERIOD $DOM --job-name=d_ml_${DOM:6:8}_${PERIOD:2:6}
     # FC files, instantaneous parameters
-    [ $ISF == 1 ] && sbatch daily_mean_fc_insta_sfc.sh $PERIOD $DOM
+    [ $ISF == 1 ] && sbatch daily_mean_fc_insta_sfc.sh $PERIOD $DOM --job-name=d_fsf_${DOM:6:8}_${PERIOD:2:6}
     # FC files, accumulations
-    [ $IAC == 1 ] && sbatch daily_sum_fc_accum_sfc.sh $PERIOD $DOM
+    [ $IAC == 1 ] && sbatch daily_sum_fc_accum_sfc.sh $PERIOD $DOM --job-name=d_acc_${DOM:6:8}_${PERIOD:2:6}
 fi
 }
 
-if [ $DOM == "doall" ]; then
+
+if [[ $DOM == "doall" ]] && [[ -n $DOM ]] ; then
   echo "Doing all domains and levels in one script!"
   do_all
-else 
-  echo "Submitting all scripts separately"
+else
+  echo "Submitting all daily means scripts separately"
   submit_all
 fi

@@ -60,6 +60,10 @@ export PATH_DAY_MEANS=$WRK/carra_grib2 # output grib2 dir
 export GITREPO=/home/nhd/scripts/carra/carra_means
 export DTG=2022063000
 
+PERIOD=%PERIOD%  export PERIOD
+
+
+
 #export ECF_JOB=test
 #export ECF_JOBOUT=$GITREPO/test.log
 

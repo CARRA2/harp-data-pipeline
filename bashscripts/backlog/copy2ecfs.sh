@@ -9,14 +9,10 @@ ml eclib
 
 cli()
 {
-if [ -z $1 ]; then
- echo "Note: this script only copies monthly data to ecfs"
+if [ -z $PERIOD ]; then
  echo "Please provide period in format YYYYMM"
  echo "Alternatively include the domain (ie, no-ar-ce or no-ar-cw)"
  exit 1
-else
- PERIOD=$1
- DOM=$2
 fi
 }
 
@@ -60,15 +56,25 @@ fi
 }
 
 # if calling cli
-#cli
-#YYYY=$(substring $PERIOD 1 4)
-#MM=$(substring $PERIOD 5 6)
 
-for YYYY in 2020 2021 2022; do
-  for MM in $(seq -w 1 12); do
-    echo "Copying MONTHLY first"
-    copy_monthly
-    echo "Now copying DAILY"
-    copy_daily
-  done
-done
+PERIOD=$1
+DOM=$2
+if [ -z $PERIOD ]; then
+ echo "Please provide period in format YYYYMM"
+ echo "Alternatively include the domain (ie, no-ar-ce or no-ar-cw)"
+ exit 1
+fi
+YYYY=$(substring $PERIOD 1 4)
+MM=$(substring $PERIOD 5 6)
+copy_monthly
+unset DOM
+copy_daily
+
+#for YYYY in 2020 2021 2022; do
+#  for MM in $(seq -w 1 12); do
+#    echo "Copying MONTHLY first"
+#    copy_monthly
+#    echo "Now copying DAILY"
+#    copy_daily
+#  done
+#done
