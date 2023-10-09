@@ -8,6 +8,7 @@
 # min or max or the corresponding variable. See below for details
 
 source ${ECFPROJ_LIB}/bin/env.sh #set some environment variables below
+
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
 #SBATCH --account=$SBU_CARRA_MEANS

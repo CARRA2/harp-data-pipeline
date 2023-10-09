@@ -14,10 +14,10 @@ suite carra_climate_means
   edit QUEUE 'nf'
   edit SUB_H 'sbatch.means.h'
   edit TASK ''
-  edit CARRA_PERIOD '200001'
+  edit CARRA_PERIOD '200003'
   edit MEANS_SCR '/home/nhd/scripts/carra/carra_means/bashscripts/ecf_conf/bin'
   limit par 10
-  family 200001
+  family 200003
     family east
       edit ECFPROJ_STREAM 'no-ar-ce'
       task daily_mean_an_hl
@@ -27,6 +27,22 @@ suite carra_climate_means
       task daily_mean_an_ml
       task daily_mean_fc_sfc
       task daily_sum_fc_sfc
+      task monthly_mean_an_hl
+        trigger daily_mean_an_hl == complete
+      task monthly_mean_an_pl
+        trigger daily_mean_an_pl == complete
+      task monthly_mean_an_sfc
+        trigger daily_mean_an_sfc == complete
+      task monthly_mean_an_sol
+        trigger daily_mean_an_sol == complete
+      task monthly_mean_an_ml
+        trigger daily_mean_an_ml == complete
+      task monthly_mean_fc_sfc
+        trigger daily_mean_fc_sfc == complete
+      task monthly_mean_fc_accum
+        trigger daily_sum_fc_sfc == complete
+      task monthly_minmax
+        trigger daily_mean_fc_sfc == complete
     endfamily
     family west
       edit ECFPROJ_STREAM 'no-ar-cw'
@@ -37,6 +53,22 @@ suite carra_climate_means
       task daily_mean_an_ml
       task daily_mean_fc_sfc
       task daily_sum_fc_sfc
+      task monthly_mean_an_hl
+        trigger daily_mean_an_hl == complete
+      task monthly_mean_an_pl
+        trigger daily_mean_an_pl == complete
+      task monthly_mean_an_sfc
+        trigger daily_mean_an_sfc == complete
+      task monthly_mean_an_sol
+        trigger daily_mean_an_sol == complete
+      task monthly_mean_an_ml
+        trigger daily_mean_an_ml == complete
+      task monthly_mean_fc_sfc
+        trigger daily_mean_fc_sfc == complete
+      task monthly_mean_fc_accum
+        trigger daily_sum_fc_sfc == complete
+      task monthly_minmax
+        trigger daily_mean_fc_sfc == complete
     endfamily
   endfamily
 endsuite

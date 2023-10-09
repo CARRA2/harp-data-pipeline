@@ -73,7 +73,7 @@ else
         exit 1
       fi
       OUT=$MEANS_OUTPUT/$DOM/$YYYY/$MM/$(basename $(basename $F) .grib2)_corr.grib2
-      echo "./set_tp_to_zero.py $F $OUT $DOM $PERIOD"
+      ./set_tp_to_zero.py $F $OUT $DOM $PERIOD
       #replace original file
       mv $OUT $F
     done
@@ -81,4 +81,6 @@ fi
 }
 
 set_min_to_zero
-check_min
+
+#this one only for tests. 
+#check_min

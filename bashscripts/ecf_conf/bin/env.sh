@@ -2,7 +2,11 @@
 #This file is sourced by all of them
 
 #some functions I use for the dates. Copy locally if needed
+if [ -z ${ECFPROJ_LIB} ]; then
+source $HOME/bin/utils.sh
+else
 source ${ECFPROJ_LIB}/bin/utils.sh
+fi
 
 # set the account for SBUs
 # dkhirlam for DMI

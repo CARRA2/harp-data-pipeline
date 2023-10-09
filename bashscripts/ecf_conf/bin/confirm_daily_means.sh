@@ -42,27 +42,27 @@ date_end=${period}$MAXDAY
 WDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM
 
 
-if [[ ${levels_an[@]} =~ $levtype ]] && [[ $ftype == an ]]; then
+if [[ ${levels_an[@]} =~ $levtype ]] && [[ $type == an ]]; then
 
-  echo "Counting and checking daily means for $ftype $levtype files"
+  echo "Counting and checking daily means for $type $levtype files"
   for date in $(seq -w $date_beg $date_end); do
-    IN=$WDIR/daily_mean_${origin}_${ftype}_${levtype}_${date}.grib2
+    IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib2
   check_size
   check_messages
   if [[ ! -f $IN ]] || [[ $SIZE == 0 ]]; then
       echo "ERROR: $IN not found! or size too small: $SIZE" 
-      echo "Exiting file count for file of type $ftype and level $levtype"
+      echo "Exiting file count for file of type $type and level $levtype"
       exit 1
   fi
   done
 fi
 
 
-if [[ $levtype == sfc ]] && [[ $ftype == fc ]]; then
-  echo "Counting and checking daily sums for $ftype $levtype files"
+if [[ $levtype == sfc ]] && [[ $type == fc ]]; then
+  echo "Counting and checking daily sums for $type $levtype files"
   #check the sfc for forecast files
   for date in $(seq -w $date_beg $date_end); do
-    IN=$WDIR/daily_sum_${origin}_${ftype}_${levtype}_${date}.grib2
+    IN=$WDIR/daily_sum_${origin}_${type}_${levtype}_${date}.grib2
     check_size
     check_messages
     if [[ ! -f $IN ]] || [[ $SIZE == 0 ]]; then
@@ -72,10 +72,10 @@ if [[ $levtype == sfc ]] && [[ $ftype == fc ]]; then
 fi
 
 
-if [[ $levtype == sfc ]] && [[ $ftype == sum ]]; then
-  echo "Counting and checking daily means for $ftype $levtype files"
+if [[ $levtype == sfc ]] && [[ $type == sum ]]; then
+  echo "Counting and checking daily means for $type $levtype files"
   for date in $(seq -w $date_beg $date_end); do
-    IN=$WDIR/daily_mean_${origin}_${ftype}_${levtype}_${date}.grib2
+    IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib2
     check_size
     check_messages
     if [[ ! -f $IN ]] || [[ $SIZE == 0 ]]; then
@@ -93,7 +93,7 @@ if [[ -z $1 ]]; then
 else
   period=$1
   origin=$2
-  ftype=$3
+  type=$3
   levtype=$4
 fi
 

@@ -74,7 +74,8 @@ names_dict={"no-ar-cw":"west","no-ar-ce":"east"}
 # Create the vobs conversion family
 def create_daily_means(stream:str):
     this_stream = names_dict[stream]
-    run = ec.Family(f"{this_stream}")
+
+    run = ec.Family(f"daily_{this_stream}")
     run.add_variable("ECFPROJ_STREAM", stream)
     #first do for an files
     for ltype in ["hl","pl","sfc","sol","ml"]:
@@ -82,11 +83,10 @@ def create_daily_means(stream:str):
     #then do fc files
     t1 = run.add_task(f"daily_mean_fc_sfc")
     t1 = run.add_task(f"daily_sum_fc_sfc")
-    t1 = run.add_task(f"daily_minmax_fc_sfc")
 
     return run
 
-def create_monthly_means(stream:str):
+def create_daily_monthly_means(stream:str):
     """
     Monthly means run.
     Triggered only if all files are there for given level type
@@ -95,6 +95,15 @@ def create_monthly_means(stream:str):
     this_stream = names_dict[stream]
     run = ec.Family(f"{this_stream}")
     run.add_variable("ECFPROJ_STREAM", stream)
+
+    #first do for an files
+    for ltype in ["hl","pl","sfc","sol","ml"]:
+        t1 = run.add_task(f"daily_mean_an_{ltype}")#f"daily_means_{this_stream}")
+    #then do fc files
+    t1 = run.add_task(f"daily_mean_fc_sfc")
+    t1 = run.add_task(f"daily_sum_fc_sfc")
+
+
     for ltype in ["hl","pl","sfc","sol","ml"]:
         t1 = run.add_task(f"monthly_mean_an_{ltype}")
         t1.add_trigger( f"daily_mean_an_{ltype} == complete" )
@@ -103,11 +112,22 @@ def create_monthly_means(stream:str):
     t1 = run.add_task("monthly_mean_fc_sfc")
     t1.add_trigger( f"daily_mean_fc_sfc == complete" )
 
-    t1 = run.add_task("monthly_accum_fc_sfc")
+    t1 = run.add_task("monthly_mean_fc_accum")
     t1.add_trigger( f"daily_sum_fc_sfc == complete" )
 
-    t1 = run.add_task("monthly_minmax_fc_sfc")
-    t1.add_trigger( f"daily_minmax_fc_sfc == complete" )
+    t1 = run.add_task("monthly_minmax")
+    t1.add_trigger( f"daily_mean_fc_sfc == complete" )
+
+    t1 = run.add_task("make_summary")
+    mm=[]
+    for ltype in ["hl","pl","sfc","sol","ml"]:
+        mm.append(f"(monthly_mean_an_{ltype} == complete)")
+    long_rule=f"((monthly_mean_fc_sfc == complete) and (monthly_mean_fc_accum == complete) and {mm[0]} and {mm[1]} and {mm[2]} and {mm[3]} and {mm[4]})"
+    t1.add_trigger(long_rule)
+
+    t1 = run.add_task("archive_to_ecfs")
+    t1.add_trigger("(make_summary == complete)")
+
     return run
 
 
@@ -134,7 +154,14 @@ fs = suite.add_family(CARRA_PERIOD)
 for ecfproj_stream in ecfproj_streams:
     #fs.add_variable("ECFPROJ_STREAM", ecfproj_stream)
     print(f"Creating family for {ecfproj_stream}")
-    fs.add_family(create_daily_means(ecfproj_stream))
+    fs.add_family(create_daily_monthly_means(ecfproj_stream))
+
+    #original that works
+    #print(f"Creating family for {ecfproj_stream}")
+    #fs.add_family(create_daily_means(ecfproj_stream))
+
+    # to correct: reference to completed task from family below!
+    #fs.add_family(create_monthly_means(ecfproj_stream))
 
 if __name__=="__main__":
     # Define a client object with the target ecFlow server
