@@ -4,7 +4,7 @@
 #SBATCH --account=c3srra
 # Count the number of fields in the output, generate a report
 
-source env.sh ##set some env variables below
+source ${ECFPROJ_LIB}/bin/env.sh #set some environment variables below
 
 ml prgenv/amd  aocc/4.0.0
 ml ecmwf-toolbox/2023.07.0.0

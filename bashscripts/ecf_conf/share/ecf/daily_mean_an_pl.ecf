@@ -21,8 +21,18 @@ DESCRIPTION:
 
 ORIGIN=%ECFPROJ_STREAM%
 MEANS_SCR=%MEANS_SCR%
-${MEANS_SCR}/daily_mean_an_insta_pl.sh $CARRA_PERIOD $ORIGIN || exit 1
-${MEANS_SCR}/confirm_daily_means.sh $CARRA_PERIOD $ORIGIN an pl || exit 1
+if [ ${#CARRA_PERIOD} == 6 ]; then
+  echo "Doing single month-year period $CARRA_PERIOD for pl levels"
+  ${MEANS_SCR}/daily_mean_an_insta_pl.sh $CARRA_PERIOD $ORIGIN || exit 1
+  ${MEANS_SCR}/confirm_daily_means.sh $CARRA_PERIOD $ORIGIN an pl || exit 1
+elif [ ${#CARRA_PERIOD} == 4 ]; then
+  echo "Doing the whole year ${CARRA_PERIOD} for pl levels"
+  for MM in $(seq -w 1 12); do
+    PERIOD=${CARRA_PERIOD}${MM}
+    ${MEANS_SCR}/daily_mean_an_insta_pl.sh $PERIOD $ORIGIN || exit 1
+    ${MEANS_SCR}/confirm_daily_means.sh $PERIOD $ORIGIN an pl || exit 1
+  done
+fi
 %include <tail.h>
 
 %comment
