@@ -128,6 +128,9 @@ def create_daily_monthly_means(stream:str):
     t1 = run.add_task("archive_to_ecfs")
     t1.add_trigger("(make_summary == complete)")
 
+    t1 = run.add_task("clean_scratch")
+    t1.add_trigger("(archive_to_ecfs == complete)")
+
     return run
 
 
