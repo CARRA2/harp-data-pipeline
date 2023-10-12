@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-PERIOD=200008
+PERIOD=200009
 # For daily means I do not need much memory, so using the config "means"
 #./ecfproj_start -s 200001 -c means -f
 
