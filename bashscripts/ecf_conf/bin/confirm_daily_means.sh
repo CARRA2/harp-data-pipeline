@@ -41,7 +41,7 @@ date_beg=${period}01
 date_end=${period}$MAXDAY
 WDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM
 
-
+#check the daily means for an file
 if [[ ${levels_an[@]} =~ $levtype ]] && [[ $type == an ]]; then
 
   echo "Counting and checking daily means for $type $levtype files"
@@ -58,7 +58,8 @@ if [[ ${levels_an[@]} =~ $levtype ]] && [[ $type == an ]]; then
 fi
 
 
-if [[ $levtype == sfc ]] && [[ $type == fc ]]; then
+#check the daily sum
+if [[ $levtype == sfc ]] && [[ $type == sum ]]; then
   echo "Counting and checking daily sums for $type $levtype files"
   #check the sfc for forecast files
   for date in $(seq -w $date_beg $date_end); do
@@ -72,7 +73,8 @@ if [[ $levtype == sfc ]] && [[ $type == fc ]]; then
 fi
 
 
-if [[ $levtype == sfc ]] && [[ $type == sum ]]; then
+#check the daily means for fc files
+if [[ $levtype == sfc ]] && [[ $type == fc ]]; then
   echo "Counting and checking daily means for $type $levtype files"
   for date in $(seq -w $date_beg $date_end); do
     IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib2
@@ -83,7 +85,19 @@ if [[ $levtype == sfc ]] && [[ $type == sum ]]; then
     fi
   done
 fi
-#check the daily sum
+
+#check the daily means for fc files with minmax
+if [[ $levtype == mm ]] && [[ $type == fc ]]; then
+  echo "Counting and checking daily means for $type $levtype files"
+  for date in $(seq -w $date_beg $date_end); do
+    IN=$WDIR/daily_minmax_${origin}_${type}_${levtype}_${date}.grib2
+    check_size
+    check_messages
+    if [[ ! -f $IN ]] || [[ $SIZE == 0 ]]; then
+        echo "ERROR: $IN not found! or size too small: $SIZE" 
+    fi
+  done
+fi
 }
 
 if [[ -z $1 ]]; then

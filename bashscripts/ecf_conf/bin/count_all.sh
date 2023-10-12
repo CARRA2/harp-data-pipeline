@@ -50,16 +50,6 @@ exp_fc[sfc_ins_mm]=$(echo $CARRA_PAR_FC_SFC_MM | awk -F"/" '{print NF}')
 exp_fc[sfc_ins]=$(echo $CARRA_PAR_FC_SFC_IN | awk -F"/" '{print NF}')
 exp_fc[sfc_acc]=$(echo $CARRA_PAR_FC_ACC | awk -F"/" '{print NF}')
 
-#these are all instantaneous
-#exp_an[hl]=77 #7 params, 11 levels
-#exp_an[ml]=715 #11 params, 65 levels
-#exp_an[pl]=322 # 14 params, 23 levels
-#exp_an[sfc]=23 #22 params, 1 level
-#exp_an[sol]=4 #2 param, 2 levels
-
-#instantaneous and accumlated
-#exp_fc[sfc_ins]=5 # 5 instantaneous params, 1 level
-#exp_fc[sfc_acc]=23 # 23 accumulated params at sfc level
 for lev in hl ml pl sfc sol; do
   echo "Expected number of inst. $lev fields in an files: ${exp_an[$lev]}"
 done
@@ -148,10 +138,23 @@ count_fields_fc()
   # DAILY
   echo "----------------------------------------------------------------------------" >> $FOUND
   echo ">>>>>>>>>>>>> LEVEL TYPE $levtype FOR FC FILES <<<<<<<<<<<<<<<<" >> $FOUND
+
+  EXP_COUNT=${exp_fc[sfc_ins]}
   for date in $(seq -w $date_beg $date_end); do
-    #in the daily files the minmax and the extra var are packed together.
-    EXP_COUNT=$(echo "${exp_fc[sfc_ins]} + ${exp_fc[sfc_ins_mm]}" | bc)
     IN=$WDIR/daily_mean_${origin}_${ftype}_${levtype}_${date}.grib2
+    #check number of fields:
+    if [[ -f $IN ]]; then
+      count=$(grib_count $IN)
+      SHORT=$(basename $IN)
+      echo "DAILY -- Final count in $SHORT: $count (expected: $EXP_COUNT)" >> $FOUND
+      [ $count != $EXP_COUNT ] && echo "Different number of fields found in $SHORT: $count (expected: $EXP_COUNT)" >> $ERRORS
+   else
+      echo "ERROR: $SHORT not found!" >> $ERRORS
+   fi
+
+  EXP_COUNT=${exp_fc[sfc_ins_mm]}
+  for date in $(seq -w $date_beg $date_end); do
+    IN=$WDIR/daily_minmax_${origin}_${ftype}_${levtype}_${date}.grib2
     #check number of fields:
     if [[ -f $IN ]]; then
       count=$(grib_count $IN)

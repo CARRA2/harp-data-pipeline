@@ -118,7 +118,7 @@ def create_daily_monthly_means(stream:str):
     t1.add_trigger( f"daily_sum_fc_sfc == complete" )
 
     t1 = run.add_task("monthly_minmax")
-    t1.add_trigger( f"daily_mean_fc_sfc == complete" )
+    t1.add_trigger( f"daily_minmax_fc_sfc == complete" )
 
     t1 = run.add_task("make_summary")
     mm=[]
