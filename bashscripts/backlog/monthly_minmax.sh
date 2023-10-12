@@ -10,7 +10,7 @@ ml eclib # includes scripts like newdata to get correct dates, including leap ye
 # BACKLOG for the monthly means
 # This script calculates the min or max monthly value over
 # a number of min/max parameters found in the files:
-# daily_mean_ORIGIN_fc_sfc_YYYYMMDD.grib2
+# daily_minmax_ORIGIN_fc_sfc_YYYYMMDD.grib2
 # --------------------------------------------------------------------------------
 # ONLY THESE VARIABLES are processed
 # Maximum temperature at 2 metres since previous post-processing  mx2t        201        
@@ -85,7 +85,7 @@ ml cdo
 input_files=()
 for date in $(seq -w $date_beg $date_end); do
   #echo "Doing $date"
-  IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib2
+  IN=$WDIR/daily_minmax_${origin}_${type}_${levtype}_${date}.grib2
    if [ ! -f $IN ]; then
      echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      exit 1
@@ -132,7 +132,7 @@ conda activate py38
 input_files=()
 for date in $(seq -w $date_beg $date_end); do
   #echo "Doing $date"
-  IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib2
+  IN=$WDIR/daily_minmax_${origin}_${type}_${levtype}_${date}.grib2
    if [ ! -f $IN ]; then
      echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      exit 1

@@ -123,19 +123,21 @@ eof
      compute, formula="max(10nfg)",
      target="$g_wgn"
 eof
-    #Precipitation type: included here, but no operation performed on it. Including since it is the only other
-    #fc sfc variables in the same list. Consider moving to other script if list grows
-    g_pt=$WDIR/260015_${origin}_${type}_${levtype}_${date}.grib2
-    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=260015,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
-     mars << eof
-     retrieve, $com,fieldset=ptype
-     compute, formula="mean(ptype)",
-     target="$g_pt"
-eof
+#this was moved to script: daily_mean_fc_insta.sh with the rest of variables of this type
+#Precipitation type: included here, but no operation performed on it. Including since it is the only other
+#fc sfc variables in the same list. Consider moving to other script if list grows
+#    g_pt=$WDIR/260015_${origin}_${type}_${levtype}_${date}.grib2
+#    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=260015,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
+#     mars << eof
+#     retrieve, $com,fieldset=ptype
+#     compute, formula="mean(ptype)",
+#     target="$g_pt"
+#eof
     gfile=$WDIR/${origin}_${type}_${levtype}_${date}.grib2
     base=$(basename $gfile)
-    mfile=$WDIR/daily_mean_${base}
-    cat $g_tmin $g_tmax $g_wg $g_wge $g_wgn $g_pt > $mfile
+    mfile=$WDIR/daily_minmax_${base}
+    #cat $g_tmin $g_tmax $g_wg $g_wge $g_wgn $g_pt > $mfile
+    cat $g_tmin $g_tmax $g_wg $g_wge $g_wgn  > $mfile
   chmod 755 $mfile
 
 done

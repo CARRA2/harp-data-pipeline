@@ -25,6 +25,14 @@ else
   origin=$2
 fi
 
+##hidden options. To use if I want to run only one of the functions
+DO_AN=$3
+DO_FC=$4
+DO_ACC=$5
+[ -z $3 ] && DO_AN=1 #do an ins
+[ -z $4 ] && DO_FC=1 #do fc ins
+[ -z $5 ] && DO_ACC=1 #do accumulated
+
 #YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
 #MM=$(substring $period 5 6)
 YYYY=$(echo $period | awk '{print substr($1,1,4)}')
@@ -116,8 +124,8 @@ echo "Doing monthly means for $type instantaneous parameters of type ${levtype}"
  OUT=$WDIR/monthly_mean_${origin}_${type}_${levtype}_$period.grib2
  # concat at the end
  #echo "$gmean -k date ${input_files[@]} -o $OUT -n $MAXDAY -s param=260015"
- $gmean -k date ${input_files[@]} -o $OUT -n $MAXDAY -f param=260015
- #$gmean -k date ${input_files[@]} -o $OUT -n $MAXDAY 
+ #$gmean -k date ${input_files[@]} -o $OUT -n $MAXDAY -f param=260015
+ $gmean -k date ${input_files[@]} -o $OUT -n $MAXDAY 
  #remove tmp files
  #rm ${rm_files[@]}
 
@@ -156,14 +164,14 @@ echo "Doing monthly means for accumulated $type parameters of type $levtype"
 
 
 # an files:
-do_monthly_an_insta
+[ $DO_AN == 1 ] && do_monthly_an_insta
 #NOTE: remember to call the ml levels separately! 
 # Do sbatch ./monthly_means_insta_ml.sh $period $origin
 # fc files (only one variable being done now, since the rest are min or max over the month)
-do_monthly_fc_insta
+[ $DO_FC == 1 ] && do_monthly_fc_insta
 
 # Accumulated fc files
-do_monthly_fc_accum
+[ $DO_ACC == 1 ] && do_monthly_fc_accum
 
 
 

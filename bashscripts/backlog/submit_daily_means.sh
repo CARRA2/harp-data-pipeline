@@ -15,12 +15,15 @@ if [ -z $1 ]; then
 else
  PERIOD=$1
  DOM=$2
- IHL=$3
- IPL=$4
- ISL=$5
- ISF=$6
- IML=$7
- IAC=$8
+#these are just additional keys to control submission below
+ IHL=$3 #for hl levels
+ IPL=$4 #for pl levels
+ ISL=$5 #for soil levels
+ ISF=$6 #for sfc levels
+ IML=$7 #for ml levels
+ IAC=$8 #for accum params
+ IMM=$9 #for minmax parameters
+ IFC=$10 #for inst params from FC files
 fi
 [ -z $3 ] && IHL=1
 [ -z $4 ] && IPL=1
@@ -28,6 +31,8 @@ fi
 [ -z $6 ] && ISF=1
 [ -z $7 ] && IML=1
 [ -z $8 ] && IAC=1
+[ -z $9 ] && IMM=1
+[ -z $10 ] && IFC=1
 
 
 export JOB_NAME_DMEANS=$PERIOD
@@ -46,7 +51,8 @@ do_all()
     source daily_mean_an_insta_pl.sh $PERIOD $DOMAIN
     source daily_mean_an_insta_sol.sh $PERIOD $DOMAIN
     source daily_mean_an_insta_sfc.sh $PERIOD $DOMAIN
-    ###  OFF for now, since it takes very long source daily_mean_an_insta_ml.sh $PERIOD $DOMAIN
+    ### ML OFF for now, since it takes very long source daily_mean_an_insta_ml.sh $PERIOD $DOMAIN
+    #MISSING: minmax and fc insta
     # FC files, instantaneous parameters
     source daily_mean_fc_insta_sfc.sh $PERIOD $DOMAIN
     # FC files, accumulations
@@ -66,8 +72,10 @@ if [ -z $DOM ]; then
     [ $ISL == 1 ] && sbatch daily_mean_an_insta_sol.sh $PERIOD $DOM --job-name=d_so_${DOM:6:8}_${PERIOD:2:6}
     [ $ISF == 1 ] && sbatch daily_mean_an_insta_sfc.sh $PERIOD $DOM --job-name=d_sf_${DOM:6:8}_${PERIOD:2:6}
     [ $IML == 1 ] && sbatch daily_mean_an_insta_ml.sh $PERIOD $DOM --job-name=d_ml_${DOM:6:8}_${PERIOD:2:6}
-    # FC files, instantaneous parameters
-    [ $ISF == 1 ] && sbatch daily_mean_fc_insta_sfc.sh $PERIOD $DOM --job-name=d_fsf_${DOM:6:8}_${PERIOD:2:6}
+    # FC files, instantaneous parameters of minmax type
+    [ $IMM == 1 ] && sbatch daily_minmax_fc_insta_sfc.sh $PERIOD $DOM --job-name=d_minmax_${DOM:6:8}_${PERIOD:2:6}
+    # FC files, instantaneous parameters from fc files
+    [ $IFC == 1 ] && sbatch daily_mean_fc_insta.sh $PERIOD $DOM --job-name=d_fc_ins_${DOM:6:8}_${PERIOD:2:6}
     # FC files, accumulations
     [ $IAC == 1 ] && sbatch daily_sum_fc_accum_sfc.sh $PERIOD $DOM --job-name=d_acc_${DOM:6:8}_${PERIOD:2:6}
   done
@@ -79,8 +87,10 @@ else
     [ $ISL == 1 ] && sbatch daily_mean_an_insta_sol.sh $PERIOD $DOM --job-name=d_so_${DOM:6:8}_${PERIOD:2:6}
     [ $ISF == 1 ] && sbatch daily_mean_an_insta_sfc.sh $PERIOD $DOM --job-name=d_sf_${DOM:6:8}_${PERIOD:2:6}
     [ $IML == 1 ] && sbatch daily_mean_an_insta_ml.sh $PERIOD $DOM --job-name=d_ml_${DOM:6:8}_${PERIOD:2:6}
-    # FC files, instantaneous parameters
-    [ $ISF == 1 ] && sbatch daily_mean_fc_insta_sfc.sh $PERIOD $DOM --job-name=d_fsf_${DOM:6:8}_${PERIOD:2:6}
+    # FC files, instantaneous parameters of minmax type
+    [ $IMM == 1 ] && sbatch daily_minmax_fc_insta_sfc.sh $PERIOD $DOM --job-name=d_minmax_${DOM:6:8}_${PERIOD:2:6}
+    # FC files, instantaneous parameters from fc files
+    [ $IFC == 1 ] && sbatch daily_mean_fc_insta.sh $PERIOD $DOM --job-name=d_fc_ins_${DOM:6:8}_${PERIOD:2:6}
     # FC files, accumulations
     [ $IAC == 1 ] && sbatch daily_sum_fc_accum_sfc.sh $PERIOD $DOM --job-name=d_acc_${DOM:6:8}_${PERIOD:2:6}
 fi
