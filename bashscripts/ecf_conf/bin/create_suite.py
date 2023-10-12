@@ -99,8 +99,10 @@ def create_daily_monthly_means(stream:str):
     #first do for an files
     for ltype in ["hl","pl","sfc","sol","ml"]:
         t1 = run.add_task(f"daily_mean_an_{ltype}")#f"daily_means_{this_stream}")
+
     #then do fc files
     t1 = run.add_task(f"daily_mean_fc_sfc")
+    t1 = run.add_task(f"daily_minmax_fc_sfc")
     t1 = run.add_task(f"daily_sum_fc_sfc")
 
 
