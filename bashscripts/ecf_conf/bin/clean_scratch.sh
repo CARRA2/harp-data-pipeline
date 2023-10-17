@@ -18,7 +18,7 @@ MM=$(substring $PERIOD 5 6)
 
 
 echo "Removing local directories for $PERIOD and $DOM"
-WDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM
+WDIR=$MEANS_OUTPUT/$DOM/$YYYY/$MM
 
-echo "rm -rf $WDIR"
+rm -rf $WDIR
 

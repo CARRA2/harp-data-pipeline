@@ -151,6 +151,7 @@ count_fields_fc()
    else
       echo "ERROR: $SHORT not found!" >> $ERRORS
    fi
+  done
 
   EXP_COUNT=${exp_fc[sfc_ins_mm]}
   for date in $(seq -w $date_beg $date_end); do
@@ -164,8 +165,10 @@ count_fields_fc()
    else
       echo "ERROR: $SHORT not found!" >> $ERRORS
    fi
+  done
 
     EXP_COUNT=${exp_fc[sfc_acc]}
+  for date in $(seq -w $date_beg $date_end); do
     IN=$WDIR/daily_sum_${origin}_${ftype}_${levtype}_${date}.grib2
     #check number of fields:
     if [ -f $IN ]; then
@@ -176,7 +179,7 @@ count_fields_fc()
    else
       echo "ERROR: $SHORT not found!" >> $ERRORS
    fi
- done
+   done
 
   # MONTHLY
   EXP_COUNT1=${exp_fc[sfc_ins]}
