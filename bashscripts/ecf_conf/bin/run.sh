@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 
-PERIOD=200108
+if [ -z $1 ]; then
+  echo "Please provide period in format YYYYMM"
+  echo ">>>> TODO: if given a shorter length like YYYY, loop over all months in .sh scripts"
+exit 1
+  else
+  PERIOD=$1
+fi
 # For daily means I do not need much memory, so using the config "means"
 #./ecfproj_start -s 200001 -c means -f
 
