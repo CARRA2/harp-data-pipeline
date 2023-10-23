@@ -123,7 +123,7 @@ eof
      compute, formula="max(10nfg)",
      target="$g_wgn"
 eof
-#this was moved to script: daily_mean_fc_insta.sh with the rest of variables of this type
+#this was moved to script: daily_mean_fc_sfc.sh with the rest of variables of this type
 #Precipitation type: included here, but no operation performed on it. Including since it is the only other
 #fc sfc variables in the same list. Consider moving to other script if list grows
 #    g_pt=$WDIR/260015_${origin}_${type}_${levtype}_${date}.grib2
