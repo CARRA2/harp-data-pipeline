@@ -24,7 +24,7 @@ ${bold}NAME${normal}
         ${PROGNAME} - Start a new ecFlow project
 
 ${bold}USAGE${normal}
-        ${PROGNAME} -w <ecfproj-work> -e <ecfproj-name> -c <configuration> [-s DTG] [ -h ]
+        ${PROGNAME} -w <ecfproj-work> -e <ecfproj-name> -c <configuration> [-s PERIOD] [ -h ]
 
 ${bold}DESCRIPTION${normal}
         Script to start new ecFlow project suite
@@ -39,8 +39,8 @@ ${bold}OPTIONS${normal}
         -c ${unline}system-configuration${normal}
            System configuration file. config-sh/config.<system-configuration> file must exist.
         
-        -s ${unline}start DTG${normal}
-           Define DTG to start processing [OPTIONAL]
+        -s ${unline}PERIOD ${normal}
+           Define the period to start processing [OPTIONAL]
         -o ${unline}origin ${normal}
            Define origin [OPTIONAL]
         
@@ -80,7 +80,7 @@ while test $# -gt 0; do
       fi
       shift
       ;;
-    -s|--start) # DTG to start. By defualt, it follows the operational schedule
+    -s|--start) # PERIOD to start
       shift
       if test $# -gt 0; then
         export CARRA_PERIOD=$1
@@ -129,7 +129,7 @@ export ECFPROJ_LIB
 default_work="$HOME/ecflow_suites/${EXP}/work"
 
 # Set options
-START_DTG=${START_DTG:-$default_start_dtg}
+export START_DTG=${START_DTG:-$default_start_dtg}
 export MEANS_SCR="$ECFPROJ_LIB/bin"
 export ECFPROJ_WORK=${ECFPROJ_WORK:-$default_work}
 export ECFPROJ_CONFIG=${ECFPROJ_CONFIG:-$default_config}
@@ -158,6 +158,8 @@ fi
 echo "WARNING: Using this automatic value for START_DTG: $START_DTG"
 echo "Please set it up as argument if another value is needed"
 # Create and load the suite
-python3 ${ECFPROJ_LIB}/bin/create_suite.py
+#python3 ${ECFPROJ_LIB}/bin/create_suite_external.py
+#python3 ${ECFPROJ_LIB}/bin/create_suite.py
+python3 ${ECFPROJ_LIB}/bin/create_suite_timed.py
 
 exit 0
