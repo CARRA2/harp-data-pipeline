@@ -60,9 +60,23 @@ if ( param == $param )
   write "${tmpfile}";
 }
 EOF
-
 grib_filter filter_var $IN
+}
 
+#This function will extract only selected variables
+#to be used in the fc sfc variables.
+# This is to separate the precipitation type from the monthly means (260015 excluded)
+extract_selected_fc()
+{
+tmpfile=$WDIR/tmp_fc_sfc_daily_${date}.grib2
+cat >  filter_var << EOF
+if ( param == 78 || param == 79 || param == 260648 )
+{
+  write "${tmpfile}";
+}
+EOF
+grib_filter filter_var $IN
+export IN=$tmpfile
 }
 
 #############################################
@@ -94,9 +108,7 @@ for levtype in hl pl sfc sol; do
 done
 }
 
-#This one is replaced by the script monthly_minmax.sh for all min/max quantities
-# Currently ONLY doing here the variable 260015, which is the only other variable
-# in the fc sfc files not being a min/max variable over the month
+# instantaneous variables found in the fc files only
 do_monthly_fc_insta()
 {
 # for fc files
@@ -107,6 +119,7 @@ echo "Doing monthly means for $type instantaneous parameters of type ${levtype}"
  counts_files=()
  for date in $(seq -w $date_beg $date_end); do
    IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib2
+   extract_selected_fc #extracts only selected variables (excluded ptype)
    if [ ! -f $IN ]; then
      echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      exit 1     
@@ -162,12 +175,12 @@ echo "Doing monthly means for accumulated $type parameters of type $levtype"
  #echo "${input_files[@]}"
 }
 
+#NOTE: remember to call the ml levels separately!  Do sbatch ./monthly_means_insta_ml.sh $period $origin
 
 # an files:
 [ $DO_AN == 1 ] && do_monthly_an_insta
-#NOTE: remember to call the ml levels separately! 
-# Do sbatch ./monthly_means_insta_ml.sh $period $origin
-# fc files (only one variable being done now, since the rest are min or max over the month)
+
+# fc files:
 [ $DO_FC == 1 ] && do_monthly_fc_insta
 
 # Accumulated fc files
