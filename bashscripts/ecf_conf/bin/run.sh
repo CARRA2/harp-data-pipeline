@@ -5,6 +5,7 @@ if [ -z $1 ]; then
   echo ">>>> TODO: if given a shorter length like YYYY, loop over all months in .sh scripts"
   echo "Additional option: give second argument as hours of the day if"
   echo "./ecfproj_start is calling create_suite_timed.py "
+  echo "Use 0000 to start straight away"
 exit 1
   else
   PERIOD=$1

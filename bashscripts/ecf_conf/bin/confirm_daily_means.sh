@@ -90,7 +90,7 @@ fi
 if [[ $levtype == mm ]] && [[ $type == fc ]]; then
   echo "Counting and checking daily means for $type $levtype files"
   for date in $(seq -w $date_beg $date_end); do
-    IN=$WDIR/daily_minmax_${origin}_${type}_${levtype}_${date}.grib2
+    IN=$WDIR/daily_minmax_${origin}_${type}_sfc_${date}.grib2
     check_size
     check_messages
     if [[ ! -f $IN ]] || [[ $SIZE == 0 ]]; then
