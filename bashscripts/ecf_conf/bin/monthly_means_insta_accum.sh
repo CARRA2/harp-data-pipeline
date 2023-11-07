@@ -62,6 +62,22 @@ grib_filter filter_var $IN
 
 }
 
+#This function will extract only selected variables
+#to be used in the fc sfc variables.
+# This is to separate the precipitation type from the monthly means (ie, 260015 is excluded)
+extract_selected_fc()
+{
+tmpfile=$WDIR/tmp_fc_sfc_daily_${date}.grib2
+cat >  filter_var << EOF
+if ( param == 78 || param == 79 || param == 260648 )
+{
+  write "${tmpfile}";
+}
+EOF
+grib_filter filter_var $IN
+export IN=$tmpfile
+}
+
 #############################################
 #monthly mean for instantaneous parameters
 #############################################
@@ -69,9 +85,7 @@ grib_filter filter_var $IN
 do_monthly_an_insta()
 {
 echo "Doing monthly means for analysis instantaneous parameters of type $levtype"
-#for levtype in hl pl sfc sol; do
  input_files=()
- counts_files=()
  for date in $(seq -w $date_beg $date_end); do
    IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib2
    if [ ! -f $IN ]; then
@@ -82,13 +96,9 @@ echo "Doing monthly means for analysis instantaneous parameters of type $levtype
  done
  OUT=$WDIR/monthly_mean_${origin}_${type}_${levtype}_$period.grib2
  $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
- #check number of fields:
-#done
 }
 
-#This one is replaced by the script monthly_minmax.sh for all min/max quantities
-# Currently ONLY doing here the variable 260015, which is the only other variable
-# in the fc sfc files not being a min/max variable over the month
+# instantaneous variables found in the fc files only
 do_monthly_fc_insta()
 {
 # for fc files
@@ -96,6 +106,7 @@ echo "Doing monthly means for $type instantaneous parameters of type ${levtype}"
  input_files=()
  for date in $(seq -w $date_beg $date_end); do
    IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib2
+   extract_selected_fc #extracts only selected variables (excluding ptype)
    if [ ! -f $IN ]; then
      echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      exit 1     
@@ -105,7 +116,7 @@ echo "Doing monthly means for $type instantaneous parameters of type ${levtype}"
 
  done
  OUT=$WDIR/monthly_mean_${origin}_${type}_${levtype}_$period.grib2
- $gmean -k date ${input_files[@]} -o $OUT -n $MAXDAY -f param=260015
+ $gmean -k date ${input_files[@]} -o $OUT -n $MAXDAY
 }
 
 
