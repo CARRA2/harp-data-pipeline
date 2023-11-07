@@ -51,6 +51,7 @@ for domain in ["east","west"]:
     defs.add_extern("/"+"/".join([EXP_DEP,EXP_DEP_FAM,domain,"daily_mean_fc_sfc"]))
     defs.add_extern("/"+"/".join([EXP_DEP,EXP_DEP_FAM,domain,"daily_sum_fc_sfc"]))
     defs.add_extern("/"+"/".join([EXP_DEP,EXP_DEP_FAM,domain,"daily_minmax_fc_sfc"]))
+    defs.add_extern("/"+"/".join([EXP_DEP,EXP_DEP_FAM,domain,"clean_scratch"]))
 suite = defs.add_suite(EXP)
 suite.add_variable("USER",           USER)
 suite.add_variable("ECFPROJ_LIB",       ECFPROJ_LIB)
@@ -96,7 +97,7 @@ def create_daily_means(stream:str):
 
     return run
 
-def create_daily_monthly_means(period:str,stream:str,exp_dep:str):
+def create_daily_monthly_means(period_dep:str,stream:str,exp_dep:str):
     """
     Monthly means run.
     Triggered only if all files are there for given level type
@@ -109,17 +110,21 @@ def create_daily_monthly_means(period:str,stream:str,exp_dep:str):
     #first do for an files
     for ltype in ["hl","pl","sfc","sol","ml"]:
         t1 = run.add_task(f"daily_mean_an_{ltype}")
-        t1.add_trigger( f"(/{exp_dep}/{period}/{this_stream}/daily_mean_an_{ltype} == complete)")
+        #t1.add_trigger( f"(/{exp_dep}/{period_dep}/{this_stream}/daily_mean_an_{ltype} == complete)")
+        t1.add_trigger( f"(/{exp_dep}/{period_dep}/{this_stream}/clean_scratch == complete)")
 
     #then do fc files
     t1 = run.add_task(f"daily_mean_fc_sfc")
-    t1.add_trigger( f"(/{exp_dep}/{period}/{this_stream}/daily_mean_fc_sfc == complete)")
+    #t1.add_trigger( f"(/{exp_dep}/{period_dep}/{this_stream}/daily_mean_fc_sfc == complete)")
+    t1.add_trigger( f"(/{exp_dep}/{period_dep}/{this_stream}/clean_scratch == complete)")
 
     t1 = run.add_task(f"daily_minmax_fc_sfc")
-    t1.add_trigger( f"(/{exp_dep}/{period}/{this_stream}/daily_minmax_fc_sfc == complete)")
+    #t1.add_trigger( f"(/{exp_dep}/{period_dep}/{this_stream}/daily_minmax_fc_sfc == complete)")
+    t1.add_trigger( f"(/{exp_dep}/{period_dep}/{this_stream}/clean_scratch == complete)")
 
     t1 = run.add_task(f"daily_sum_fc_sfc")
-    t1.add_trigger( f"(/{exp_dep}/{period}/{this_stream}/daily_sum_fc_sfc == complete)")
+    #t1.add_trigger( f"(/{exp_dep}/{period_dep}/{this_stream}/daily_sum_fc_sfc == complete)")
+    t1.add_trigger( f"(/{exp_dep}/{period_dep}/{this_stream}/clean_scratch == complete)")
 
 
     for ltype in ["hl","pl","sfc","sol","ml"]:
@@ -128,7 +133,7 @@ def create_daily_monthly_means(period:str,stream:str,exp_dep:str):
 
     #then do fc files
     t1 = run.add_task("monthly_mean_fc_sfc")
-    t1.add_trigger( f"daily_mean_fc_sfc == complete") #and (/{exp_dep}/{period}/{this_stream}/daily_mean_fc_sfc == complete))" )
+    t1.add_trigger( f"daily_mean_fc_sfc == complete") 
 
     t1 = run.add_task("monthly_mean_fc_accum")
     t1.add_trigger( f"daily_sum_fc_sfc == complete")
@@ -175,8 +180,8 @@ fs = suite.add_family(CARRA_PERIOD)
 for ecfproj_stream in ecfproj_streams:
     #fs.add_variable("ECFPROJ_STREAM", ecfproj_stream)
     print(f"Creating family for {ecfproj_stream}") 
-    period = EXP_DEP.replace("means_","")
-    fs.add_family(create_daily_monthly_means(period,ecfproj_stream,EXP_DEP))
+    period_dep = EXP_DEP.replace("means_","")
+    fs.add_family(create_daily_monthly_means(period_dep,ecfproj_stream,EXP_DEP))
 
 
 if __name__=="__main__":
