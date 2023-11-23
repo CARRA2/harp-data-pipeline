@@ -11,7 +11,8 @@ fi
 # set the account for SBUs
 # dkhirlam for DMI
 # c3srra for CARRA TU 
-export SBU_CARRA_MEANS="dkhirlam"
+#export SBU_CARRA_MEANS="dkhirlam"
+export SBU_CARRA_MEANS="c3srra"
 
 
 # Number of levels for each type. Not including SFC for obvious reasons
