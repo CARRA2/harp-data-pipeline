@@ -102,6 +102,7 @@ for date in $(seq -w $date_beg $date_end); do
     # (maybe there is a way to do that)
 
     #tmax
+
     param=201
     g_tmax=$WDIR/${param}_${origin}_${type}_${levtype}_${date}.grib2
     com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=$param,time=0000/0300/0600/0900/1200/1500/1800/2100,step=$step"
@@ -155,9 +156,9 @@ mars << eof
      retrieve, $com, date=$ydat,time=21          ,target="$g_wgn"
      retrieve, $com, date=$date,time=0/to/18/by/3,target="$g_wgn"
 eof
+
     IN=$g_wgn
     calc_min_or_max
-
     mfile=$WDIR/daily_minmax_${origin}_${type}_${levtype}_${date}.grib2
     cat $g_tmin $g_tmax $g_wg $g_wge $g_wgn  > $mfile
     chmod 755 $mfile

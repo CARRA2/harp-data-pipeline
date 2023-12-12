@@ -6,6 +6,7 @@ import re
 import eccodes as ecc
 import numpy as np
 import calendar
+import os
 
 if len(sys.argv) < 4:
     print("Please provide input,output file and parameter code")
@@ -24,6 +25,7 @@ print(f"output: {outfile}")
 print(f"parameter code: {param_code}")
 print(f"Domain: {origin}")
 
+extract_date = os.path.split(infile)[-1].split("_")[-1].replace(".grib2","")
 max_params=[201,260646,260647] #the rest are min
 ikey = "param"
 gfile = open(infile)
@@ -43,8 +45,9 @@ while True:
     #print(msg['param'])
     key = ecc.codes_get_long(msg, ikey)
     time = ecc.codes_get_long(msg, "time")
+    date = ecc.codes_get_long(msg, "date")
     if (key == param_code):
-        print(f"Found key and input for {time}" )
+        print(f"Found key and input for {time} and {date}" )
         values[i,:] = ecc.codes_get_values(msg)
         i+=1
 gfile.close()
@@ -62,7 +65,8 @@ while True:
     #print(msg_clone)
     if msg_clone is None: break
     key = ecc.codes_get_long(msg_clone, ikey)
-    if (key == param_code):
+    date = ecc.codes_get_long(msg_clone, "date")
+    if (key == param_code) and (date == int(extract_date)):
         print(f"Found key for cloning the output" )
         msg2 = ecc.codes_clone(msg_clone)
         break
