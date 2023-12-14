@@ -2,8 +2,8 @@
 
 # Copy data from ecfs, update the headers and archive
 
-#export MARS_DATABASE=mars
-export MARS_DATABASE=marsscratch
+export MARS_DATABASE="marser"
+#export MARS_DATABASE=marsscratch
 
 
 source env.sh
@@ -36,6 +36,7 @@ ecp $ECF_DIR/dai*grib2 $WRK
 
 change_headers() {
   #Change the headers
+  echo "Changing all headers"
   HEAD_SCR=/home/nhd/scripts/carra/carra_means/bashscripts/rules_correct_files/new_scr_202312
   for MD in $(ls -d $HEAD_SCR/mon*); do
      cd $MD
@@ -52,40 +53,35 @@ change_headers() {
   done
 }
 
-copy_from_ecfs
-change_headers
 
-exit
 
 count_fields()
 {
-  OUT=$(grib_ls -p param $MM | sort -u | grep -v messages | grep -v grib2 | grep -v para | sort -n)
+  OUT=$(grib_ls -p param $FILE | sort -u | grep -v messages | grep -v grib2 | grep -v para | sort -n)
   PARAMS=$(echo $OUT | sed "s# #/#g")
   
-  OUT=$(grib_ls -p level $MM  | sort -u | grep -v messages | grep -v grib2 | grep -v lev | sort -n)
+  OUT=$(grib_ls -p level $FILE  | sort -u | grep -v messages | grep -v grib2 | grep -v lev | sort -n)
   LEVELS=$(echo $OUT | sed "s# #/#g")
-  DATE=${PERIOD}01 #this is for hl levels
-  EXPECT=$(grib_count $MM)
+  EXPECT=$(grib_count $FILE)
   export PARAMS
   export LEVELS
   export EXPECT
 }
-#F=$WDIR/monthly_mean_no-ar-ce_an_hl_202301.grib2
-#FMARS=$WDIR/$(basename $F .grib2)_mars.grib2
-##set the stream
-#grib_filter -o $FMARS grb_head_chng_monthly_mean_rules $F
 
-LTYPE=hl
-FTYPE=an
-
+archive_monthly_daily_an()
+{
 # archive all monthly means for an files
+# archive all daily means for an files
+FTYPE=an
+## monthly first
+DATE=${PERIOD}01 #this is for monthly
 cd $WRK
 for LTYPE in hl ml pl sfc sol; do
-  MM=monthly_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new.grib2
+  FILE=monthly_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new.grib2
   count_fields 
-  echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $MM"
+  echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
 mars   << EOF
-archive,source=$F,database=$MARS_DATABASE,
+archive,source=$FILE,database=$MARS_DATABASE,
     DATE       = $DATE,
     TIME       = 0000,
     ORIGIN     = $ORIGIN,
@@ -100,14 +96,52 @@ archive,source=$F,database=$MARS_DATABASE,
     EXPECT     = $EXPECT 
 EOF
 done
+# daily means
+maxday_month
+date_beg=${PERIOD}01
+date_end=${PERIOD}$MAXDAY
+echo $date_beg $date_end
+for LTYPE in hl ml pl sfc sol; do
+  for DATE in $(seq -w $date_beg $date_end); do
+    FILE=daily_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new.grib2
+    count_fields 
+    echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
+mars   << EOF
+archive,source=$FILE,database=$MARS_DATABASE,
+    DATE       = $DATE,
+    TIME       = 0000,
+    ORIGIN     = $ORIGIN,
+    STEP       = 0,
+    LEVELIST   = $LEVELS,
+    PARAM      = $PARAMS,
+    EXPVER     = prod,
+    CLASS      = RR,
+    LEVTYPE    = $LTYPE,
+    TYPE       = $FTYPE,
+    STREAM     = DAME,
+    EXPECT     = $EXPECT 
+EOF
+  done
+done
+cd -
+}
 
+
+archive_monthly_fc()
+{
+# monthly mean from fc fields
+# monthly mean from daily sums
+# monthly minmax 
+DATE=${PERIOD}01 #this is for monthly
 LTYPE=sfc
 FTYPE=fc
-MM=monthly_mean_accum_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new.grib2
+cd $WRK
+FILE=monthly_mean_accum_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new.grib2
 count_fields 
-echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $MM"
+echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
+#note: there is no step field below
 mars   << EOF
-archive,source=$F,database=$MARS_DATABASE,
+archive,source=$FILE,database=$MARS_DATABASE,
     DATE       = $DATE,
     TIME       = 1200,
     ORIGIN     = $ORIGIN,
@@ -120,5 +154,123 @@ archive,source=$F,database=$MARS_DATABASE,
     STREAM     = MODA,
     EXPECT     = $EXPECT 
 EOF
-exit
+
+FILE=monthly_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new.grib2
+count_fields 
+echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
+mars   << EOF
+archive,source=$FILE,database=$MARS_DATABASE,
+    DATE       = $DATE,
+    TIME       = 2100,
+    ORIGIN     = $ORIGIN,
+    STEP       = 3,
+    LEVELIST   = $LEVELS,
+    PARAM      = $PARAMS,
+    EXPVER     = prod,
+    CLASS      = RR,
+    LEVTYPE    = $LTYPE,
+    TYPE       = $FTYPE,
+    STREAM     = MODA,
+    EXPECT     = $EXPECT 
+EOF
+
+FILE=monthly_minmax_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new.grib2
+count_fields 
+echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
+mars   << EOF
+archive,source=$FILE,database=$MARS_DATABASE,
+    DATE       = $DATE,
+    TIME       = 0000,
+    ORIGIN     = $ORIGIN,
+    STEP       = 3,
+    LEVELIST   = $LEVELS,
+    PARAM      = $PARAMS,
+    EXPVER     = prod,
+    CLASS      = RR,
+    LEVTYPE    = $LTYPE,
+    TYPE       = $FTYPE,
+    STREAM     = MODA,
+    EXPECT     = $EXPECT 
+EOF
+
 cd -
+}
+
+archive_daily_fc()
+{
+# daily from fc fields
+# daily sums for accumulated quantities
+# daily minmax 
+FTYPE=fc
+LTYPE=sfc
+maxday_month
+date_beg=${PERIOD}01
+date_end=${PERIOD}$MAXDAY
+cd $WRK
+  for DATE in $(seq -w $date_beg $date_end); do
+    FILE=daily_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new.grib2
+    count_fields 
+    echo "dailymean of $FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
+mars   << EOF
+archive,source=$FILE,database=$MARS_DATABASE,
+    DATE       = $DATE,
+    TIME       = 2100,
+    ORIGIN     = $ORIGIN,
+    STEP       = 3,
+    LEVELIST   = $LEVELS,
+    PARAM      = $PARAMS,
+    EXPVER     = prod,
+    CLASS      = RR,
+    LEVTYPE    = $LTYPE,
+    TYPE       = $FTYPE,
+    STREAM     = DAME,
+    EXPECT     = $EXPECT 
+EOF
+    FILE=daily_sum_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new.grib2
+    count_fields 
+    echo "dailysum of $FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
+mars   << EOF
+archive,source=$FILE,database=$MARS_DATABASE,
+    DATE       = $DATE,
+    TIME       = 1200,
+    ORIGIN     = $ORIGIN,
+    STEP       = 18,
+    LEVELIST   = $LEVELS,
+    PARAM      = $PARAMS,
+    EXPVER     = prod,
+    CLASS      = RR,
+    LEVTYPE    = $LTYPE,
+    TYPE       = $FTYPE,
+    STREAM     = DAME,
+    EXPECT     = $EXPECT 
+EOF
+    FILE=daily_minmax_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new.grib2
+    count_fields 
+    echo "dailymmax of $FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
+mars   << EOF
+archive,source=$FILE,database=$MARS_DATABASE,
+    DATE       = $DATE,
+    TIME       = 0000,
+    ORIGIN     = $ORIGIN,
+    STEP       = 3,
+    LEVELIST   = $LEVELS,
+    PARAM      = $PARAMS,
+    EXPVER     = prod,
+    CLASS      = RR,
+    LEVTYPE    = $LTYPE,
+    TYPE       = $FTYPE,
+    STREAM     = DAME,
+    EXPECT     = $EXPECT 
+EOF
+  done
+cd -
+}
+
+#--------------------------------------------------------------
+
+#copy_from_ecfs
+#change_headers
+archive_monthly_daily_an
+exit
+archive_monthly_fc
+archive_daily_fc
