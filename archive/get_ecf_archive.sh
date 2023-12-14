@@ -37,7 +37,7 @@ ecp $ECF_DIR/dai*grib2 $WRK
 change_headers() {
   #Change the headers
   echo "Changing all headers"
-  HEAD_SCR=/home/nhd/scripts/carra/carra_means/bashscripts/rules_correct_files/new_scr_202312
+  HEAD_SCR=/home/nhd/scripts/carra/carra_means/bashscripts/rules_correct_files
   for MD in $(ls -d $HEAD_SCR/mon*); do
      cd $MD
      GET_SCR=$(ls *ksh)
