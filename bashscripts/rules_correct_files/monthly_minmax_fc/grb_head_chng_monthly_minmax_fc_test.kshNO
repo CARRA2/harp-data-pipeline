@@ -1,0 +1,58 @@
+#!/bin/ksh
+
+## example ksh script for amending CARRA GRIB headers for monthly minmax, forecasts
+
+#set -evx
+source ./env.sh
+
+
+## This is required for grib_filter
+#module load ecmwf-toolbox
+
+## This is required for newdate
+module load obstat
+
+## This is required for ndays_in_month
+module load pifsenv
+
+MDATE=202308
+
+YYYY=${MDATE:0:4}
+MM=${MDATE:4:2}
+
+#NDAYS=$(ndays_in_month $MM $YYYY)
+maxday_month # gives MAXDAY, requires MM and YYYY to be set
+NDAYS=$MAXDAY
+
+
+IDAY=01
+DDATE=${MDATE}${IDAY}
+DTIME=0
+
+RULES=grb_head_chng_monthly_minmax_fc_rules
+RULED=${RULES}_temp
+
+ITIME=00
+IDATETIME=${MDATE}${NDAYS}${ITIME}
+JDATETIME=$( newdate $IDATETIME 24 )
+
+ENDYEAR=${JDATETIME:0:4}
+ENDMONTH=${JDATETIME:4:2}
+ENDDAY=${JDATETIME:6:2}
+ENDHOUR=${JDATETIME:8:2}
+((LTRM=NDAYS*24-3))   # range=end-start
+#((LTRM=NDAYS*24))
+
+cp $RULES $RULED
+sed -i "s/DDATE/$DDATE/" $RULED
+sed -i "s/DTIME/$DTIME/" $RULED
+sed -i "s/ENDYEAR/$ENDYEAR/" $RULED
+sed -i "s/ENDMONTH/$ENDMONTH/" $RULED
+sed -i "s/ENDDAY/$ENDDAY/" $RULED
+sed -i "s/ENDHOUR/$ENDHOUR/" $RULED
+sed -i "s/LTRM/$LTRM/" $RULED
+
+FILE=monthly_minmax_no-ar-ce_fc_sfc_${MDATE}.grib2
+FILB=$(echo $FILE|sed -e "1s/.grib2/_new.grib2/")
+
+grib_filter -o $FILB $RULED $FILE
