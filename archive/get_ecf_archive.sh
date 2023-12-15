@@ -2,11 +2,13 @@
 
 # Copy data from ecfs, update the headers and archive
 
-export MARS_DATABASE="marser"
+export MARS_DATABASE="marsscratch"
 #export MARS_DATABASE=marsscratch
-
-
 source env.sh
+#SBATCH --mem-per-cpu=16GB
+#SBATCH --time=48:00:00
+#SBATCH --account=$SBU_CARRA_MEANS
+
 module load ecmwf-toolbox
 ml eclib
 
@@ -271,6 +273,5 @@ cd -
 #copy_from_ecfs
 #change_headers
 archive_monthly_daily_an
-exit
 archive_monthly_fc
 archive_daily_fc
