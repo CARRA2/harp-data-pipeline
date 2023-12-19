@@ -1,1 +1,1 @@
-../../../config/env.sh
+../../config/env.sh
