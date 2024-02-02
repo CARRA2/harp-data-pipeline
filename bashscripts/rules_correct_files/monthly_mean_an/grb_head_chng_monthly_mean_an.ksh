@@ -6,7 +6,10 @@
 source ./env.sh
 
 ## This is required for grib_filter
-module load ecmwf-toolbox
+#module load ecmwf-toolbox
+module unload ecmwf-toolbox
+export PATH=/perm/marm/eccodes_2.33.1/bin:$PATH
+export ECCODES_DIR=/perm/marm/eccodes_2.33.1
 ml eclib
 
 if [ -z $1 ]; then

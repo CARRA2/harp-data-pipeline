@@ -3,14 +3,24 @@
 # Copy data from ecfs, update the headers and archive
 
 export MARS_DATABASE="marsscratch"
-#export MARS_DATABASE=marsscratch
 source env.sh
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
 #SBATCH --account=$SBU_CARRA_MEANS
 
-module load ecmwf-toolbox
+#module load ecmwf-toolbox
+# 202401: using these to test archiving of all parameters in mars
+module unload ecmwf-toolbox
+export PATH=/perm/marm/eccodes_2.33.1/bin:$PATH
+export ECCODES_DIR=/perm/marm/eccodes_2.33.1
+#changing the MARS command such that it will use the correct temporary binary
+
+MARSBIN() {
+mars -b /usr/local/apps/mars/versions/6.33.17.3_test/bin/mars.bin
+}
+export -f MARSBIN
 ml eclib
+
 
 if [ -z $1 ]; then
   echo "Please privide 2 args:"
@@ -82,7 +92,7 @@ for LTYPE in hl ml pl sfc sol; do
   FILE=monthly_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new.grib2
   count_fields 
   echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
-mars   << EOF
+MARSBIN   << EOF
 archive,source=$FILE,database=$MARS_DATABASE,
     DATE       = $DATE,
     TIME       = 0000,
@@ -108,7 +118,7 @@ for LTYPE in hl ml pl sfc sol; do
     FILE=daily_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new.grib2
     count_fields 
     echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
-mars   << EOF
+MARSBIN   << EOF
 archive,source=$FILE,database=$MARS_DATABASE,
     DATE       = $DATE,
     TIME       = 0000,
@@ -142,7 +152,7 @@ FILE=monthly_mean_accum_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new.grib2
 count_fields 
 echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
 #note: there is no step field below
-mars   << EOF
+MARSBIN   << EOF
 archive,source=$FILE,database=$MARS_DATABASE,
     DATE       = $DATE,
     TIME       = 1200,
@@ -160,7 +170,7 @@ EOF
 FILE=monthly_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new.grib2
 count_fields 
 echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
-mars   << EOF
+MARSBIN   << EOF
 archive,source=$FILE,database=$MARS_DATABASE,
     DATE       = $DATE,
     TIME       = 2100,
@@ -179,7 +189,7 @@ EOF
 FILE=monthly_minmax_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new.grib2
 count_fields 
 echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
-mars   << EOF
+MARSBIN   << EOF
 archive,source=$FILE,database=$MARS_DATABASE,
     DATE       = $DATE,
     TIME       = 0000,
@@ -213,7 +223,7 @@ cd $WRK
     FILE=daily_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new.grib2
     count_fields 
     echo "dailymean of $FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
-mars   << EOF
+MARSBIN   << EOF
 archive,source=$FILE,database=$MARS_DATABASE,
     DATE       = $DATE,
     TIME       = 2100,
@@ -231,7 +241,7 @@ EOF
     FILE=daily_sum_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new.grib2
     count_fields 
     echo "dailysum of $FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
-mars   << EOF
+MARSBIN   << EOF
 archive,source=$FILE,database=$MARS_DATABASE,
     DATE       = $DATE,
     TIME       = 1200,
@@ -249,7 +259,7 @@ EOF
     FILE=daily_minmax_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new.grib2
     count_fields 
     echo "dailymmax of $FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
-mars   << EOF
+MARSBIN   << EOF
 archive,source=$FILE,database=$MARS_DATABASE,
     DATE       = $DATE,
     TIME       = 0000,
@@ -269,9 +279,11 @@ cd -
 }
 
 #--------------------------------------------------------------
-
-#copy_from_ecfs
-#change_headers
+echo "Checking the modules loaded"
+module list
+echo "Doing the processing"
+copy_from_ecfs
+change_headers
 archive_monthly_daily_an
 archive_monthly_fc
 archive_daily_fc
