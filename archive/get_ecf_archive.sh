@@ -3,6 +3,7 @@
 # Copy data from ecfs, update the headers and archive
 
 export MARS_DATABASE="marsscratch"
+export MARS_DATABASE="marser"
 source env.sh
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
@@ -80,12 +81,12 @@ count_fields()
   export EXPECT
 }
 
-archive_monthly_daily_an()
+#archive_monthly_daily_an()
+archive_monthly_an()
 {
 # archive all monthly means for an files
-# archive all daily means for an files
-FTYPE=an
 ## monthly first
+FTYPE=an
 DATE=${PERIOD}01 #this is for monthly
 cd $WRK
 for LTYPE in hl ml pl sfc sol; do
@@ -108,11 +109,19 @@ archive,source=$FILE,database=$MARS_DATABASE,
     EXPECT     = $EXPECT 
 EOF
 done
+cd -
+}
+
+archive_daily_an()
+{
+# archive all daily means for an files
 # daily means
+FTYPE=an
 maxday_month
 date_beg=${PERIOD}01
 date_end=${PERIOD}$MAXDAY
 echo $date_beg $date_end
+cd $WRK
 for LTYPE in hl ml pl sfc sol; do
   for DATE in $(seq -w $date_beg $date_end); do
     FILE=daily_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new.grib2
@@ -282,8 +291,12 @@ cd -
 echo "Checking the modules loaded"
 module list
 echo "Doing the processing"
-copy_from_ecfs
+#copy_from_ecfs
 change_headers
-archive_monthly_daily_an
+archive_monthly_an
 archive_monthly_fc
+exit
+
+#archive_monthly_daily_an
+archive_daily_an
 archive_daily_fc
