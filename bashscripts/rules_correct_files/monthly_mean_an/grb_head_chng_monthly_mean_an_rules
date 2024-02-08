@@ -39,6 +39,5 @@
 ## 3 hourly increments
   set indicatorOfUnitForTimeIncrement=1;
   set timeIncrement=3;
-
 write;
 

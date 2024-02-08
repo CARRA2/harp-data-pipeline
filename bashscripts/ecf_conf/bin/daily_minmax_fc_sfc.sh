@@ -13,8 +13,8 @@ source ${ECFPROJ_LIB}/bin/env.sh #set some environment variables below
 #SBATCH --account=$SBU_CARRA_MEANS
 
 ml ecmwf-toolbox #eccodes and the like
-ml eclib # includes scripts like newdata to get corr ect dates, including leap years
-
+ml eclib # includes scripts like newdata to get correct dates, including leap years
+#source $HOME/bin/utils.sh #a few other functions I need below
 
 gmean=/home/nhd/scripts/carra/carra_means/src/grib_mean.x
 
@@ -22,7 +22,7 @@ expver=prod
 class=rr
 stream=oper
 type=fc
-step="3"
+step="1/2/3"
 levtype=sfc
 levelist=off
 #these are the only insta params apperaring exclusively in fc files. Removed the static ones
@@ -34,27 +34,6 @@ levelist=off
 #Minimum 2m temperature since previous post-processing  CODE: 202
 
 param=$CARRA_PAR_FC_SFC #This is only used in the mars "staging" part. The retrievals are done separately
-
-
-calc_min_or_max()
-{
-# calculate min or max per day using a python script
-  #This conflicted with the other modules when loading it, so
-  #pointing to the python binary directly
-  #ml conda 
-  #conda activate py38
-  BNAME=$(basename $IN)
-  OUT=$WDIR/tmp_${BNAME} #tmp_daily_minmax_${origin}_${type}_${levtype}_$period.grib2
-  echo "Doing $param in $IN"
-  PY=/perm/nhd/conda/envs/glat/bin/python
-  $PY ${ECFPROJ_LIB}/bin/calc_daily_minmax.py $IN $OUT $param $origin $period
-  mv $OUT $IN
-
-}
-
-
-
-
 
 
 if [[ -z $1 ]]; then
@@ -96,72 +75,70 @@ eof
 
 echo "Doing mars retrieval and means calculation for the period $date_beg to $date_end"
 for date in $(seq -w $date_beg $date_end); do
-    ydat=$(newdate -D $date -1)
-
     #writing the codes explicitly below, since I will use max or min depending on the variable
     #merging everything in one file at the end, since I do not want to re-write the variables
     # (maybe there is a way to do that)
 
     #tmax
-    param=201
-    g_tmax=$WDIR/${param}_${origin}_${type}_${levtype}_${date}.grib2
-    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=$param,time=0000/0300/0600/0900/1200/1500/1800/2100,step=$step"
-mars << eof
-     retrieve, $com, date=$ydat,time=21          ,target="$g_tmax"
-     retrieve, $com, date=$date,time=0/to/18/by/3,target="$g_tmax"
+    g_tmax=$WDIR/201_${origin}_${type}_${levtype}_${date}.grib2
+    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=201,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
+     mars << eof
+     retrieve, $com,fieldset=max2t
+     compute, formula="max(max2t)",
+     target="$g_tmax"
 eof
-    IN=$g_tmax
-    echo "input file $IN"
-    calc_min_or_max
 
     #tmin
-    param=202
-    g_tmin=$WDIR/${param}_${origin}_${type}_${levtype}_${date}.grib2
-    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=$param,time=0000/0300/0600/0900/1200/1500/1800/2100,step=$step"
-mars << eof
-     retrieve, $com, date=$ydat,time=21          ,target="$g_tmin"
-     retrieve, $com, date=$date,time=0/to/18/by/3,target="$g_tmin"
+    g_tmin=$WDIR/202_${origin}_${type}_${levtype}_${date}.grib2
+    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=202,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
+     mars << eof
+     retrieve, $com,fieldset=min2t
+     compute, formula="min(min2t)",
+     target="$g_tmin"
 eof
-    IN=$g_tmin
-    calc_min_or_max
 
     #10m wind gust
-    param=49
-    g_wg=$WDIR/${param}_${origin}_${type}_${levtype}_${date}.grib2
-    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=$param,time=0000/0300/0600/0900/1200/1500/1800/2100,step=$step"
-mars << eof
-     retrieve, $com, date=$ydat,time=21          ,target="$g_wg"
-     retrieve, $com, date=$date,time=0/to/18/by/3,target="$g_wg"
+    g_wg=$WDIR/49_${origin}_${type}_${levtype}_${date}.grib2
+    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=49,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
+     mars << eof
+     retrieve, $com,fieldset=10fg
+     compute, formula="max(10fg)",
+     target="$g_wg"
 eof
-    IN=$g_wg
-    calc_min_or_max
-
 
     #10m eastward wind gust
-    param=260646
-    g_wge=$WDIR/${param}_${origin}_${type}_${levtype}_${date}.grib2
-    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=$param,time=0000/0300/0600/0900/1200/1500/1800/2100,step=$step"
-mars << eof
-     retrieve, $com, date=$ydat,time=21          ,target="$g_wge"
-     retrieve, $com, date=$date,time=0/to/18/by/3,target="$g_wge"
+    g_wge=$WDIR/260646_${origin}_${type}_${levtype}_${date}.grib2
+    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=260646,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
+     mars << eof
+     retrieve, $com,fieldset=10efg
+     compute, formula="max(10efg)",
+     target="$g_wge"
 eof
-    IN=$g_wge
-    calc_min_or_max
 
     #10m northward wind gust
-    param=260647
-    g_wgn=$WDIR/${param}_${origin}_${type}_${levtype}_${date}.grib2
-    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=$param,time=0000/0300/0600/0900/1200/1500/1800/2100,step=$step"
-mars << eof
-     retrieve, $com, date=$ydat,time=21          ,target="$g_wgn"
-     retrieve, $com, date=$date,time=0/to/18/by/3,target="$g_wgn"
+    g_wgn=$WDIR/260647_${origin}_${type}_${levtype}_${date}.grib2
+    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=260647,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
+     mars << eof
+     retrieve, $com,fieldset=10nfg
+     compute, formula="max(10nfg)",
+     target="$g_wgn"
 eof
-    IN=$g_wgn
-    calc_min_or_max
-
-    mfile=$WDIR/daily_minmax_${origin}_${type}_${levtype}_${date}.grib2
+#this was moved to script: daily_mean_fc_sfc.sh with the rest of variables of this type
+#Precipitation type: included here, but no operation performed on it. Including since it is the only other
+#fc sfc variables in the same list. Consider moving to other script if list grows
+#    g_pt=$WDIR/260015_${origin}_${type}_${levtype}_${date}.grib2
+#    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=260015,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
+#     mars << eof
+#     retrieve, $com,fieldset=ptype
+#     compute, formula="mean(ptype)",
+#     target="$g_pt"
+#eof
+    gfile=$WDIR/${origin}_${type}_${levtype}_${date}.grib2
+    base=$(basename $gfile)
+    mfile=$WDIR/daily_minmax_${base}
+    #cat $g_tmin $g_tmax $g_wg $g_wge $g_wgn $g_pt > $mfile
     cat $g_tmin $g_tmax $g_wg $g_wge $g_wgn  > $mfile
-    chmod 755 $mfile
+  chmod 755 $mfile
 
 done
 
