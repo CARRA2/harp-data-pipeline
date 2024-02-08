@@ -7,6 +7,10 @@ export MARS_DATABASE="marser"
 
 
 source env.sh
+#SBATCH --mem-per-cpu=16GB
+#SBATCH --time=48:00:00
+#SBATCH --account=$SBU_CARRA_MEANS
+
 module load ecmwf-toolbox
 ml eclib
 
