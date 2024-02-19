@@ -1,23 +1,29 @@
 #!/usr/bin/env bash
 
 # Copy data from ecfs, update the headers and archive
-
+# NOTE: only nhx can use marser, for any other user use marsscratch
 export MARS_DATABASE="marsscratch"
-export MARS_DATABASE="marser"
+#export MARS_DATABASE="marser"
 source env.sh
+source load_eccodes.sh
+
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
 #SBATCH --account=$SBU_CARRA_MEANS
 
 #module load ecmwf-toolbox
 # 202401: using these to test archiving of all parameters in mars
-module unload ecmwf-toolbox
-export PATH=/perm/marm/eccodes_2.33.1/bin:$PATH
-export ECCODES_DIR=/perm/marm/eccodes_2.33.1
-#changing the MARS command such that it will use the correct temporary binary
+#module unload ecmwf-toolbox
+#export PATH=/perm/marm/eccodes_2.33.1/bin:$PATH
+#export ECCODES_DIR=/perm/marm/eccodes_2.33.1
 
+#module load ecmwf-toolbox/2024.02.0.0
+
+#changing the MARS command such that it will use the correct temporary binary
 MARSBIN() {
-mars -b /usr/local/apps/mars/versions/6.33.17.3_test/bin/mars.bin
+#old temporary solution:
+#mars -b /usr/local/apps/mars/versions/6.33.17.3_test/bin/mars.bin
+mars
 }
 export -f MARSBIN
 ml eclib
@@ -57,7 +63,7 @@ change_headers() {
      ./$GET_SCR $PERIOD $ORIGIN
      cd -
   done
-  
+
   for DD in $(ls -d $HEAD_SCR/dai*); do
      cd $DD
      GET_SCR=$(ls *ksh)
@@ -288,15 +294,19 @@ cd -
 }
 
 #--------------------------------------------------------------
-echo "Checking the modules loaded"
-module list
-echo "Doing the processing"
-#copy_from_ecfs
-change_headers
-archive_monthly_an
-archive_monthly_fc
-exit
+copy_from_ecfs
 
-#archive_monthly_daily_an
-archive_daily_an
-archive_daily_fc
+#all below moved to 
+# change_all_headers.sh
+# archive_to_marsscratch.sh
+
+
+#change_headers
+##Monthly
+#archive_monthly_an
+#archive_monthly_fc
+#
+##archive_monthly_daily_an #REPLACED
+##Daily:
+#archive_daily_an
+#archive_daily_fc
