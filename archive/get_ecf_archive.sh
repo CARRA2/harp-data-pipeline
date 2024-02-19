@@ -294,17 +294,19 @@ cd -
 }
 
 #--------------------------------------------------------------
-echo "Checking the modules loaded"
-module list
-echo "Doing the processing"
-#NOTE: These does not seem to work on its own when submitted through sbatch
-#copy_from_ecfs
-change_headers
-#Monthly
-archive_monthly_an
-archive_monthly_fc
+copy_from_ecfs
 
-#archive_monthly_daily_an #REPLACED
-#Daily:
-archive_daily_an
-archive_daily_fc
+#all below moved to 
+# change_all_headers.sh
+# archive_to_marsscratch.sh
+
+
+#change_headers
+##Monthly
+#archive_monthly_an
+#archive_monthly_fc
+#
+##archive_monthly_daily_an #REPLACED
+##Daily:
+#archive_daily_an
+#archive_daily_fc
