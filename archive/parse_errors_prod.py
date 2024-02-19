@@ -6,54 +6,8 @@ param_incomplete = False
 time_incomplete = False
 
 """
-step      time
-   1  00:00:00
-   2  00:00:00
-   3  00:00:00
-   4  00:00:00
-   5  00:00:00
-   6  00:00:00
-   9  00:00:00
-  12  00:00:00
-  15  00:00:00
-  18  00:00:00
-  21  00:00:00
-  24  00:00:00
-  27  00:00:00
-  30  00:00:00
-   1  03:00:00
-   2  03:00:00
-   3  03:00:00
-   1  06:00:00
-   2  06:00:00
-   3  06:00:00
-   1  09:00:00
-   2  09:00:00
-   3  09:00:00
-   1  12:00:00
-   2  12:00:00
-   3  12:00:00
-   4  12:00:00
-   5  12:00:00
-   6  12:00:00
-   9  12:00:00
-  12  12:00:00
-  15  12:00:00
-  18  12:00:00
-  21  12:00:00
-  24  12:00:00
-  27  12:00:00
-  30  12:00:00
-   1  15:00:00
-   2  15:00:00
-   3  15:00:00
-   1  18:00:00
-   2  18:00:00
-   3  18:00:00
-   1  21:00:00
-   2  21:00:00
-   3  21:00:00
-
+Get all errors from the files named missing_* produced by 
+production_period_check.sh
 """
 
 MAINSTEPS=14
@@ -72,6 +26,11 @@ with open(file_path, 'r') as file:
 if "an" in file_path: 
     ftype = "an"
     times_expected = [str(i).zfill(2)+":00:00" for i in range(0,22,3)]
+elif "fc" and "sfc_ins_mm" in file_path:
+    ftype = "fc"
+    steps_fc = 8*[1, 2, 3] 
+    times_fc = 3*['00:00:00']+3*['03:00:00']+3*['06:00:00']+3*['09:00:00']+3*['12:00:00']+3*['15:00:00']+3*['18:00:00']+3*['21:00:00']
+    steps_times_expected = pd.DataFrame({"step":steps_fc,"time":times_fc})
 else:
     ftype = "fc"
     steps_fc = [1, 2, 3, 4, 5, 6, 9, 12, 15, 18, 21, 24, 27, 30, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 4, 5, 6, 9, 12, 15, 18, 21, 24, 27, 30, 1, 2, 3, 1, 2, 3, 1, 2, 3]
@@ -157,7 +116,7 @@ if len(missing_params) != 0:
     print(missing_params)
     param_incomplete = True
 
-# For each paramezer there must be certain number of times repeated
+# For each parameter there must be certain number of times repeated
 if ftype == "an":
     for param in found_params:
         tot_param = df[df["param"] == param]
@@ -202,17 +161,17 @@ if param_incomplete and not time_incomplete:
     end_index = text.find(end_marker)
     relevant_text = text[start_index:end_index].strip()
     lines = relevant_text.split('\n')
-    new_value = "/".join([str(i) for i in list(missing_params)])
+    string_missing_parameters = "/".join([str(i) for i in list(missing_params)])
     for i, line in enumerate(lines):
         if line.strip().startswith('PARAM'):
             # Extract the current PARAM value
             current_param_value = line.split('=')[1].strip()
             
             # Replace the current PARAM value with the new value
-            new_line = line.replace(current_param_value, new_value)
+            new_line = line.replace(current_param_value, string_missing_parameters)
             
             # Update the line in the list of lines
-            lines[i] = f"PARAM   = {new_value},"#
+            lines[i] = f"PARAM   = {string_missing_parameters},"#
     for element in lines:
         if "mars" in element:
             lines.remove(element)
@@ -220,7 +179,11 @@ if param_incomplete and not time_incomplete:
     modified_text = '\n'.join(lines)
     if not os.path.isdir(os.path.join(dir_path,"mars_calls")):
         os.makedirs(os.path.join(dir_path,"mars_calls"))
-    fout = "_".join([new_value,ftype,ltype,date_file])
+    if len(missing_params) > 1:
+        fpref = string_missing_parameters.replace("/","_")
+        fout = "_".join([fpref,ftype,ltype,date_file])
+    else:
+        fout = "_".join([string_missing_parameters,ftype,ltype,date_file])
     fout = os.path.join(dir_path,"mars_calls",fout)
     with open(fout, 'w') as f:
         f.write(modified_text)

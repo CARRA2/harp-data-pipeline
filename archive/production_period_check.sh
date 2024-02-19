@@ -84,9 +84,13 @@ MIDSTEPS=3
 MAINCYCLES=2
 MIDCYCLES=6
 
+#Special case here for the MINMAX. I only need 24 times per day times 5
+# which is 120
 SPLIT=$(echo $CARRA_PAR_FC_SFC_MM | awk -F"/" '{print NF}')
 NP=$(echo "$SPLIT * ($MAINSTEPS*$MAINCYCLES + $MIDSTEPS*$MIDCYCLES) " | bc)
+NP=$(echo "$SPLIT * 24"| bc)
 exp_fc[sfc_ins_mm]=$NP
+echo "Expected number of fields in the listing for minmax $NP"
 
 SPLIT=$(echo $CARRA_PAR_FC_SFC_IN | awk -F"/" '{print NF}')
 NP=$(echo "$SPLIT * ($MAINSTEPS*$MAINCYCLES + $MIDSTEPS*$MIDCYCLES) " | bc)
@@ -134,6 +138,28 @@ OUTPUT     = COST
 EOF
 }
 
+list_fc_daily_minmax()
+{
+FTYPE=fc
+#TIME       = 0/to/21/by/3,
+mars << EOF 
+list,
+CLASS      = RR,
+TYPE       = $FTYPE,
+STREAM     = oper,
+EXPVER     = prod,
+LEVTYPE    = $LTYPE,
+levelist   = $LLIST,
+PARAM      = $PARAMS,
+DATE       = ${DATE},
+STEP       = 1/2/3,
+TIME       = 0000/0300/0600/0900/1200/1500/1800/2100,
+ORIGIN     = $ORIGIN,
+OUTPUT     = COST
+EOF
+}
+
+
 list_daily_table()
 {
 mars << EOF 
@@ -146,6 +172,24 @@ LEVTYPE    = $LTYPE,
 levelist   = $LLIST,
 PARAM      = $PARAMS,
 DATE       = $DATE,
+ORIGIN     = $ORIGIN
+EOF
+}
+
+list_daily_table_minmax()
+{
+mars << EOF 
+list,
+CLASS      = RR,
+TYPE       = $FTYPE,
+STREAM     = oper,
+EXPVER     = prod,
+LEVTYPE    = $LTYPE,
+levelist   = $LLIST,
+PARAM      = $PARAMS,
+DATE       = $DATE,
+STEP       = 1/2/3,
+TIME       = 0000/0300/0600/0900/1200/1500/1800/2100,
 ORIGIN     = $ORIGIN
 EOF
 }
@@ -189,40 +233,79 @@ LTYPE="sfc"
 FTYPE=fc
 echo ">>> Checking archived daily of type: $FTYPE <<<"
 echo "No error messages after this means is all good!"
-for LTD in sfc_ins sfc_ins_mm sfc_acc ; do
+#for LTD in sfc_ins sfc_ins_mm sfc_acc ; do
   echo "LEVEL $LTD"
   expecting=${exp_fc[$LTD]}
   PARAMS=${par_fc[$LTD]}
   LLIST=${level_list[$LTD]}
 for DATE in $(seq -w $date_beg $date_end); do
+   if [ $LTD == sfc_ins_mm ]; then
+  STR=$(list_fc_daily_minmax | grep "number_of_fields" | awk -F"=" '{print $2}')
+   else
   STR=$(list_fc_daily | grep "number_of_fields" | awk -F"=" '{print $2}')
+   fi
   cat_mes="${STR%;}"
   #echo "DATE: $DATE getting (expecting) $cat_mes ($expecting)"
   if [ $cat_mes != $expecting ]; then 
     echo "Unexpected difference in daily means of type $FTYPE $LTYPE for $DATE"
     echo "Expected number in $LTD: $expecting and getting from MARS: $cat_mes"
     [ ! -d $OUTDIR/$ORIGIN ] && mkdir -p $OUTDIR/$ORIGIN
-    list_daily_table > $OUTDIR/$ORIGIN/missing_${FTYPE}_${DATE}_${LTD}.txt
+    if [ $LTD == sfc_ins_mm ]; then
+      list_daily_table_minmax > $OUTDIR/$ORIGIN/missing_${FTYPE}_${DATE}_${LTD}.txt
+    else
+      list_daily_table > $OUTDIR/$ORIGIN/missing_${FTYPE}_${DATE}_${LTD}.txt
+    fi
   fi
 done
-done
+#done #LTD
 }
 
-check_daily_an
-check_daily_fc
 
+## Check all periods
+if [ $PERIOD == 000000 ] ; then
+echo "Doing all periods from 1990 to 2023"
 # -------------------------------------------------------
-#for YYYY in $(seq -w 1991 2022); do
-#for MM in $(seq -w 1 12); do
-#maxday_month
-#PERIOD=${YYYY}${MM}
-#echo "####### PERIOD: ${PERIOD} and DOMAIN: $ORIGIN ########"
-#date_beg=${PERIOD}01
-#date_end=${PERIOD}$MAXDAY
-#check_daily_an
-#check_daily_fc
-#done 
-#done
+for YYYY in $(seq -w 1991 2022); do
+  for MM in $(seq -w 1 12); do
+    maxday_month
+    PERIOD=${YYYY}${MM}
+    echo "####### PERIOD: ${PERIOD} and DOMAIN: $ORIGIN ########"
+    date_beg=${PERIOD}01
+    date_end=${PERIOD}$MAXDAY
+    check_daily_an
+    LTD=sfc_ins_mm
+    check_daily_fc
+  done 
+done
+YYYY=1990
+for MM in $(seq -w 09 12); do
+  maxday_month
+  PERIOD=${YYYY}${MM}
+  echo "####### PERIOD: ${PERIOD} and DOMAIN: $ORIGIN ########"
+  date_beg=${PERIOD}01
+  date_end=${PERIOD}$MAXDAY
+  LTD=sfc_ins_mm
+  check_daily_fc
+done
+else
+
+  echo "Doing $PERIOD on $ORIGIN"
+  #all analysis 
+  check_daily_an
+  
+  #min max for fc
+  LTD=sfc_ins_mm
+  check_daily_fc
+  
+  #instantaneous for fc
+  LTD=sfc_ins
+  check_daily_fc
+  
+  #accumulated for fc
+  LTD=sfc_acc
+  check_daily_fc
+
+fi
 #
 #YYYY=2023
 #for MM in $(seq -w 01 11); do

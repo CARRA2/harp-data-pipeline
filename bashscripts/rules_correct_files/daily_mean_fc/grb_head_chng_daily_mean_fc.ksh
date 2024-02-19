@@ -4,12 +4,14 @@
 
 #set -evx
 source ./env.sh
-
+source ./load_eccodes.sh
 ## This is required for grib_filter
 #module load ecmwf-toolbox
-module unload ecmwf-toolbox
-export PATH=/perm/marm/eccodes_2.33.1/bin:$PATH
-export ECCODES_DIR=/perm/marm/eccodes_2.33.1
+#module unload ecmwf-toolbox
+#export PATH=/perm/marm/eccodes_2.33.1/bin:$PATH
+#export ECCODES_DIR=/perm/marm/eccodes_2.33.1
+
+#module load ecmwf-toolbox/2024.02.0.0
 ml eclib
 
 if [ -z $1 ]; then
