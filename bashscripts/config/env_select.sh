@@ -18,6 +18,7 @@ export N_SOL=2
 
 #for daily_mean_an_insta_sfc.sh
 export CARRA_PAR_AN_SFC="235/167/228141/260260/207"
+export CARRA_PAR_AN_SFC="167" #only 2m temperature
 
 #for daily_mean_fc_insta_sfc.sh
 # Note that these are done differently than the rest.

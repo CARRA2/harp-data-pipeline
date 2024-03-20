@@ -265,7 +265,7 @@ done
 if [ $PERIOD == 000000 ] ; then
 echo "Doing all periods from 1990 to 2023"
 # -------------------------------------------------------
-for YYYY in $(seq -w 1991 2022); do
+for YYYY in $(seq -w 1991 2023); do
   for MM in $(seq -w 1 12); do
     maxday_month
     PERIOD=${YYYY}${MM}

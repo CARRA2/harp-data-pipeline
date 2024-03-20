@@ -38,7 +38,8 @@ export CARRA_PAR_AN_ML="75/76/130/131/132/133/246/247/260028/260155/260257"
 # and the script calculates min or max of the variable over the whole day directly on mars.
 # Only the variable 260015 (ptype) is excluded from the calculation
 export CARRA_PAR_FC_SFC="49/201/202/260646/260647" #this variable is not really being used, only in a stagin process for the MM variables. Delete??
-export CARRA_PAR_FC_SFC_MM="49/201/202/260646/260647"
+#export CARRA_PAR_FC_SFC_MM="49/201/202/260646/260647"
+export CARRA_PAR_FC_SFC_MM="201/202/260646/260647" # removing here 49 for the time being, since it is missing so much 20240222
 export CARRA_PAR_FC_SFC_IN="260015/78/79/260648"
 
 #for daily_sum_fc_accum_sfc.sh

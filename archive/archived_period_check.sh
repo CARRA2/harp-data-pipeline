@@ -11,6 +11,7 @@ source env.sh
 
 ml eclib
 export MARS_DATABASE="marsscratch"
+export MARS_DATABASE="marser"
 
 
 if [ -z $1 ]; then
@@ -294,6 +295,7 @@ for LTD in sfc_ins sfc_ins_mm sfc_acc ; do
   cat_mes="${STR%;}"
   # HARD-CODED EXCEPTION! monthly means for ptype is not included anymore, hence
   # daily and monthly means of this variable are different in size! 4 in daily, only 3 in monthly
+  # setting expecting=3 in this case
   [ $LTD == "sfc_ins" ] && expecting=3 && echo "Monthly means different than daily for $LTD: $expecting. Ignoring ptype in this part"
   if [ $cat_mes != $expecting ]; then 
     echo "Unexpected difference in monthly means of type $FTYPE $LTD"

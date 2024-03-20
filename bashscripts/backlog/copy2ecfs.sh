@@ -5,6 +5,7 @@
 
 EPATH=ec:CARRA/climate_means
 LPATH=$SCRATCH/mars-pull/backlog
+echo "Using this path for the local data: $LPATH"
 ml eclib
 
 cli()

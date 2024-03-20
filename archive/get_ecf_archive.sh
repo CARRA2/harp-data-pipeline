@@ -30,6 +30,7 @@ ml eclib
 
 
 if [ -z $1 ]; then
+  echo "Copies data from ecfs ONLY"
   echo "Please privide 2 args:"
   echo "period for daily mean in format YYYYMM"
   echo "origin (no-ar-ce or no-ar-cw)"
