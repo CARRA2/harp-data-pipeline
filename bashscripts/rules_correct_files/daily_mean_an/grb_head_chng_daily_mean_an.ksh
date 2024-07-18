@@ -33,7 +33,7 @@ date_end=${PERIOD}${MAXDAY}
 ENDHOUR=21
 
 RULES=grb_head_chng_daily_mean_an_rules
-RULED=${RULES}_temp
+RULED=${RULES}_${PERIOD}_${ORIGIN}
 ENDYEAR=${date_beg:0:4}
 ENDMONTH=${date_beg:4:2}
 PATH_DATA=$MEANS_OUTPUT/$ORIGIN/$ENDYEAR/$ENDMONTH

@@ -37,7 +37,7 @@ DDATE=${PERIOD}$IDAY
 DTIME=0
 
 RULES=grb_head_chng_monthly_mean_an_rules
-RULED=${RULES}_temp
+RULED=${RULES}_${PERIOD}_${ORIGIN}
 
 ENDYEAR=${PERIOD:0:4}
 ENDMONTH=${PERIOD:4:2}

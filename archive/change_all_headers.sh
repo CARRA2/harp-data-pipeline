@@ -5,6 +5,10 @@
 source env.sh
 source load_eccodes.sh
 
+#SBATCH --mem-per-cpu=16GB
+#SBATCH --time=48:00:00
+#SBATCH --account=$SBU_CARRA_MEANS
+
 if [ -z $1 ]; then
   echo "Please privide 2 args:"
   echo "period for daily mean in format YYYYMM"

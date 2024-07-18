@@ -30,7 +30,7 @@ NDAYS=$MAXDAY
 PATH_DATA=$MEANS_OUTPUT/$ORIGIN/$YYYY/$MM
 
 RULES=grb_head_chng_monthly_daysum_fc_rules
-RULED=${RULES}_temp
+RULED=${RULES}_${PERIOD}_${ORIGIN}
 
 ITIME=00
 IDAY=01

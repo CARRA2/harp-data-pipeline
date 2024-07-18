@@ -39,7 +39,7 @@ MM=${PERIOD:4:2}
 NDAYS=$MAXDAY
 
 RULES=grb_head_chng_monthly_mean_fc_rules
-RULED=${RULES}_temp
+RULED=${RULES}_${PERIOD}_${ORIGIN}
 
 ENDYEAR=${PERIOD:0:4}
 ENDMONTH=${PERIOD:4:2}

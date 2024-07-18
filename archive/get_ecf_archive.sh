@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# NOTE: ONLY copying the data from ecfs here at the moment
 
 # Copy data from ecfs, update the headers and archive
 # NOTE: only nhx can use marser, for any other user use marsscratch

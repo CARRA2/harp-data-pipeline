@@ -36,7 +36,7 @@ echo "Changing headers of daily minmax/insta for $PERIOD of $ORIGIN in $PATH_DAT
 ## This is required for newdate
 #module load obstat
 RULES=grb_head_chng_daily_minmax_fc_rules
-RULED=${RULES}_temp
+RULED=${RULES}_${PERIOD}_${ORIGIN}
 
 ITIME=00
 DTIME=0

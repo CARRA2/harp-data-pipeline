@@ -10,18 +10,20 @@ source env.sh
 #SBATCH --account=$SBU_CARRA_MEANS
 
 ml eclib
-export MARS_DATABASE="marsscratch"
 export MARS_DATABASE="marser"
+export MARS_DATABASE="marsscratch"
 
 
 if [ -z $1 ]; then
   echo "Please privide 2 args:"
   echo "period for daily mean in format YYYYMM"
   echo "origin (no-ar-ce or no-ar-cw)"
+  echo "Altern 3rd argument: database (current default: $MARS_DATABASE)"
   exit
 else
   PERIOD=$1
   ORIGIN=$2
+  [[ -n $3 ]] && export MARS_DATABASE=$3
 fi
 
 YYYY=${PERIOD:0:4}
@@ -304,7 +306,7 @@ for LTD in sfc_ins sfc_ins_mm sfc_acc ; do
 done
 }
 # -------------------------------------------------------
-#check_daily_an
-#check_monthly_an
-#check_daily_fc
+check_daily_an
+check_monthly_an
+check_daily_fc
 check_monthly_fc
