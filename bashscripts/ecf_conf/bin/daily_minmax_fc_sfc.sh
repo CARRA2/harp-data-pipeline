@@ -98,8 +98,10 @@ eof
 eof
 
     #10m wind gust
+    # Due to the issues described by Eivind in weekly meeting, taking only step=3/4/5 for wind gust. Otherwise it fails. 20250220
     g_wg=$WDIR/49_${origin}_${type}_${levtype}_${date}.grib2
-    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=49,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
+    #com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=49,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
+    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=49,time=0000/0300/0600/0900/1200/1500/1800/2100,step=3/4/5"
      mars << eof
      retrieve, $com,fieldset=10fg
      compute, formula="max(10fg)",
