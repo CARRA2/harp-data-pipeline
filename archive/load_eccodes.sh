@@ -1,0 +1,1 @@
+../bashscripts/config/load_eccodes.sh

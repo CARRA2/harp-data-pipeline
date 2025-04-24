@@ -1,0 +1,1 @@
+../bashscripts/config/env_nhx.sh
