@@ -7,7 +7,13 @@
 # They are all min/max or some sort. The daily mean of the day is based on the
 # min or max or the corresponding variable. See below for details
 
+#source ${ECFPROJ_LIB}/bin/env.sh #set some environment variables below
+if [ -z $ECFPROJ_LIB ]; then
+source env.sh
+else
 source ${ECFPROJ_LIB}/bin/env.sh #set some environment variables below
+fi
+
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
 #SBATCH --account=$SBU_CARRA_MEANS
@@ -82,49 +88,59 @@ for date in $(seq -w $date_beg $date_end); do
     #tmax
     g_tmax=$WDIR/201_${origin}_${type}_${levtype}_${date}.grib2
     com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=201,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
+     if [ ! -f $g_tmax ]; then
      mars << eof
      retrieve, $com,fieldset=max2t
      compute, formula="max(max2t)",
      target="$g_tmax"
 eof
+     fi
 
     #tmin
     g_tmin=$WDIR/202_${origin}_${type}_${levtype}_${date}.grib2
     com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=202,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
+     if [ ! -f $g_tmin ]; then
      mars << eof
      retrieve, $com,fieldset=min2t
      compute, formula="min(min2t)",
      target="$g_tmin"
 eof
+    fi
 
     #10m wind gust
     # Due to the issues described by Eivind in weekly meeting, taking only step=3/4/5 for wind gust. Otherwise it fails. 20250220
     g_wg=$WDIR/49_${origin}_${type}_${levtype}_${date}.grib2
     #com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=49,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
     com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=49,time=0000/0300/0600/0900/1200/1500/1800/2100,step=3/4/5"
+     if [ ! -f $g_wg ]; then
      mars << eof
      retrieve, $com,fieldset=10fg
      compute, formula="max(10fg)",
      target="$g_wg"
 eof
+    fi
 
     #10m eastward wind gust
     g_wge=$WDIR/260646_${origin}_${type}_${levtype}_${date}.grib2
     com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=260646,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
+     if [ ! -f $g_wge ]; then
      mars << eof
      retrieve, $com,fieldset=10efg
      compute, formula="max(10efg)",
      target="$g_wge"
 eof
+     fi
 
     #10m northward wind gust
     g_wgn=$WDIR/260647_${origin}_${type}_${levtype}_${date}.grib2
     com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=260647,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
+     if [ ! -f $g_wgn ]; then
      mars << eof
      retrieve, $com,fieldset=10nfg
      compute, formula="max(10nfg)",
      target="$g_wgn"
 eof
+     fi
 #this was moved to script: daily_mean_fc_sfc.sh with the rest of variables of this type
 #Precipitation type: included here, but no operation performed on it. Including since it is the only other
 #fc sfc variables in the same list. Consider moving to other script if list grows
@@ -139,8 +155,10 @@ eof
     base=$(basename $gfile)
     mfile=$WDIR/daily_minmax_${base}
     #cat $g_tmin $g_tmax $g_wg $g_wge $g_wgn $g_pt > $mfile
+     if [ ! -f $mfile ]; then
     cat $g_tmin $g_tmax $g_wg $g_wge $g_wgn  > $mfile
   chmod 755 $mfile
+     fi
 
 done
 

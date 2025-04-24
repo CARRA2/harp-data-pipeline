@@ -36,7 +36,10 @@ echo "Changing headers of daily minmax/insta for $PERIOD of $ORIGIN in $PATH_DAT
 ## This is required for newdate
 #module load obstat
 RULES=grb_head_chng_daily_minmax_fc_rules
+RULES_49=grb_head_chng_daily_minmax_fc_rules_49 #only for wind gust
+
 RULED=${RULES}_${PERIOD}_${ORIGIN}
+RULED_49=${RULES_49}_${PERIOD}_${ORIGIN}
 
 ITIME=00
 DTIME=0
@@ -58,11 +61,56 @@ for DATE in $(seq -w $date_beg $date_end); do
   sed -i "s/ENDDAY/$ENDDAY/" $RULED
   sed -i "s/ENDHOUR/$ENDHOUR/" $RULED
 
-  for FILE in $(ls $PATH_DATA/daily_minmax_${ORIGIN}_fc_sfc_${DATE}.grib2); do
-    FILB=$(echo $FILE|sed -e "1s/.grib2/_new.grib2/")
-    grib_filter -o $FILB $RULED $FILE
-  done #FILE
+  cp $RULES_49 $RULED_49
+  sed -i "s/DDATE/$DDATE/" $RULED_49
+  sed -i "s/DTIME/$DTIME/" $RULED_49
+  sed -i "s/ENDYEAR/$ENDYEAR/" $RULED_49
+  sed -i "s/ENDMONTH/$ENDMONTH/" $RULED_49
+  sed -i "s/ENDDAY/$ENDDAY/" $RULED_49
+  sed -i "s/ENDHOUR/$ENDHOUR/" $RULED_49
+
+## filter the parameter 49 from the grib file before
+## applying the rule. Do it separately for the others
+echo "-----------------------------------------"
+echo "Splitting wind gust (49)"
+echo "and all other parameters into separate files"
+echo "before processing"
+echo "-----------------------------------------"
+FILE=$PATH_DATA/daily_minmax_${ORIGIN}_fc_sfc_${DATE}.grib2
+#FILB=$(echo $FILE|sed -e "1s/.grib2/_new.grib2/")
+FILE_49=$PATH_DATA/49_daily_minmax_${ORIGIN}_fc_sfc_${DATE}.grib2
+param=49
+cat >  filter_49_${ORIGIN}_${DATE} << EOF
+if ( param == $param )
+{
+  write "${FILE_49}";
+}
+EOF
+grib_filter filter_49_${ORIGIN}_${DATE} $FILE
+rm filter_49_${ORIGIN}_${DATE}
+
+FILE_OTHERS=$PATH_DATA/others_daily_minmax_${ORIGIN}_fc_sfc_${DATE}.grib2
+cat >  filter_others_${ORIGIN}_${DATE} << EOF
+if ( param != $param )
+{
+  write "${FILE_OTHERS}";
+}
+EOF
+grib_filter filter_others_${ORIGIN}_${DATE} $FILE
+
+rm filter_others_${ORIGIN}_${DATE}
+
+  #for FILE in $(ls $PATH_DATA/daily_minmax_${ORIGIN}_fc_sfc_${DATE}.grib2); do
+   #FILE=$PATH_DATA/daily_minmax_${ORIGIN}_fc_sfc_${DATE}.grib2
+   #grib_filter -o $FILB $RULED $FILE
+   #parameter 49 
+    TMP1=$(echo $FILE_49|sed -e "1s/.grib2/_new_part1.grib2/")
+    grib_filter -o $TMP1 $RULED_49 $FILE_49
+    TMP2=$(echo $FILE_OTHERS|sed -e "1s/.grib2/_new_part2.grib2/")
+    grib_filter -o $TMP2 $RULED $FILE_OTHERS
+  #done #FILE
 done #DATE
 echo "Removing temporary file $RULED"
-rm $RULED
+echo "Removing temporary file $RULED_49"
+rm $RULED $RULED_49
 

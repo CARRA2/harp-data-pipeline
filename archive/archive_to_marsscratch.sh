@@ -86,7 +86,7 @@ archive_monthly_an()
 FTYPE=an
 DATE=${PERIOD}01 #this is for monthly
 cd $WRK
-for LTYPE in hl ml pl sfc sol; do
+for LTYPE in hl ml pl sol; do
   FILE=monthly_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new.grib2
   count_fields 
   echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
@@ -106,6 +106,27 @@ archive,source=$FILE,database=$MARS_DATABASE,
     EXPECT     = $EXPECT 
 EOF
 done
+## for sfc fields explicit list because of the change from 173 to 235244 when changing headers
+LTYPE=sfc
+FILE=monthly_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new.grib2
+count_fields 
+echo "$FTYPE with $LTYPE for $LEVELS in $FILE"
+MARSBIN   << EOF
+archive,source=$FILE,database=$MARS_DATABASE,
+    DATE       = $DATE,
+    TIME       = 0000,
+    ORIGIN     = $ORIGIN,
+    STEP       = 0,
+    LEVELIST   = $LEVELS,
+    PARAM      = 31/33/34/134/151/165/166/167/207/235/3020/3073/3074/3075/174096/174098/228032/228141/228164/235244/260001/260057/260107/260108/260242/260260/260289/260650/260651/263006,
+    EXPVER     = prod,
+    CLASS      = RR,
+    LEVTYPE    = $LTYPE,
+    TYPE       = $FTYPE,
+    STREAM     = MODA,
+    EXPECT     = $EXPECT 
+EOF
+
 cd -
 }
 
@@ -119,7 +140,7 @@ date_beg=${PERIOD}01
 date_end=${PERIOD}$MAXDAY
 echo $date_beg $date_end
 cd $WRK
-for LTYPE in hl ml pl sfc sol; do
+for LTYPE in hl ml pl sol; do
   for DATE in $(seq -w $date_beg $date_end); do
     FILE=daily_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new.grib2
     count_fields 
@@ -141,6 +162,30 @@ archive,source=$FILE,database=$MARS_DATABASE,
 EOF
   done
 done
+# explicit for sfc because of the change in sfc due to 173 becoming 235244 when changing headers
+LTYPE=sfc
+  for DATE in $(seq -w $date_beg $date_end); do
+    FILE=daily_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new.grib2
+    count_fields 
+    echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
+MARSBIN   << EOF
+archive,source=$FILE,database=$MARS_DATABASE,
+    DATE       = $DATE,
+    TIME       = 0000,
+    ORIGIN     = $ORIGIN,
+    STEP       = 0,
+    LEVELIST   = $LEVELS,
+    PARAM      = 31/33/34/134/151/165/166/167/207/235/3020/3073/3074/3075/174096/174098/228032/228141/228164/235244/260001/260057/260107/260108/260242/260260/260289/260650/260651/263006,
+    EXPVER     = prod,
+    CLASS      = RR,
+    LEVTYPE    = $LTYPE,
+    TYPE       = $FTYPE,
+    STREAM     = DAME,
+    EXPECT     = $EXPECT 
+EOF
+  done
+
+
 cd -
 }
 
@@ -192,7 +237,9 @@ archive,source=$FILE,database=$MARS_DATABASE,
     EXPECT     = $EXPECT 
 EOF
 
-FILE=monthly_minmax_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new.grib2
+#special case for minmax means
+#FILE=monthly_minmax_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new.grib2
+FILE=49_monthly_minmax_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new_part1.grib2
 count_fields 
 echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
 MARSBIN   << EOF
@@ -202,14 +249,45 @@ archive,source=$FILE,database=$MARS_DATABASE,
     ORIGIN     = $ORIGIN,
     STEP       = 3,
     LEVELIST   = $LEVELS,
-    PARAM      = $PARAMS,
+    PARAM      = 49,
     EXPVER     = prod,
     CLASS      = RR,
     LEVTYPE    = $LTYPE,
     TYPE       = $FTYPE,
     STREAM     = MODA,
-    EXPECT     = $EXPECT 
+    EXPECT     = 1
 EOF
+FILE=others_monthly_minmax_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new_part2.grib2
+MARSBIN   << EOF
+archive,source=$FILE,database=$MARS_DATABASE,
+    DATE       = $DATE,
+    TIME       = 0000,
+    ORIGIN     = $ORIGIN,
+    STEP       = 3,
+    LEVELIST   = $LEVELS,
+    PARAM      = 202/201/260646/260647,
+    EXPVER     = prod,
+    CLASS      = RR,
+    LEVTYPE    = $LTYPE,
+    TYPE       = $FTYPE,
+    STREAM     = MODA,
+    EXPECT     = 4
+EOF
+#MARSBIN   << EOF
+#archive,source=$FILE,database=$MARS_DATABASE,
+#    DATE       = $DATE,
+#    TIME       = 0000,
+#    ORIGIN     = $ORIGIN,
+#    STEP       = 3,
+#    LEVELIST   = $LEVELS,
+#    PARAM      = $PARAMS,
+#    EXPVER     = prod,
+#    CLASS      = RR,
+#    LEVTYPE    = $LTYPE,
+#    TYPE       = $FTYPE,
+#    STREAM     = MODA,
+#    EXPECT     = $EXPECT 
+#EOF
 
 cd -
 }
@@ -262,7 +340,24 @@ archive,source=$FILE,database=$MARS_DATABASE,
     STREAM     = DAME,
     EXPECT     = $EXPECT 
 EOF
-    FILE=daily_minmax_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new.grib2
+#special case for minmax means
+    #FILE=daily_minmax_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new.grib2
+#MARSBIN   << EOF
+#archive,source=$FILE,database=$MARS_DATABASE,
+#    DATE       = $DATE,
+#    TIME       = 0000,
+#    ORIGIN     = $ORIGIN,
+#    STEP       = 3,
+#    LEVELIST   = $LEVELS,
+#    PARAM      = $PARAMS,
+#    EXPVER     = prod,
+#    CLASS      = RR,
+#    LEVTYPE    = $LTYPE,
+#    TYPE       = $FTYPE,
+#    STREAM     = DAME,
+#    EXPECT     = $EXPECT 
+#EOF
+    FILE=49_daily_minmax_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new_part1.grib2
     count_fields 
     echo "dailymmax of $FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
 MARSBIN   << EOF
@@ -272,13 +367,30 @@ archive,source=$FILE,database=$MARS_DATABASE,
     ORIGIN     = $ORIGIN,
     STEP       = 3,
     LEVELIST   = $LEVELS,
-    PARAM      = $PARAMS,
+    PARAM      = 49,
     EXPVER     = prod,
     CLASS      = RR,
     LEVTYPE    = $LTYPE,
     TYPE       = $FTYPE,
     STREAM     = DAME,
-    EXPECT     = $EXPECT 
+    EXPECT     = 1
+EOF
+
+    FILE=others_daily_minmax_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new_part2.grib2
+MARSBIN   << EOF
+archive,source=$FILE,database=$MARS_DATABASE,
+    DATE       = $DATE,
+    TIME       = 0000,
+    ORIGIN     = $ORIGIN,
+    STEP       = 3,
+    LEVELIST   = $LEVELS,
+    PARAM      = 202/201/260646/260647,
+    EXPVER     = prod,
+    CLASS      = RR,
+    LEVTYPE    = $LTYPE,
+    TYPE       = $FTYPE,
+    STREAM     = DAME,
+    EXPECT     = 4
 EOF
   done
 cd -
@@ -288,8 +400,6 @@ cd -
 #Monthly
 archive_monthly_an
 archive_monthly_fc
-
-
 #Daily:
 archive_daily_an
 archive_daily_fc

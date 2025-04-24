@@ -168,7 +168,9 @@ fi
 
 if [[ -n $USE_TIMED ]] && [[ $USE_TIMED == 1 ]]; then
     echo "Using timed suite to submit to ecflow (hhmm=$HHMM)"
-    python3 ${ECFPROJ_LIB}/bin/create_suite_timed.py
+    #python3 ${ECFPROJ_LIB}/bin/create_suite_timed.py
+    echo "NOTE: commented here the usage of create_suite_timed.py and using create_suite_selected.py"
+    python3 ${ECFPROJ_LIB}/bin/create_suite_selected.py
     unset USE_TIMED
     exit 0
 fi

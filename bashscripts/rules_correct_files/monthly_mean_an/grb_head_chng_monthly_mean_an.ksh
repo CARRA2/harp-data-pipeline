@@ -59,10 +59,11 @@ sed -i "s/ENDHOUR/$ENDHOUR/" $RULED
 sed -i "s/LTR/$LTR/" $RULED
 
 for FILE in $(ls $PATH_DATA/monthly_mean_${ORIGIN}_an_*_${PERIOD}.grib2) ;do
+echo $FILE
 FILB=$(echo $FILE|sed -e "1s/.grib2/_new.grib2/")
 grib_filter -o $FILB $RULED $FILE
 done
 
 echo "Removing temporary file $RULED"
-rm $RULED
+#rm $RULED
 

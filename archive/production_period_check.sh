@@ -6,7 +6,8 @@ source env.sh
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
 #SBATCH --account=$SBU_CARRA_MEANS
-OUTDIR=/ec/res4/scratch/nhd/CARRA/
+OUTDIR=/ec/res4/scratch/nhd/CARRA/check_means_archived
+[ ! -d $OUTDIR ] && mkdir -p $OUTDIR
 ml eclib
 export MARS_DATABASE="mars"
 
@@ -86,11 +87,15 @@ MIDCYCLES=6
 
 #Special case here for the MINMAX. I only need 24 times per day times 5
 # which is 120
-SPLIT=$(echo $CARRA_PAR_FC_SFC_MM | awk -F"/" '{print NF}')
+# CORRECTION on 20250404: since 49 appears only on steps 3/4/5 in minmax
+# listing, dropping it out of here for the moment.
+# then using 4 parameters I get 24 * 4 = 96
+#SPLIT=$(echo $CARRA_PAR_FC_SFC_MM | awk -F"/" '{print NF}')
+SPLIT=4 #explicitly setting up here
 NP=$(echo "$SPLIT * ($MAINSTEPS*$MAINCYCLES + $MIDSTEPS*$MIDCYCLES) " | bc)
 NP=$(echo "$SPLIT * 24"| bc)
 exp_fc[sfc_ins_mm]=$NP
-echo "Expected number of fields in the listing for minmax $NP"
+echo "Expected number of fields in the listing for minmax $NP (excluding 49, wind gust)"
 
 SPLIT=$(echo $CARRA_PAR_FC_SFC_IN | awk -F"/" '{print NF}')
 NP=$(echo "$SPLIT * ($MAINSTEPS*$MAINCYCLES + $MIDSTEPS*$MIDCYCLES) " | bc)
@@ -141,7 +146,8 @@ EOF
 list_fc_daily_minmax()
 {
 FTYPE=fc
-#TIME       = 0/to/21/by/3,
+#since parameter 49 (wind gust) uses steps 3/4/5 and not 1/2/3 this
+# is excluded here
 mars << EOF 
 list,
 CLASS      = RR,
@@ -150,9 +156,29 @@ STREAM     = oper,
 EXPVER     = prod,
 LEVTYPE    = $LTYPE,
 levelist   = $LLIST,
-PARAM      = $PARAMS,
+PARAM      = 201/202/260646/260647,
 DATE       = ${DATE},
 STEP       = 1/2/3,
+TIME       = 0000/0300/0600/0900/1200/1500/1800/2100,
+ORIGIN     = $ORIGIN,
+OUTPUT     = COST
+EOF
+}
+
+list_fc_daily_minmax_49()
+{
+FTYPE=fc
+mars << EOF 
+list,
+CLASS      = RR,
+TYPE       = $FTYPE,
+STREAM     = oper,
+EXPVER     = prod,
+LEVTYPE    = $LTYPE,
+levelist   = $LLIST,
+PARAM      = 49,
+DATE       = ${DATE},
+STEP       = 3/4/5,
 TIME       = 0000/0300/0600/0900/1200/1500/1800/2100,
 ORIGIN     = $ORIGIN,
 OUTPUT     = COST
@@ -291,11 +317,19 @@ else
 
   echo "Doing $PERIOD on $ORIGIN"
   #all analysis 
+  echo "----------------------------------------------"
+  echo "Checking all analysis daily means"
+  echo "----------------------------------------------"
   check_daily_an
+  echo "----------------------------------------------"
   
   #min max for fc
+  echo "----------------------------------------------"
+  echo "Checking all minmax daily means"
+  echo "----------------------------------------------"
   LTD=sfc_ins_mm
   check_daily_fc
+  echo "----------------------------------------------"
   
   #instantaneous for fc
   LTD=sfc_ins

@@ -54,9 +54,20 @@ for DATE in $(seq -w $date_beg $date_end); do
   sed -i "s/ENDDAY/$ENDDAY/" $RULED
   sed -i "s/ENDHOUR/$ENDHOUR/" $RULED
   for FILE in $(ls $PATH_DATA/daily_mean_${ORIGIN}_an_*_${DATE}.grib2) ;do
+#  FILE_FILTERED=$(echo $FILE|sed -e "1s/.grib2/_filtered.grib2/")
+#cat >  filter_173 << EOF
+#if ( param != 173 )
+#{
+#  write "${FILE_FILTERED}";
+#}
+#EOF
+#grib_filter filter_173 $FILE
+
     FILB=$(echo $FILE|sed -e "1s/.grib2/_new.grib2/")
     echo "Doing $FILE"
     grib_filter -o $FILB $RULED $FILE
+    #echo "Doing $FILE_FILTERED"
+    #grib_filter -o $FILB $RULED $FILE_FILTERED
   done #FILE
 done #DATE
 

@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
+#source ${ECFPROJ_LIB}/bin/env.sh #set some environment variables below
+if [ -z $ECFPROJ_LIB ]; then
+source env.sh
+else
 source ${ECFPROJ_LIB}/bin/env.sh #set some environment variables below
+fi
+
 
 #SBATCH --mem-per-cpu=64GB
 #SBATCH --time=48:00:00
@@ -152,7 +158,11 @@ input_files=()
 for param in ${all_permitted[@]}; do
   OUT=$WDIR/monthly_${param}_${origin}_${type}_${levtype}_$period.grib2
   echo "Doing $param"
+if [ -z $ECFPROJ_LIB ]; then
+  python ./calc_monthly_minmax.py $tmpfile $OUT $param $origin $period
+else
   python ${ECFPROJ_LIB}/bin/calc_monthly_minmax.py $tmpfile $OUT $param $origin $period
+fi
   input_files+=("$OUT") # this creates the whole string for all the input files
 done
 rm $tmpfile

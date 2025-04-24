@@ -1,5 +1,10 @@
 #!/bin/bash
+#source ${ECFPROJ_LIB}/bin/env.sh #set some environment variables below
+if [ -z $ECFPROJ_LIB ]; then
+source env.sh
+else
 source ${ECFPROJ_LIB}/bin/env.sh #set some environment variables below
+fi
 
 #SBATCH --mem-per-cpu=64GB
 #SBATCH --time=48:00:00
@@ -69,11 +74,17 @@ extract_selected_fc()
 {
 tmpfile=$WDIR/tmp_fc_sfc_daily_${date}.grib2
 cat >  filter_var << EOF
-if ( param == 78 || param == 79 || param == 260648 )
+if ( param != 260015 )
 {
   write "${tmpfile}";
 }
 EOF
+#cat >  filter_var << EOF
+#if ( param == 78 || param == 79 || param == 260648 )
+#{
+#  write "${tmpfile}";
+#}
+#EOF
 grib_filter filter_var $IN
 export IN=$tmpfile
 }
@@ -85,57 +96,92 @@ export IN=$tmpfile
 do_monthly_an_insta()
 {
 echo "Doing monthly means for analysis instantaneous parameters of type $levtype"
+NDAYS=$MAXDAY #use to update missing days below
  input_files=()
  for date in $(seq -w $date_beg $date_end); do
    IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib2
    if [ ! -f $IN ]; then
-     echo "ERROR: data stream incomplete! Date $date is missing: $IN"
-     exit 1     
+     #echo "ERROR: data stream incomplete! Date $date is missing: $IN"
+     echo "WARNING: data stream incomplete! Date $date is missing: $IN"
+     echo "Ignoring $IN and carrying on for the moment"
+     let NDAYS=$NDAYS-1
+   else
+     input_files+=("-i $IN") # this creates the whole string for all the input files
    fi
-   input_files+=("-i $IN") # this creates the whole string for all the input files
+   #input_files+=("-i $IN") # this creates the whole string for all the input files
  done
  OUT=$WDIR/monthly_mean_${origin}_${type}_${levtype}_$period.grib2
- $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
+ if [[ $NDAYS -ge $MAXDAY_MMEANS ]]; then
+   #$gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
+   $gmean -k date ${input_files[@]} -o $OUT  -n $NDAYS
+ else
+   echo "ERROR: FAILED on monthly means of fc variables"
+   echo "$NDAYS are available out of $MAXDAY, below minimum of $MAXDAY_MMEANS"
+   exit 1
+ fi
 }
 
 # instantaneous variables found in the fc files only
 do_monthly_fc_insta()
 {
 # for fc files
+NDAYS=$MAXDAY #use to update missing days below
 echo "Doing monthly means for $type instantaneous parameters of type ${levtype}"
  input_files=()
  for date in $(seq -w $date_beg $date_end); do
    IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib2
    extract_selected_fc #extracts only selected variables (excluding ptype)
    if [ ! -f $IN ]; then
-     echo "ERROR: data stream incomplete! Date $date is missing: $IN"
-     exit 1     
-   fi
-   #the two lines below use the grib_mean command 
+     #echo "ERROR: data stream incomplete! Date $date is missing: $IN"
+     echo "WARNING: data stream incomplete! Date $date is missing: $IN"
+     echo "Ignoring $IN and carrying on for the moment"
+     let NDAYS=$NDAYS-1
+   else
    input_files+=("-i $IN") # this creates the whole string for all the input files
-
+   fi
  done
+
  OUT=$WDIR/monthly_mean_${origin}_${type}_${levtype}_$period.grib2
- $gmean -k date ${input_files[@]} -o $OUT -n $MAXDAY
+ if [[ $NDAYS -ge $MAXDAY_MMEANS ]]; then
+   echo "Doing monthly means with $NDAYS out of $MAXDAY"
+   #$gmean -k date ${input_files[@]} -o $OUT -n $MAXDAY
+   $gmean -k date ${input_files[@]} -o $OUT  -n $NDAYS
+ else
+   echo "ERROR: FAILED on monthly means of fc variables"
+   echo "$NDAYS are available out of $MAXDAY, below minimum of $MAXDAY_MMEANS"
+   exit 1
+ fi
 }
 
 
 do_monthly_fc_accum()
 {
 # for fc files, accumulated
+NDAYS=$MAXDAY #use to update missing days below
 levtype=sfc
 echo "Doing monthly means for accumulated $type parameters of type $levtype"
  input_files=()
  for date in $(seq -w $date_beg $date_end); do
    IN=$WDIR/daily_sum_${origin}_${type}_${levtype}_${date}.grib2
    if [ ! -f $IN ]; then
-     echo "ERROR: data stream incomplete! Date $date is missing: $IN"
-     exit 1     
+     #echo "ERROR: data stream incomplete! Date $date is missing: $IN"
+     echo "WARNING: data stream incomplete! Date $date is missing: $IN"
+     echo "Ignoring $IN and carrying on for the moment"
+     let NDAYS=$NDAYS-1
+   else
+     input_files+=("-i $IN") # this creates the whole string for all the input files
    fi
-   input_files+=("-i $IN") # this creates the whole string for all the input files
  done
  OUT=$WDIR/monthly_mean_accum_${origin}_${type}_${levtype}_$period.grib2
- $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
+ if [[ $NDAYS -ge $MAXDAY_MMEANS ]]; then
+ echo "Doing monthly means with $NDAYS out of $MAXDAY"
+ $gmean -k date ${input_files[@]} -o $OUT  -n $NDAYS
+ #$gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
+ else
+ echo "ERROR: FAILED on monthly means of accumulated variables"
+ echo "$NDAYS are available out of $MAXDAY, below minimum of $MAXDAY_MMEANS"
+ exit 1
+ fi
 }
 
 

@@ -2,7 +2,13 @@
 #This file is sourced by all of them
 
 #some functions I use for the dates. Copy locally if needed
+#source $HOME/bin/utils.sh
+if [ -z ${ECFPROJ_LIB} ]; then
 source $HOME/bin/utils.sh
+else
+source ${ECFPROJ_LIB}/bin/utils.sh
+fi
+
 
 # set the account for SBUs
 # dkhirlam for DMI
@@ -49,3 +55,13 @@ export CARRA_PAR_FC_ACC="228228/235015/260645/174008/260430/260259/235072/146/14
 # Set the first path of destination directory
 export MEANS_OUTPUT=$SCRATCH/mars-pull/backlog
 
+## The min number of days acceptable to calulate monthly means
+export MAXDAY_MMEANS=27
+
+# For archival to mars only
+# the list of certain groups are changed before archiving to marser
+# or marsscratch. For example 
+# Surface roughness (climatological)  173 becomes 235244
+# Sea ice surface temperature  260649 becomes 263006
+
+export CARRA_PAR_AN_SFC_MARS="33/34/134/151/165/166/167/207/235/3020/3073/3074/3075/228141/228164/260057/260107/260108/260242/260260/260289/174096/260001/228032/235244/260651/31/263006/174098/260650" #note: 228032 is the instantaneous "snow albedo" in the list from andras: https://confluence.ecmwf.int/display/COPSRV/Daily+and+monthly+mean+variables+in+CARRA
