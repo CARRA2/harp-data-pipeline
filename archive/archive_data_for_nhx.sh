@@ -10,6 +10,8 @@ source load_eccodes.sh
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
 #SBATCH --account=$SBU_CARRA_MEANS
+#SBATCH --error=log-${PERIOD}-%j.err
+#SBATCH --output=log-${PERIOD}-%j.out
 
 #module load ecmwf-toolbox
 
@@ -344,6 +346,8 @@ cd -
 
 #this part can be done by nhx
 archive_monthly_an
+exit
+
 archive_monthly_fc
 archive_daily_an
 archive_daily_fc

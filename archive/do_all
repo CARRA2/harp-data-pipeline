@@ -23,9 +23,11 @@
 #sbatch archive_data_for_nhx_correct.sh 199101 no-ar-cw --job-name="m_199191_w"
 #sbatch archive_data_for_nhx_correct.sh 199101 no-ar-ce --job-name="m_199191_e"
 #
-YYYY=1991
-for MM in $(seq -w 2 12); do
+YYYY=1993
+for MM in $(seq -w 1 12); do
 export PERIOD=$YYYY$MM
-sbatch archive_data_for_nhx_correct.sh $PERIOD no-ar-cw --job-name="m_199102_w"
-sbatch archive_data_for_nhx_correct.sh $PERIOD no-ar-ce --job-name="m_199102_e"
+sbatch archive_data_for_nhx_correct.sh $PERIOD no-ar-cw --job-name="m_${PERIOD}_w"
+sbatch archive_data_for_nhx_correct.sh $PERIOD no-ar-ce --job-name="m_${PERIOD}_e"
+#./archive_data_for_nhx_correct.sh $PERIOD no-ar-cw
+#./archive_data_for_nhx_correct.sh $PERIOD no-ar-ce
 done
