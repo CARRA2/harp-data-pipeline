@@ -76,33 +76,42 @@ count_fields()
 #--------------------------------------------------------------
 
 
-archive_monthly_an()
+archive_monthly_an_others()
 {
 # archive all monthly means for an files
 ## monthly first
 FTYPE=an
 DATE=${PERIOD}01 #this is for monthly
 cd $WRK
-#for LTYPE in hl ml pl sol; do
-#  FILE=monthly_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new.grib2
-#  count_fields 
-#  echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
-#mars   << EOF
-#archive,source=$FILE,database=$MARS_DATABASE,
-#    DATE       = $DATE,
-#    TIME       = 0000,
-#    ORIGIN     = $ORIGIN,
-#    STEP       = 0,
-#    LEVELIST   = $LEVELS,
-#    PARAM      = $PARAMS,
-#    EXPVER     = prod,
-#    CLASS      = RR,
-#    LEVTYPE    = $LTYPE,
-#    TYPE       = $FTYPE,
-#    STREAM     = MODA,
-#    EXPECT     = $EXPECT 
-#EOF
-#done
+for LTYPE in hl ml pl sol; do
+  FILE=monthly_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new.grib2
+  count_fields 
+  echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
+mars   << EOF
+archive,source=$FILE,database=$MARS_DATABASE,
+    DATE       = $DATE,
+    TIME       = 0000,
+    ORIGIN     = $ORIGIN,
+    STEP       = 0,
+    LEVELIST   = $LEVELS,
+    PARAM      = $PARAMS,
+    EXPVER     = prod,
+    CLASS      = RR,
+    LEVTYPE    = $LTYPE,
+    TYPE       = $FTYPE,
+    STREAM     = MODA,
+    EXPECT     = $EXPECT 
+EOF
+done
+cd -
+}
+
+archive_monthly_an_sfc()
+{
+# archive sfc monthly means for an 
+FTYPE=an
+DATE=${PERIOD}01 #this is for monthly
+cd $WRK
 #explicit change here for surface due to changes in parameters:
 # Surface roughness (climatological)  173  becomes 235244
 #Sea ice surface temperature  260649     becomes 263006
@@ -151,7 +160,7 @@ EOF
 cd -
 }
 
-archive_daily_an()
+archive_daily_an_others()
 {
 # archive all daily means for an files
 # daily means
@@ -159,34 +168,44 @@ FTYPE=an
 maxday_month
 date_beg=${PERIOD}01
 date_end=${PERIOD}$MAXDAY
-echo $date_beg $date_end
 cd $WRK
-#for LTYPE in hl ml pl sol; do
-#  for DATE in $(seq -w $date_beg $date_end); do
-#    FILE=daily_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new.grib2
-#    count_fields 
-#    echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
-#mars   << EOF
-#archive,source=$FILE,database=$MARS_DATABASE,
-#    DATE       = $DATE,
-#    TIME       = 0000,
-#    ORIGIN     = $ORIGIN,
-#    STEP       = 0,
-#    LEVELIST   = $LEVELS,
-#    PARAM      = $PARAMS,
-#    EXPVER     = prod,
-#    CLASS      = RR,
-#    LEVTYPE    = $LTYPE,
-#    TYPE       = $FTYPE,
-#    STREAM     = DAME,
-#    EXPECT     = $EXPECT 
-#EOF
-#  done
-#done
+for LTYPE in hl ml pl sol; do
+  for DATE in $(seq -w $date_beg $date_end); do
+    FILE=daily_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new.grib2
+    count_fields 
+    echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
+mars   << EOF
+archive,source=$FILE,database=$MARS_DATABASE,
+    DATE       = $DATE,
+    TIME       = 0000,
+    ORIGIN     = $ORIGIN,
+    STEP       = 0,
+    LEVELIST   = $LEVELS,
+    PARAM      = $PARAMS,
+    EXPVER     = prod,
+    CLASS      = RR,
+    LEVTYPE    = $LTYPE,
+    TYPE       = $FTYPE,
+    STREAM     = DAME,
+    EXPECT     = $EXPECT 
+EOF
+  done
+done
 # explicit for sfc because of the change in sfc due to 173 becoming 235244 when changing headers
 #PARAM      = 31/33/34/134/151/165/166/167/207/235/3020/3073/3074/3075/174096/174098/228032/228141/228164/235244/260001/260057/260107/260108/260242/260260/260289/260650/260651/263006,
 #second change? This worked from 1993
 #    PARAM      = 33/34/134/151/165/166/167/207/235/3020/3073/3074/3075/228141/228164/260057/260107/260108/260242/260260/260289/174096/260001/228032/235244/260651/31/263006/260650,
+}
+
+archive_daily_an_sfc()
+{
+# archive all daily means for an files
+# daily means
+FTYPE=an
+maxday_month
+date_beg=${PERIOD}01
+date_end=${PERIOD}$MAXDAY
+cd $WRK
 LTYPE=sfc
   for DATE in $(seq -w $date_beg $date_end); do
     FILE=daily_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new.grib2
@@ -208,7 +227,6 @@ archive,source=$FILE,database=$MARS_DATABASE,
     EXPECT     = $EXPECT 
 EOF
   done
-
 
 cd -
 }
@@ -422,12 +440,13 @@ cd -
 
 #--------------------------------------------------------------
 
-#This one is done by nhd
-#copy_from_ecfs
-#change_headers
-
 #this part can be done by nhx
-#archive_monthly_fc
-archive_daily_an
-#archive_monthly_an
-#archive_daily_fc
+
+archive_daily_an_sfc # special case for sfc an daily
+archive_daily_an_others
+archive_daily_fc
+
+archive_monthly_an_others
+archive_monthly_an_sfc # special case for sfc an monthly
+archive_monthly_fc
+
