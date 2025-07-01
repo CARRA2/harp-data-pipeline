@@ -232,7 +232,7 @@ cd -
 }
 
 
-archive_monthly_fc()
+archive_monthly_accum()
 {
 # monthly mean from fc fields
 # monthly mean from daily sums
@@ -259,7 +259,15 @@ archive,source=$FILE,database=$MARS_DATABASE,
     STREAM     = MODA,
     EXPECT     = $EXPECT 
 EOF
+cd -
+}
 
+archive_monthly_fc()
+{
+DATE=${PERIOD}01 #this is for monthly
+LTYPE=sfc
+FTYPE=fc
+cd $WRK
 FILE=monthly_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new.grib2
 count_fields 
 echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
@@ -278,7 +286,15 @@ archive,source=$FILE,database=$MARS_DATABASE,
     STREAM     = MODA,
     EXPECT     = $EXPECT 
 EOF
+cd -
+}
 
+archive_monthly_minmax()
+{
+DATE=${PERIOD}01 #this is for monthly
+LTYPE=sfc
+FTYPE=fc
+cd $WRK
 #special case for minmax means
 #FILE=monthly_minmax_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new.grib2
 FILE=49_monthly_minmax_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new_part1.grib2
@@ -315,6 +331,9 @@ archive,source=$FILE,database=$MARS_DATABASE,
     STREAM     = MODA,
     EXPECT     = 4
 EOF
+cd -
+}
+
 #MARSBIN   << EOF
 #archive,source=$FILE,database=$MARS_DATABASE,
 #    DATE       = $DATE,
@@ -330,9 +349,6 @@ EOF
 #    STREAM     = MODA,
 #    EXPECT     = $EXPECT 
 #EOF
-
-cd -
-}
 
 archive_daily_fc()
 {
@@ -364,6 +380,19 @@ archive,source=$FILE,database=$MARS_DATABASE,
     STREAM     = DAME,
     EXPECT     = $EXPECT 
 EOF
+  done
+cd -
+}
+
+archive_daily_sums()
+{
+FTYPE=fc
+LTYPE=sfc
+maxday_month
+date_beg=${PERIOD}01
+date_end=${PERIOD}$MAXDAY
+cd $WRK
+  for DATE in $(seq -w $date_beg $date_end); do
     FILE=daily_sum_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new.grib2
     count_fields 
     echo "dailysum of $FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
@@ -382,6 +411,10 @@ archive,source=$FILE,database=$MARS_DATABASE,
     STREAM     = DAME,
     EXPECT     = $EXPECT 
 EOF
+  done
+cd -
+}
+
 #special case for minmax means
     #FILE=daily_minmax_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new.grib2
 #MARSBIN   << EOF
@@ -399,6 +432,16 @@ EOF
 #    STREAM     = DAME,
 #    EXPECT     = $EXPECT 
 #EOF
+
+archive_daily_minmax()
+{
+FTYPE=fc
+LTYPE=sfc
+maxday_month
+date_beg=${PERIOD}01
+date_end=${PERIOD}$MAXDAY
+cd $WRK
+  for DATE in $(seq -w $date_beg $date_end); do
     FILE=49_daily_minmax_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new_part1.grib2
     count_fields 
     echo "dailymmax of $FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
@@ -445,8 +488,14 @@ cd -
 archive_daily_an_sfc # special case for sfc an daily
 archive_daily_an_others
 archive_daily_fc
+archive_daily_sum
+archive_daily_minmax
 
 archive_monthly_an_others
 archive_monthly_an_sfc # special case for sfc an monthly
 archive_monthly_fc
-
+archive_monthly_accum
+archive_monthly_minmax
+cd /home/nhx/scr/carra_means/archive
+source ./check_for_errors.sh
+cd -
