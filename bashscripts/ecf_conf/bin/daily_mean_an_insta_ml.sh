@@ -1,5 +1,11 @@
 #!/bin/bash
+#source ${ECFPROJ_LIB}/bin/env.sh #set some environment variables below
+if [ -z $ECFPROJ_LIB ]; then
+source env.sh
+else
 source ${ECFPROJ_LIB}/bin/env.sh #set some environment variables below
+fi
+
 
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00

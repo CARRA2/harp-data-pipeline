@@ -168,6 +168,7 @@ EOF
 list_fc_daily_minmax_49()
 {
 FTYPE=fc
+#OUTPUT     = COST
 mars << EOF 
 list,
 CLASS      = RR,
@@ -175,13 +176,11 @@ TYPE       = $FTYPE,
 STREAM     = oper,
 EXPVER     = prod,
 LEVTYPE    = $LTYPE,
-levelist   = $LLIST,
 PARAM      = 49,
 DATE       = ${DATE},
 STEP       = 3/4/5,
 TIME       = 0000/0300/0600/0900/1200/1500/1800/2100,
 ORIGIN     = $ORIGIN,
-OUTPUT     = COST
 EOF
 }
 
@@ -220,6 +219,23 @@ ORIGIN     = $ORIGIN
 EOF
 }
 
+list_daily_table_minmax_49()
+{
+mars << EOF 
+list,
+CLASS      = RR,
+TYPE       = $FTYPE,
+STREAM     = oper,
+EXPVER     = prod,
+LEVTYPE    = $LTYPE,
+levelist   = $LLIST,
+PARAM      = 49,
+DATE       = $DATE,
+STEP       = 3/4/5,
+TIME       = 0000/0300/0600/0900/1200/1500/1800/2100,
+ORIGIN     = $ORIGIN
+EOF
+}
 maxday_month
 date_beg=${PERIOD}01
 date_end=${PERIOD}$MAXDAY
@@ -286,6 +302,34 @@ done
 #done #LTD
 }
 
+check_daily_fc_49()
+{
+LTYPE="sfc"
+FTYPE=fc
+echo ">>> Checking archived daily of type: $FTYPE <<<"
+echo "No error messages after this means is all good!"
+#for LTD in sfc_ins sfc_ins_mm sfc_acc ; do
+  echo "LEVEL $LTD"
+  expecting=${exp_fc[$LTD]}
+  PARAMS=${par_fc[$LTD]}
+  LLIST=${level_list[$LTD]}
+for DATE in $(seq -w $date_beg $date_end); do
+  #STR=$(list_fc_daily_minmax | grep "number_of_fields" | awk -F"=" '{print $2}')
+  STR=list_fc_daily_minmax_49 # | grep "number_of_fields" | awk -F"=" '{print $2}')
+  cat_mes="${STR%;}"
+  #echo "DATE: $DATE getting (expecting) $cat_mes ($expecting)"
+  if [ $cat_mes != $expecting ]; then 
+    echo "Unexpected difference in daily means of type $FTYPE $LTYPE for $DATE"
+    echo "Expected number in $LTD: $expecting and getting from MARS: $cat_mes"
+    [ ! -d $OUTDIR/$ORIGIN ] && mkdir -p $OUTDIR/$ORIGIN
+      list_daily_table_minmax_49 # > $OUTDIR/$ORIGIN/missing_${FTYPE}_${DATE}_${LTD}.txt
+  fi
+done
+#done #LTD
+}
+
+
+## Check all periods
 
 ## Check all periods
 if [ $PERIOD == 000000 ] ; then
@@ -317,20 +361,22 @@ else
 
   echo "Doing $PERIOD on $ORIGIN"
   #all analysis 
-  echo "----------------------------------------------"
-  echo "Checking all analysis daily means"
-  echo "----------------------------------------------"
-  check_daily_an
-  echo "----------------------------------------------"
+  #echo "----------------------------------------------"
+  #echo "Checking all analysis daily means"
+  #echo "----------------------------------------------"
+  #check_daily_an
+  #echo "----------------------------------------------"
   
   #min max for fc
   echo "----------------------------------------------"
   echo "Checking all minmax daily means"
   echo "----------------------------------------------"
   LTD=sfc_ins_mm
-  check_daily_fc
+  #check_daily_fc
   echo "----------------------------------------------"
-  
+  check_daily_fc_49
+  #list_fc_daily_minmax_49
+  exit
   #instantaneous for fc
   LTD=sfc_ins
   check_daily_fc
@@ -340,25 +386,3 @@ else
   check_daily_fc
 
 fi
-#
-#YYYY=2023
-#for MM in $(seq -w 01 11); do
-#maxday_month
-#PERIOD=${YYYY}${MM}
-#echo "####### PERIOD: ${PERIOD} and DOMAIN: $ORIGIN ########"
-#date_beg=${PERIOD}01
-#date_end=${PERIOD}$MAXDAY
-#check_daily_an
-#check_daily_fc
-#done 
-
-#YYYY=1990
-#for MM in $(seq -w 09 12); do
-#maxday_month
-#PERIOD=${YYYY}${MM}
-#echo "####### PERIOD: ${PERIOD} and DOMAIN: $ORIGIN ########"
-#date_beg=${PERIOD}01
-#date_end=${PERIOD}$MAXDAY
-#check_daily_an
-#check_daily_fc
-#done 

@@ -13,7 +13,7 @@
   assert ( productDefinitionTemplateNumber == 8 );
 ## Reference is start time of forecast
   assert ( significanceOfReferenceTime == 1 );
-  assert ( startStep == 0 );
+  ##assert ( startStep == 0 );
   assert ( endStep == 3 );
 
   set endStep=3;

@@ -1,5 +1,11 @@
 #!/bin/bash
+#source ${ECFPROJ_LIB}/bin/env.sh #set some environment variables below
+if [ -z $ECFPROJ_LIB ]; then
+source env.sh
+else
 source ${ECFPROJ_LIB}/bin/env.sh #set some environment variables below
+fi
+
 
 #SBATCH --mem-per-cpu=64GB
 #SBATCH --time=48:00:00
@@ -42,20 +48,31 @@ levtype=ml
 #############################################
 calc_monthly_means()
 {
+
 for param in 75 76 130 131 132 133 246 247 260028 260155 260257; do
+ NDAYS=$MAXDAY #use to update missing days below
  input_files=() # to feed the gmean command
  counts_files=() # just to check number of fields in each file
  for date in $(seq -w $date_beg $date_end); do
    IN=$MLDIR/daily_mean_${origin}_${type}_${levtype}_${date}_${param}.grib2
    if [ ! -f $IN ]; then
-     echo "ERROR: data stream incomplete! Date $date is missing: $IN"
-     exit 1     
-   fi
+     echo "WARNINg: data stream incomplete! Date $date is missing: $IN"
+     echo "Ignoring $IN and carrying on for the moment"
+     let NDAYS=$NDAYS-1
+   else
    input_files+=("-i $IN") # this creates the whole string for the gmean command
    counts_files+=($(grib_count $IN))
+   fi
  done
  OUT=$MLDIR/monthly_mean_${origin}_${type}_${param}_${levtype}_$period.grib2
- $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
+ if [[ $NDAYS -ge $MAXDAY_MMEANS ]]; then
+ echo "Doing monthly means for $param using $NDAYS days"
+ $gmean -k date ${input_files[@]} -o $OUT  -n $NDAYS #$MAXDAY
+ else
+   echo "ERROR: FAILED on monthly means of fc variables"
+   echo "$NDAYS are available out of $MAXDAY, below minimum of $MAXDAY_MMEANS"
+   exit 1
+ fi
  chmod 755 $OUT
  #check number of fields:
  final_count=$(grib_count $OUT)
@@ -64,7 +81,7 @@ for param in 75 76 130 131 132 133 246 247 260028 260155 260257; do
 done
 }
 
-merge_files()
+merge_files_monthly()
 {
 # merge monthly means for all parameters in one file
 # also merge the daily means in one file
@@ -78,29 +95,43 @@ echo "Merging the monthly means in one file for ML levels: $MM"
 cat ${month_means[@]} > $MM
 FCOUNT=$(grib_count $MM)
 echo "Final count of fields: $FCOUNT (expected: $NF_EXP)"
+}
 
+merge_files_daily()
+{
 # merge daily means for all parameters in one file
  for date in $(seq -w $date_beg $date_end); do
   day_means=() # to concat day means
   for param in 75 76 130 131 132 133 246 247 260028 260155 260257; do
    IN=$MLDIR/daily_mean_${origin}_${type}_${levtype}_${date}_${param}.grib2
+   if [ ! -f $IN ]; then
+   echo "WARNING: not including $IN in daily mean merge"
+   else
    day_means+=($IN)
+   fi
   done
   MD=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib2
+  if [[ ${#day_means[@]} != 0 ]]; then
+
   echo "Merging the daily means for $date in one file for ML levels: $DM"
   cat ${day_means[@]} > $MD
   FCOUNT=$(grib_count $MD)
   echo "Final count of fields: $FCOUNT (expected: $NF_EXP)"
+  else
+   echo "Daily means array empty, not merging"
+  fi
  done 
 
 #remove the temporary directory where I split the parameters for ML levels
-rm -rf $MLDIR
+echo "Not removing files for the moment"
+#rm -rf $MLDIR
 
 }
-
 
 #calculate the monthly means on each separate file:
 calc_monthly_means
 
 #merge all monthly means in one file. Merge all daily means on one file per day
-merge_files
+merge_files_monthly
+merge_files_daily
+

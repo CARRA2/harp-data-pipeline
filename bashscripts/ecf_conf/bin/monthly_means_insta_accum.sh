@@ -25,6 +25,7 @@ gmean=/home/nhd/scripts/carra/carra_means/src/grib_mean.x
 if [[ -z $1 ]]; then
   echo "Please provide period,domain, file and level type"
   echo "Example: 202106 no-ar-cw an ml"
+  echo "Other options: type and levtype (args 3 and 4)"
   exit 1
 else
   period=$1
@@ -130,13 +131,13 @@ echo "Doing monthly means for $type instantaneous parameters of type ${levtype}"
  input_files=()
  for date in $(seq -w $date_beg $date_end); do
    IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib2
-   extract_selected_fc #extracts only selected variables (excluding ptype)
    if [ ! -f $IN ]; then
      #echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      echo "WARNING: data stream incomplete! Date $date is missing: $IN"
      echo "Ignoring $IN and carrying on for the moment"
      let NDAYS=$NDAYS-1
    else
+   extract_selected_fc #extracts only selected variables (excluding ptype)
    input_files+=("-i $IN") # this creates the whole string for all the input files
    fi
  done

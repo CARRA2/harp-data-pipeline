@@ -109,16 +109,34 @@ eof
 
     #10m wind gust
     # Due to the issues described by Eivind in weekly meeting, taking only step=3/4/5 for wind gust. Otherwise it fails. 20250220
-    g_wg=$WDIR/49_${origin}_${type}_${levtype}_${date}.grib2
+    # 20250425: This was not enough. It is only available on steps 3/4/5 from 2023, before that only times 00 and 12 have all the steps
+    # otherwise only step 3 available on any other times: 0300/0600/0900/1500/1800/2100 only contain step 3.
+    # Attempted this but get a files with two different times for step 3 that will be problematic to handle with header changes. Using only step=3 for this varible
+
     #com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=49,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
-    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=49,time=0000/0300/0600/0900/1200/1500/1800/2100,step=3/4/5"
-     if [ ! -f $g_wg ]; then
+    #com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=49,time=0000/0300/0600/0900/1200/1500/1800/2100,step=3/4/5"
+#    g_wg1=$WDIR/49_part1_${origin}_${type}_${levtype}_${date}.grib2
+#    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=49,time=0000/1200,step=3/4/5"
+#     mars << eof
+#     retrieve, $com,fieldset=10fg
+#     compute, formula="max(10fg)",
+#     target="$g_wg1"
+#eof
+#    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=49,time=0300/0600/0900/1500/1800/2100,step=3"
+#    g_wg2=$WDIR/49_part2_${origin}_${type}_${levtype}_${date}.grib2
+#
+#     mars << eof
+#     retrieve, $com,fieldset=10fg
+#     compute, formula="max(10fg)",
+#     target="$g_wg2"
+#eof
+    com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=49,time=0000/0300/0600/0900/1200/1500/1800/2100,step=3"
+    g_wg=$WDIR/49_${origin}_${type}_${levtype}_${date}.grib2
      mars << eof
      retrieve, $com,fieldset=10fg
      compute, formula="max(10fg)",
      target="$g_wg"
 eof
-    fi
 
     #10m eastward wind gust
     g_wge=$WDIR/260646_${origin}_${type}_${levtype}_${date}.grib2

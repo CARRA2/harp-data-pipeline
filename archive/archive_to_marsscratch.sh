@@ -398,8 +398,8 @@ cd -
 
 #--------------------------------------------------------------
 #Monthly
-archive_monthly_an
-archive_monthly_fc
+#archive_monthly_an
+#archive_monthly_fc
 #Daily:
-archive_daily_an
+#archive_daily_an
 archive_daily_fc

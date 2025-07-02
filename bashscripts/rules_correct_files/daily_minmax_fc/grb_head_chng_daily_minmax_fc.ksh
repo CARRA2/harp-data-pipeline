@@ -104,10 +104,10 @@ rm filter_others_${ORIGIN}_${DATE}
    #FILE=$PATH_DATA/daily_minmax_${ORIGIN}_fc_sfc_${DATE}.grib2
    #grib_filter -o $FILB $RULED $FILE
    #parameter 49 
-    TMP1=$(echo $FILE_49|sed -e "1s/.grib2/_new_part1.grib2/")
-    grib_filter -o $TMP1 $RULED_49 $FILE_49
     TMP2=$(echo $FILE_OTHERS|sed -e "1s/.grib2/_new_part2.grib2/")
     grib_filter -o $TMP2 $RULED $FILE_OTHERS
+    TMP1=$(echo $FILE_49|sed -e "1s/.grib2/_new_part1.grib2/")
+    grib_filter -o $TMP1 $RULED_49 $FILE_49
   #done #FILE
 done #DATE
 echo "Removing temporary file $RULED"

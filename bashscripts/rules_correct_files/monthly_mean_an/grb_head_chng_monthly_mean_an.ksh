@@ -65,5 +65,5 @@ grib_filter -o $FILB $RULED $FILE
 done
 
 echo "Removing temporary file $RULED"
-#rm $RULED
+rm $RULED
 

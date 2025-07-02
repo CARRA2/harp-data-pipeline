@@ -16,13 +16,15 @@ source ./load_eccodes.sh
 ml eclib
 
 if [ -z $1 ]; then
-  echo "Please privide 2 args:"
+  echo "Please provide 3 args:"
   echo "period for daily mean in format YYYYMM"
   echo "origin (no-ar-ce or no-ar-cw)"
+  echo "level (sfc,sol,hl,ml or pl)"
   exit
 else
   PERIOD=$1
   ORIGIN=$2
+  LEVEL=$3
 fi
 
 YYYY=$(substring $PERIOD 1 4) #substring is parf ot the eclib tools
@@ -53,7 +55,7 @@ for DATE in $(seq -w $date_beg $date_end); do
   sed -i "s/ENDMONTH/$ENDMONTH/" $RULED
   sed -i "s/ENDDAY/$ENDDAY/" $RULED
   sed -i "s/ENDHOUR/$ENDHOUR/" $RULED
-  for FILE in $(ls $PATH_DATA/daily_mean_${ORIGIN}_an_*_${DATE}.grib2) ;do
+  for FILE in $(ls $PATH_DATA/daily_mean_${ORIGIN}_an_${LEVEL}_${DATE}.grib2) ;do
 #  FILE_FILTERED=$(echo $FILE|sed -e "1s/.grib2/_filtered.grib2/")
 #cat >  filter_173 << EOF
 #if ( param != 173 )
