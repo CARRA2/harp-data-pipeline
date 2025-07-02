@@ -191,7 +191,7 @@ levels_an=(hl pl sfc sol ml)
 
 # an files:
 if [[ ${levels_an[@]} =~ $levtype ]] && [[ $type == an ]]; then
-  echo "Doing monthly insta varialbles of $fytpe $levtype"
+  echo "Doing monthly insta variables of $fytpe $levtype"
   do_monthly_an_insta
 fi
 
