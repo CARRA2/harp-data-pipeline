@@ -16,6 +16,7 @@ else:
     param_code = int(sys.argv[3])
     origin = sys.argv[4]
     yyyymm = sys.argv[5]
+    ndays = int(sys.argv[6])
 
 domain={"no-ar-ce": {"Nx": 789,"Ny" : 989}, "no-ar-cw":{"Nx": 1069,"Ny" : 1269}}
 
@@ -38,7 +39,7 @@ print(f"lat and lon dimensions {latdim}, {londim}")
 #get the number of dayys
 year=int(yyyymm[0:4])
 month=int(yyyymm[4:6])
-ndays=calendar.monthrange(year, month)[1]
+#ndays=calendar.monthrange(year, month)[1]
 
 # packing all values here
 

@@ -136,15 +136,31 @@ conda activate py38
 # First combine all grib files for the month in one, then use
 # python to calculate monthly min or max
 
+NDAYS=$MAXDAY #use to update missing days below
+
 input_files=()
 for date in $(seq -w $date_beg $date_end); do
   #echo "Doing $date"
+
   IN=$WDIR/daily_minmax_${origin}_${type}_${levtype}_${date}.grib2
-   if [ ! -f $IN ]; then
-     echo "ERROR: data stream incomplete! Date $date is missing: $IN"
-     exit 1
+   if [[ ! -f $IN ]]; then
+     echo "WARNING: data stream incomplete! Date $date is missing: $IN"
+     echo "Ignoring $IN and carrying on for the moment"
+     let NDAYS=$NDAYS-1
+   else
+     input_files+=("$IN") # this creates the whole string for all the input files
    fi
-   input_files+=("$IN") # this creates the whole string for all the input files
+
+   if [[ $NDAYS -lt $MAXDAY_MMEANS ]]; then
+    echo "Insuficient days available for means: $NDAYS"
+    exit 1
+   fi
+
+   #if [ ! -f $IN ]; then
+   #  echo "ERROR: data stream incomplete! Date $date is missing: $IN"
+   #  exit 1
+   #fi
+   #input_files+=("$IN") # this creates the whole string for all the input files
 done
 #this file contains all the min/max params for the whole month
 tmpfile=$WDIR/tmp_daily_cat_${origin}_${type}_${levtype}.grib2
@@ -159,9 +175,9 @@ for param in ${all_permitted[@]}; do
   OUT=$WDIR/monthly_${param}_${origin}_${type}_${levtype}_$period.grib2
   echo "Doing $param"
 if [ -z $ECFPROJ_LIB ]; then
-  python ./calc_monthly_minmax.py $tmpfile $OUT $param $origin $period
+  python ./calc_monthly_minmax.py $tmpfile $OUT $param $origin $period $NDAYS
 else
-  python ${ECFPROJ_LIB}/bin/calc_monthly_minmax.py $tmpfile $OUT $param $origin $period
+  python ${ECFPROJ_LIB}/bin/calc_monthly_minmax.py $tmpfile $OUT $param $origin $period $NDAYS
 fi
   input_files+=("$OUT") # this creates the whole string for all the input files
 done
