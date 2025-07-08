@@ -481,21 +481,97 @@ EOF
 cd -
 }
 
+archive_daily_an_sfc_2023()
+{
+# archive all daily means for an files
+# daily means
+FTYPE=an
+maxday_month
+date_beg=${PERIOD}01
+date_end=${PERIOD}$MAXDAY
+cd $WRK
+LTYPE=sfc
+  for DATE in $(seq -w $date_beg $date_end); do
+    FILE=daily_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${DATE}_new.grib2
+    count_fields
+    echo "$FTYPE with $LTYPE doing $PARAMS  $LEVELS in $FILE"
+mars   << EOF
+archive,source=$FILE,database=$MARS_DATABASE,
+    DATE       = $DATE,
+    TIME       = 0000,
+    ORIGIN     = $ORIGIN,
+    STEP       = 0,
+    PARAM      = 31/33/34/134/151/165/166/167/207/235/3020/3073/3074/3075/174096/174098/228032/228141/228164/235244/260001/260057/260107/260108/260242/260260/260289/260650/260651/263006,
+    LEVELIST   = $LEVELS,
+    EXPVER     = prod,
+    CLASS      = RR,
+    LEVTYPE    = $LTYPE,
+    TYPE       = $FTYPE,
+    STREAM     = DAME,
+    EXPECT     = $EXPECT
+EOF
+  done
+
+cd -
+###   PARAM      = 33/34/134/151/165/166/167/207/235/3020/3073/3074/3075/228141/228164/260057/260107/260108/260242/260260/260289/174096/260001/228032/235244/260651/31/263006/260650,
+}
+
+archive_monthly_an_sfc_2023()
+{
+# archive sfc monthly means for an
+FTYPE=an
+DATE=${PERIOD}01 #this is for monthly
+cd $WRK
+#explicit change here for surface due to changes in parameters:
+# Surface roughness (climatological)  173  becomes 235244
+#Sea ice surface temperature  260649     becomes 263006
+#this should work up to 2023? Note commented line below, that apparently worked for previous years?
+# Testing this from 1993
+LTYPE=sfc
+FILE=monthly_mean_${ORIGIN}_${FTYPE}_${LTYPE}_${PERIOD}_new.grib2
+count_fields
+mars   << EOF
+archive,source=$FILE,database=$MARS_DATABASE,
+    DATE       = $DATE,
+    TIME       = 0000,
+    ORIGIN     = $ORIGIN,
+    STEP       = 0,
+    LEVELIST   = $LEVELS,
+    PARAM      = 31/33/34/134/151/165/166/167/207/235/3020/3073/3074/3075/174096/174098/228032/228141/228164/235244/260001/260057/260107/260108/260242/260260/260289/260650/260651/263006,
+    EXPVER     = prod,
+    CLASS      = RR,
+    LEVTYPE    = $LTYPE,
+    TYPE       = $FTYPE,
+    STREAM     = MODA,
+    EXPECT     = $EXPECT
+EOF
+cd -
+}
+
+
 #--------------------------------------------------------------
 
 #this part can be done by nhx
 
-archive_daily_an_sfc # special case for sfc an daily
+# using this to test errors in missing param in an fields
+#source archive_an_fields_special_case.sh # $PERIOD $ORIGIN
+
+#### DAILY
+#archive_daily_an_sfc # special case for sfc an daily- Replaced by the one below
+archive_daily_an_sfc_2023 # special case for sfc an daily
 archive_daily_an_others
 archive_daily_fc
 archive_daily_sum
 archive_daily_minmax
 
+#### MONTHLY
+#archive_monthly_an_sfc # special case for sfc an monthly. Replaced by the one below
+archive_monthly_an_sfc_2023 # special case for sfc an monthly
 archive_monthly_an_others
-archive_monthly_an_sfc # special case for sfc an monthly
 archive_monthly_fc
 archive_monthly_accum
 archive_monthly_minmax
 cd /home/nhx/scr/carra_means/archive
 source ./check_for_errors.sh
+
 cd -

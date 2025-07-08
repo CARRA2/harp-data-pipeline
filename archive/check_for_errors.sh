@@ -19,4 +19,15 @@ if [ -n "$OUT" ]; then
         echo "$OUT" >> ${FILE}
 	echo "------------------------------------" >> ${FILE}
 fi
+
+FILE=$(echo $PROC | tr ' ' '_')_headers_trouble.txt
+OUT_PARAM=$(grep "Could not match PARAM" $SL 2>&1)
+if [ -n "$OUT_PARAM" ]; then
+        FILE=$(echo $PROC | tr ' ' '_')_headers_trouble.txt
+        echo "MISSING PARAMETERS for: $PROC" > ${FILE}
+        echo "------------------------------------" >> ${FILE}
+        echo "$OUT_PARAM" >> ${FILE}
+        echo "------------------------------------" >> ${FILE}
+fi
+
 done
