@@ -127,11 +127,11 @@ def create_daily_monthly_means(stream:str):
     long_rule=f"((monthly_mean_fc_sfc == complete) and (monthly_mean_fc_accum == complete) and {mm[0]} and {mm[1]} and {mm[2]} and {mm[3]} and {mm[4]})"
     t1.add_trigger(long_rule)
 
-    t1 = run.add_task("archive_to_ecfs")
-    t1.add_trigger("(make_summary == complete)")
+    #t1 = run.add_task("archive_to_ecfs")
+    #t1.add_trigger("(make_summary == complete)")
 
-    t1 = run.add_task("clean_scratch")
-    t1.add_trigger("(archive_to_ecfs == complete)")
+    #t1 = run.add_task("clean_scratch")
+    #t1.add_trigger("(archive_to_ecfs == complete)")
 
     return run
 

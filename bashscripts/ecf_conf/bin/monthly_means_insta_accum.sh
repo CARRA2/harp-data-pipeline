@@ -101,6 +101,7 @@ NDAYS=$MAXDAY #use to update missing days below
  input_files=()
  for date in $(seq -w $date_beg $date_end); do
    IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib2
+   echo $IN
    if [ ! -f $IN ]; then
      #echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      echo "WARNING: data stream incomplete! Date $date is missing: $IN"

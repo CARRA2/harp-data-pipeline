@@ -33,7 +33,10 @@ export CARRA_PAR_AN_PL="60/75/76/129/130/131/132/157/246/247/3014/260028/260238/
 export CARRA_PAR_AN_SOL="260199/260644"
 
 #for daily_mean_an_insta_sfc.sh
-export CARRA_PAR_AN_SFC="33/34/134/151/165/166/167/207/235/3020/3073/3074/3075/228141/228164/260057/260107/260108/260242/260260/260289/174096/260001/228032/173/260651/31/260649/174098/260650" #note: 228032 is the instantaneous "snow albedo" in the list from andras: https://confluence.ecmwf.int/display/COPSRV/Daily+and+monthly+mean+variables+in+CARRA
+#export CARRA_PAR_AN_SFC="33/34/134/151/165/166/167/207/235/3020/3073/3074/3075/228141/228164/260057/260107/260108/260242/260260/260289/174096/260001/228032/173/260651/31/260649/174098/260650" #note: 228032 is the instantaneous "snow albedo" in the list from andras: https://confluence.ecmwf.int/display/COPSRV/Daily+and+monthly+mean+variables+in+CARRA
+
+#removed two here:
+export CARRA_PAR_AN_SFC="33/34/134/151/165/166/167/207/235/3020/3073/3074/3075/228141/228164/260057/260107/260108/260260/173/31/174098" #note: 228032 is the instantaneous "snow albedo" in the list from andras: https://confluence.ecmwf.int/display/COPSRV/Daily+and+monthly+mean+variables+in+CARRA
 
 #for daily_mean_an_insta_ml.sh
 export CARRA_PAR_AN_ML="75/76/130/131/132/133/246/247/260028/260155/260257"
