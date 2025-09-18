@@ -1,0 +1,10 @@
+list,
+class=rr,
+database=marser,
+date=YYYY-MM-DD/to/YYYY-MM-DD,
+expver=prod,
+levtype=sfc,
+origin=ORIGIN,
+param=228228/235015/260645/174008/260430/260259/235072/146/147/235019/235071/47/260264/176/169/210/177/175/211/178/179/235017/235018,
+stream=dame,
+type=fc
