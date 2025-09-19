@@ -57,12 +57,20 @@ def create_daily_dashboard(data_file, output_dir, output_file):
             # --- Process monthly (moda) data ---
             moda_missing_info = []
             for template, details in record.get('templates', {}).items():
-                if details.get('stream') == 'moda' and 'missing_params' in details:
-                    param_list = ", ".join(details['missing_params'])
-                    short_template = template.replace("mars_request_", "")
-                    short_template = short_template.replace("_levels","").replace("_", "/")
-                    moda_missing_info.append(f"  - {short_template}: {param_list}")
-            
+                if details.get('stream') == 'moda':
+                    short_template = template.replace("mars_request_", "").replace("_levels", "").replace("_", "/")
+                    template_info = []
+                    if 'missing_params' in details:
+                        param_list = ", ".join(details['missing_params'])
+                        template_info.append(f"Missing Params: {param_list}")
+                    if 'missing_levels' in details:
+                        levels_details = "".join([f"<li>Param {p}: {', '.join(l)}</li>" for p, l in details['missing_levels'].items()])
+                        levels_html = f"<details><summary>Missing Levels</summary><ul>{levels_details}</ul></details>"
+                        template_info.append(levels_html)
+                    
+                    if template_info:
+                        moda_missing_info.append(f"<b>{short_template}</b>: {' | '.join(template_info)}")
+
             subplot_title = f"<b>{calendar.month_name[month]} {year}</b>"
             if moda_missing_info:
                 subplot_title += "<br><i>Monthly Missing (moda):</i><br>" + "<br>".join(moda_missing_info)
@@ -70,16 +78,25 @@ def create_daily_dashboard(data_file, output_dir, output_file):
 
 
             # --- Process daily (dame) data ---
-            daily_missing_params = defaultdict(list)
+            daily_missing_details = defaultdict(list)
             for template, details in record.get('templates', {}).items():
                 if details.get('stream') == 'dame' and 'missing_days' in details:
-                    for day_str, params in details['missing_days'].items():
+                    for day_str, day_info in details['missing_days'].items():
                         day = datetime.datetime.strptime(day_str, "%Y-%m-%d").day
                         short_template = template.replace("mars_request_", "")
-                        daily_missing_params[day].extend(
-                            #f"<li><b>{short_template}</b>: {', '.join(params)}</li>"
-                            f"<b>{short_template}</b>: {', '.join(params)}"
-                        )
+                        
+                        missing_parts = []
+                        if "missing_params" in day_info:
+                            missing_parts.append(f"Params: {', '.join(day_info['missing_params'])}")
+                        if "missing_levels" in day_info:
+                            levels_details = "".join([f"<li>Param {p}: {', '.join(l)}</li>" for p, l in day_info['missing_levels'].items()])
+                            levels_html = f"<details><summary>Levels</summary><ul>{levels_details}</ul></details>"
+                            missing_parts.append(levels_html)
+                        
+                        if missing_parts:
+                            daily_missing_details[day].append(
+                                f"<b>{short_template}</b>: {' '.join(missing_parts)}"
+                            )
 
             # --- Create Calendar Data ---
             cal = calendar.Calendar(firstweekday=0) # Monday=0
@@ -98,10 +115,9 @@ def create_daily_dashboard(data_file, output_dir, output_file):
                         hover_text_week.append("")
                     else:
                         day_num = day_date.day
-                        if day_num in daily_missing_params:
+                        if day_num in daily_missing_details:
                             z_week.append(0) # Incomplete
-                            missing_list = "".join(daily_missing_params[day_num]).replace("_","/").replace("_levels","")
-                            #hover_text_week.append(f"<b>{day_date}</b><br><b>Status: Incomplete</b><ul>{missing_list}</ul>")
+                            missing_list = "".join(daily_missing_details[day_num]).replace("_","/").replace("_levels","")
                             hover_text_week.append(f"<b>{day_date}</b><br><b>Status: Incomplete </b>{missing_list} ")
                         else:
                             z_week.append(1) # Complete

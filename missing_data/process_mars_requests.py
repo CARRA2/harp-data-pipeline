@@ -8,9 +8,11 @@ import argparse
 import re
 import json
 
-def parse_params_from_template(template_content):
-    """Extracts param values from a mars template."""
+def parse_template_info(template_content):
+    """Extracts param, levelist, and levtype values from a mars template."""
     params = set()
+    levels = set()
+    levtype = None
     for line in template_content.splitlines():
         line = line.strip()
         if line.startswith("param"):
@@ -18,14 +20,23 @@ def parse_params_from_template(template_content):
             if match:
                 param_str = match.group(1).strip().rstrip(',')
                 params.update(p for p in param_str.split('/') if p)
-    return params
+        elif line.startswith("levelist"):
+            match = re.search(r'levelist\s*=\s*(.*)', line)
+            if match:
+                level_str = match.group(1).strip().rstrip(',')
+                levels.update(l for l in level_str.split('/') if l)
+        elif line.startswith("levtype"):
+            match = re.search(r'levtype\s*=\s*(.*)', line)
+            if match:
+                levtype = match.group(1).strip().rstrip(',')
+    return params, levels, levtype
 
-def parse_params_from_output(output):
-    """Extracts param values from the mars command output."""
-    params = set()
+def parse_output_info(output):
+    """Extracts param values and their levels from the mars command output."""
+    param_levels = {}
     lines = output.strip().splitlines()
     if not lines:
-        return params
+        return param_levels
 
     header_index = -1
     for i, line in enumerate(lines):
@@ -35,20 +46,30 @@ def parse_params_from_output(output):
     
     if header_index == -1:
         print("Warning: 'param' column not found in mars output header.", file=sys.stderr)
-        return params
+        return param_levels
 
     header = lines[header_index].split()
     try:
         param_index = header.index("param")
     except ValueError:
         print("Warning: 'param' column not found in mars output header.", file=sys.stderr)
-        return params
+        return param_levels
+
+    level_index = -1
+    if "levelist" in header:
+        level_index = header.index("levelist")
 
     for line in lines[header_index + 1:]:
         parts = line.split()
         if len(parts) > param_index:
-            params.add(parts[param_index])
-    return params
+            param = parts[param_index]
+            if param not in param_levels:
+                param_levels[param] = set()
+            
+            if level_index != -1 and len(parts) > level_index:
+                param_levels[param].add(parts[level_index])
+                
+    return param_levels
 
 def run_mars_command(temp_filename):
     """Runs the mars command and returns the output."""
@@ -102,7 +123,7 @@ def process_mars_requests(date_str, origin, template_dir="mars_templates"):
         with open(template_path, "r") as f:
             template_content = f.read()
 
-        expected_params = parse_params_from_template(template_content)
+        expected_params, expected_levels, levtype = parse_template_info(template_content)
         if not expected_params:
             print(f"Warning: No 'param' definition found in {template_filename}")
 
@@ -110,7 +131,7 @@ def process_mars_requests(date_str, origin, template_dir="mars_templates"):
 
         if "dame" in template_filename:
             template_results["stream"] = "dame"
-            missing_days = {}
+            missing_info = {}
             for day in range(1, num_days_in_month + 1):
                 day_str = f"{date.year}-{date.month:02d}-{day:02d}"
                 print(f"  - Checking date: {day_str}")
@@ -126,16 +147,32 @@ def process_mars_requests(date_str, origin, template_dir="mars_templates"):
                 
                 output = run_mars_command(temp_filename)
                 if output is not None:
-                    actual_params = parse_params_from_output(output)
+                    actual_param_levels = parse_output_info(output)
+                    actual_params = set(actual_param_levels.keys())
                     missing_params = expected_params - actual_params
+                    
+                    day_missing_info = {}
                     if missing_params:
-                        missing_days[day_str] = sorted(list(missing_params))
+                        day_missing_info["missing_params"] = sorted(list(missing_params))
+
+                    if levtype in ['hl', 'pl', 'ml']:
+                        missing_levels = {}
+                        for param, actual_levels in actual_param_levels.items():
+                            if param in expected_params:
+                                missing = expected_levels - actual_levels
+                                if missing:
+                                    missing_levels[param] = sorted(list(missing))
+                        if missing_levels:
+                            day_missing_info["missing_levels"] = missing_levels
+                    
+                    if day_missing_info:
+                        missing_info[day_str] = day_missing_info
                 
                 if os.path.exists(temp_filename):
                     os.remove(temp_filename)
 
-            if missing_days:
-                template_results["missing_days"] = missing_days
+            if missing_info:
+                template_results["missing_days"] = missing_info
 
         elif "moda" in template_filename:
             template_results["stream"] = "moda"
@@ -154,10 +191,22 @@ def process_mars_requests(date_str, origin, template_dir="mars_templates"):
 
             output = run_mars_command(temp_filename)
             if output is not None:
-                actual_params = parse_params_from_output(output)
+                actual_param_levels = parse_output_info(output)
+                actual_params = set(actual_param_levels.keys())
                 missing_params = expected_params - actual_params
+                
                 if missing_params:
                     template_results["missing_params"] = sorted(list(missing_params))
+
+                if levtype in ['hl', 'pl', 'ml']:
+                    missing_levels = {}
+                    for param, actual_levels in actual_param_levels.items():
+                        if param in expected_params:
+                            missing = expected_levels - actual_levels
+                            if missing:
+                                missing_levels[param] = sorted(list(missing))
+                    if missing_levels:
+                        template_results["missing_levels"] = missing_levels
 
             if os.path.exists(temp_filename):
                 os.remove(temp_filename)
@@ -166,7 +215,7 @@ def process_mars_requests(date_str, origin, template_dir="mars_templates"):
             print(f"Skipping template with unknown stream type: {template_filename}")
             continue
 
-        if "missing_days" in template_results or "missing_params" in template_results:
+        if "missing_days" in template_results or "missing_params" in template_results or "missing_levels" in template_results:
             results["templates"][template_filename] = template_results
         
         print("-" * 40)
