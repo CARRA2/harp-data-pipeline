@@ -1,0 +1,11 @@
+list,
+class=rr,
+database=marser,
+date=PERIOD,
+expver=prod,
+levtype=sol,
+levelist=2/1,
+origin=ORIGIN,
+param=260199/260644,
+stream=dame,
+type=an
