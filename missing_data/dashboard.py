@@ -8,7 +8,7 @@ from collections import defaultdict
 import calendar
 import datetime
 
-def create_daily_dashboard(data_file, output_dir):
+def create_daily_dashboard(data_file, output_dir, output_file):
     """
     Generates interactive HTML dashboards with monthly calendar heatmaps 
     showing daily data completeness.
@@ -76,7 +76,8 @@ def create_daily_dashboard(data_file, output_dir):
                         day = datetime.datetime.strptime(day_str, "%Y-%m-%d").day
                         short_template = template.replace("mars_request_", "")
                         daily_missing_params[day].extend(
-                            f"<li><b>{short_template}</b>: {', '.join(params)}</li>"
+                            #f"<li><b>{short_template}</b>: {', '.join(params)}</li>"
+                            f"<b>{short_template}</b>: {', '.join(params)}"
                         )
 
             # --- Create Calendar Data ---
@@ -99,10 +100,11 @@ def create_daily_dashboard(data_file, output_dir):
                         if day_num in daily_missing_params:
                             z_week.append(0) # Incomplete
                             missing_list = "".join(daily_missing_params[day_num])
-                            hover_text_week.append(f"<b>{day_date}</b><br><b>Status: Incomplete</b><ul>{missing_list}</ul>")
+                            #hover_text_week.append(f"<b>{day_date}</b><br><b>Status: Incomplete</b><ul>{missing_list}</ul>")
+                            hover_text_week.append(f"<b>{day_date}</b><br><b>Status: Incomplete </b>{missing_list}")
                         else:
                             z_week.append(1) # Complete
-                            hover_text_week.append(f"<b>{day_date}</b><br><b>Status: Complete</b>")
+                            hover_text_week.append(f"<b>{day_date}</b><br><b>Status: Complete </b>")
                 z.append(z_week)
                 hover_text.append(hover_text_week)
                 week_labels.append(f"Week {week_num + 1}")
@@ -143,7 +145,7 @@ def create_daily_dashboard(data_file, output_dir):
         fig.update_yaxes(autorange="reversed")
 
 
-        output_path = os.path.join(output_dir, f"dashboard_{domain}.html")
+        output_path = os.path.join(output_dir, output_file) #f"dashboard_{domain}.html")
         fig.write_html(output_path)
         print(f"Dashboard for domain '{domain}' saved to {output_path}")
 
@@ -152,5 +154,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Create interactive daily completeness dashboards.")
     parser.add_argument("--data-file", default="completeness_data.json", help="Input JSON data file.")
     parser.add_argument("--output-dir", default="dashboards", help="Directory to save dashboard HTML files.")
+    parser.add_argument("--output-file", default="dashboards", help="Directory to save dashboard HTML files.")
     args = parser.parse_args()
-    create_daily_dashboard(args.data_file, args.output_dir)
+    create_daily_dashboard(args.data_file, args.output_dir,args.output_file)
