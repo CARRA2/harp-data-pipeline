@@ -1,0 +1,11 @@
+list,
+class=rr,
+database=marser,
+date=YYYYMM01,
+expver=prod,
+levelist=500/400/300/250/200/150/100/75/50/30/15,
+levtype=hl,
+origin=ORIGIN,
+param=10/54/130/157/246/247/3031,
+stream=moda,
+type=an

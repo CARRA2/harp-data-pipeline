@@ -1,7 +1,7 @@
 list,
 class=rr,
 database=marser,
-date=YYYY-MM-DD/to/YYYY-MM-DD,
+date=PERIOD,
 expver=prod,
 levtype=sfc,
 origin=ORIGIN,

@@ -1,10 +1,10 @@
 list,
 class=rr,
 database=marser,
-date=YYYYMMDD,
+date=PERIOD,
 expver=prod,
 levtype=sfc,
 origin=ORIGIN,
 param=33/34/134/151/165/166/167/207/235/3020/3073/3074/3075/228141/228164/260057/260107/260108/260242/260260/260289/174096/260001/228032/235244/260651/31/263006/174098/260650,
-stream=moda,
+stream=dame,
 type=an
