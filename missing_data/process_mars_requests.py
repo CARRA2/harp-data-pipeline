@@ -5,6 +5,7 @@ from datetime import datetime
 import calendar
 import argparse
 import re
+import json
 
 def parse_params_from_template(template_content):
     """Extracts param values from a mars template."""
@@ -48,30 +49,50 @@ def parse_params_from_output(output):
             params.add(parts[param_index])
     return params
 
-def process_mars_requests(date_str, origin, report_file, template_dir = "mars_templates") :
+def run_mars_command(temp_filename):
+    """Runs the mars command and returns the output."""
+    try:
+        command = ["mars", temp_filename]
+        print(f"Executing command: {' '.join(command)}")
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            check=True
+        )
+        return result.stdout
+    except FileNotFoundError:
+        print("Error: 'mars' command not found. Make sure it's in your PATH.", file=sys.stderr)
+        return None
+    except subprocess.CalledProcessError as e:
+        print(f"Error executing mars command for {temp_filename}:", file=sys.stderr)
+        print(e.stderr, file=sys.stderr)
+        return None
+
+def process_mars_requests(date_str, origin, template_dir="mars_templates"):
     """
     Fills in the date and origin in mars templates, calls the mars command,
-    and identifies missing parameters.
+    and identifies missing parameters, returning a structured dictionary.
     """
-    report_lines = []
-    
     try:
         date = datetime.strptime(date_str, "%Y%m")
     except ValueError:
         print("Error: Period must be in YYYYMM format.", file=sys.stderr)
         sys.exit(1)
 
-    #template_dir = "mars_templates"
     if not os.path.isdir(template_dir):
         print(f"Error: Directory '{template_dir}' not found.", file=sys.stderr)
         sys.exit(1)
 
-    _, num_days = calendar.monthrange(date.year, date.month)
-    start_date = f"{date.year}-{date.month:02d}-01"
-    end_date = f"{date.year}-{date.month:02d}-{num_days}"
-    date_range = f"{start_date}/to/{end_date}"
+    results = {
+        "domain": origin,
+        "period": date_str,
+        "templates": {}
+    }
 
-    for template_filename in os.listdir(template_dir):
+    _, num_days_in_month = calendar.monthrange(date.year, date.month)
+
+    for template_filename in sorted(os.listdir(template_dir)):
         template_path = os.path.join(template_dir, template_filename)
         if not os.path.isfile(template_path):
             continue
@@ -84,67 +105,112 @@ def process_mars_requests(date_str, origin, report_file, template_dir = "mars_te
         if not expected_params:
             print(f"Warning: No 'param' definition found in {template_filename}")
 
-        modified_content = template_content.replace("YYYY", str(date.year))
-        modified_content = modified_content.replace("MM", f"{date.month:02d}")
-        modified_content = modified_content.replace("PERIOD", date_range)
-        modified_content = modified_content.replace("ORIGIN", origin)
+        template_results = {}
 
-        temp_filename = f"temp_{template_filename}"
-        with open(temp_filename, "w") as f:
-            f.write(modified_content)
+        if "dame" in template_filename:
+            template_results["stream"] = "dame"
+            missing_days = {}
+            for day in range(1, num_days_in_month + 1):
+                day_str = f"{date.year}-{date.month:02d}-{day:02d}"
+                print(f"  - Checking date: {day_str}")
+                
+                modified_content = template_content.replace("YYYY", str(date.year))
+                modified_content = modified_content.replace("MM", f"{date.month:02d}")
+                modified_content = modified_content.replace("PERIOD", day_str)
+                modified_content = modified_content.replace("ORIGIN", origin)
 
-        try:
-            command = ["mars", temp_filename]
-            print(f"Executing command: {' '.join(command)}")
-            result = subprocess.run(
-                command,
-                capture_output=True,
-                text=True,
-                check=True
-            )
+                temp_filename = f"temp_{template_filename}"
+                with open(temp_filename, "w") as f:
+                    f.write(modified_content)
+                
+                output = run_mars_command(temp_filename)
+                if output is not None:
+                    actual_params = parse_params_from_output(output)
+                    missing_params = expected_params - actual_params
+                    if missing_params:
+                        missing_days[day_str] = sorted(list(missing_params))
+                
+                if os.path.exists(temp_filename):
+                    os.remove(temp_filename)
 
-            print("Mars command output:")
-            print(result.stdout)
+            if missing_days:
+                template_results["missing_days"] = missing_days
 
-            actual_params = parse_params_from_output(result.stdout)
-            missing_params = expected_params - actual_params
+        elif "moda" in template_filename:
+            template_results["stream"] = "moda"
+            start_date = f"{date.year}-{date.month:02d}-01"
+            end_date = f"{date.year}-{date.month:02d}-{num_days_in_month}"
+            date_range = f"{start_date}/to/{end_date}"
 
-            if missing_params:
-                missing_str = f"!!! Missing parameters for {template_filename}: {', '.join(sorted(missing_params))} !!!"
-                print(f"\n{missing_str}\n")
-                report_lines.append(missing_str)
-            else:
-                print(f"\n+++ All expected parameters found for {template_filename}. +++\n")
+            modified_content = template_content.replace("YYYY", str(date.year))
+            modified_content = modified_content.replace("MM", f"{date.month:02d}")
+            modified_content = modified_content.replace("PERIOD", date_range)
+            modified_content = modified_content.replace("ORIGIN", origin)
 
-        except FileNotFoundError:
-            print("Error: 'mars' command not found. Make sure it's in your PATH.", file=sys.stderr)
-        except subprocess.CalledProcessError as e:
-            print(f"Error executing mars command for {template_filename}:", file=sys.stderr)
-            print(e.stderr, file=sys.stderr)
-        finally:
+            temp_filename = f"temp_{template_filename}"
+            with open(temp_filename, "w") as f:
+                f.write(modified_content)
+
+            output = run_mars_command(temp_filename)
+            if output is not None:
+                actual_params = parse_params_from_output(output)
+                missing_params = expected_params - actual_params
+                if missing_params:
+                    template_results["missing_params"] = sorted(list(missing_params))
+
             if os.path.exists(temp_filename):
                 os.remove(temp_filename)
+        
+        else:
+            print(f"Skipping template with unknown stream type: {template_filename}")
+            continue
+
+        if "missing_days" in template_results or "missing_params" in template_results:
+            results["templates"][template_filename] = template_results
+        
         print("-" * 40)
 
-    if report_file and report_lines:
-        with open(report_file, "w") as f:
-            f.write(f"Missing Parameters Report for {date_str} and origin {origin}\n")
-            f.write("=" * 40 + "\n")
-            for line in report_lines:
-                f.write(line + "\n")
-        print(f"\nMissing parameters report saved to {report_file}")
+    return results
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Process MARS requests for a given date and origin.")
+    parser = argparse.ArgumentParser(description="Process MARS requests for a given date and origin and output to JSON.")
     parser.add_argument("--period", required=True, help="The period in YYYYMM format.")
     parser.add_argument("--origin", required=True, choices=['no-ar-ce', 'no-ar-cw','no-ar-pa'], help="The origin value.")
-    parser.add_argument("--report-file", help="Path to the report file for missing parameters.")
+    parser.add_argument("--output-file", default="completeness_data.json", help="Path to the output JSON file.")
 
     args = parser.parse_args()
+    
     if args.origin == "no-ar-pa":
         print("CARRA2 templates")
         template_dir = "mars_templates_carra2"
     else:    
         print("CARRA1 templates")
         template_dir = "mars_templates_carra1"
-    process_mars_requests(args.period, args.origin, args.report_file,template_dir)
+        
+    result_data = process_mars_requests(args.period, args.origin, template_dir)
+
+    all_data = []
+    if os.path.exists(args.output_file):
+        with open(args.output_file, "r") as f:
+            try:
+                all_data = json.load(f)
+            except json.JSONDecodeError:
+                print(f"Warning: Could not decode JSON from {args.output_file}. Starting fresh.", file=sys.stderr)
+                all_data = []
+
+    # Check if data for this period and origin already exists and update it
+    found_index = -1
+    for i, item in enumerate(all_data):
+        if item.get("period") == args.period and item.get("domain") == args.origin:
+            found_index = i
+            break
+    
+    if found_index != -1:
+        all_data[found_index] = result_data
+        print(f"Updated data for period {args.period} and origin {args.origin} in {args.output_file}")
+    else:
+        all_data.append(result_data)
+        print(f"Added new data for period {args.period} and origin {args.origin} to {args.output_file}")
+
+    with open(args.output_file, "w") as f:
+        json.dump(all_data, f, indent=4, sort_keys=True)
