@@ -120,7 +120,7 @@ def process_mars_requests(date_str, origin, template_dir="mars_templates"):
                 modified_content = modified_content.replace("PERIOD", day_str)
                 modified_content = modified_content.replace("ORIGIN", origin)
 
-                temp_filename = f"temp_{template_filename}"
+                temp_filename = f"temp_{template_filename}_{origin}_{date_str}"
                 with open(temp_filename, "w") as f:
                     f.write(modified_content)
                 

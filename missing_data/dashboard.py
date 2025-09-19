@@ -60,6 +60,7 @@ def create_daily_dashboard(data_file, output_dir, output_file):
                 if details.get('stream') == 'moda' and 'missing_params' in details:
                     param_list = ", ".join(details['missing_params'])
                     short_template = template.replace("mars_request_", "")
+                    short_template = short_template.replace("_levels","").replace("_", "/")
                     moda_missing_info.append(f"  - {short_template}: {param_list}")
             
             subplot_title = f"<b>{calendar.month_name[month]} {year}</b>"
@@ -99,9 +100,9 @@ def create_daily_dashboard(data_file, output_dir, output_file):
                         day_num = day_date.day
                         if day_num in daily_missing_params:
                             z_week.append(0) # Incomplete
-                            missing_list = "".join(daily_missing_params[day_num])
+                            missing_list = "".join(daily_missing_params[day_num]).replace("_","/").replace("_levels","")
                             #hover_text_week.append(f"<b>{day_date}</b><br><b>Status: Incomplete</b><ul>{missing_list}</ul>")
-                            hover_text_week.append(f"<b>{day_date}</b><br><b>Status: Incomplete </b>{missing_list}")
+                            hover_text_week.append(f"<b>{day_date}</b><br><b>Status: Incomplete </b>{missing_list} ")
                         else:
                             z_week.append(1) # Complete
                             hover_text_week.append(f"<b>{day_date}</b><br><b>Status: Complete </b>")
