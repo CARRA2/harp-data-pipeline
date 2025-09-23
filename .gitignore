@@ -5,3 +5,4 @@
 *.x
 *.grib*
 __pycache__
+*.json
