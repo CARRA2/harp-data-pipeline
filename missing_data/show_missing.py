@@ -1,4 +1,4 @@
-
+#!/usr/bin/env python
 import json
 import argparse
 import pandas as pd
