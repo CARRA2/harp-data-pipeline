@@ -168,9 +168,11 @@ class CARRAArchiver:
                 # Get levels for non-surface files
                 result = subprocess.run(f'grib_ls -p level "{file_path}"', 
                                       shell=True, capture_output=True, text=True, check=True)
-                levels = sorted(set(line.strip() for line in result.stdout.split('\\n') 
+                levels = sorted(set(line.strip() for line in result.stdout.split('\n') 
                                   if line.strip() and not any(x in line for x in ['messages', 'grib2', 'lev'])))
                 levels_str = '/'.join(levels)
+                #import pdb
+                #pdb.set_trace()
             
             # Get expected count
             result = subprocess.run(f'module load ecmwf-toolbox && grib_count "{file_path}"', 

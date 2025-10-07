@@ -557,11 +557,11 @@ cd -
 #source archive_an_fields_special_case.sh # $PERIOD $ORIGIN
 
 #### DAILY
-#archive_daily_an_sfc # special case for sfc an daily- Replaced by the one below
+archive_daily_an_sfc # special case for sfc an daily- Replaced by the one below
 archive_daily_an_sfc_2023 # special case for sfc an daily
 archive_daily_an_others
 archive_daily_fc
-archive_daily_sum
+archive_daily_sums
 archive_daily_minmax
 
 #### MONTHLY

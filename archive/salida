@@ -1,315 +1,55 @@
-an with hl doing 10/54/130/157/246/247/3031  15/30/50/75/100/150/200/250/300/400/500 in monthly_mean_no-ar-ce_an_hl_202308_new.grib2
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+Selected days: 03, 04
+Processing daily mean for fc/sfc
+Period: 201302, Origin: no-ar-ce
+Days: 03, 04
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130203_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130204_new.grib2 not found
+
+Archiving summary: 0/2 files processed successfully
+Archiving completed with some errors
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
 mars - WARN - 
 mars - WARN - 
 MIR environment variables:
 MIR_CACHE_PATH=/lus/h2resw01/cache:{FILE?/ec/cache.1}/cache:{FILE?/ec/cache.2}/cache
 MIR_LSM_NAMED=1km.climate.v013
-Using MARS binary: /usr/local/apps/mars/versions/6.33.16.4/bin/mars.bin
-mars - INFO   - 20231214.161607 - Welcome to MARS
-mars - INFO   - 20231214.161607 - MARS_HOME=/usr/local/apps/mars/configs/prod
-mars - INFO   - 20231214.161607 - MARS Client build stamp: 20231102093543
-mars - INFO   - 20231214.161607 - MARS Client bundle version: 6.33.16.4
-mars - INFO   - 20231214.161607 - package mars-client version: 6.33.16
-mars - INFO   - 20231214.161607 - package mir version: 1.18.1
-mars - INFO   - 20231214.161607 - package odc version: 1.4.6
-mars - INFO   - 20231214.161607 - package fdb version: 5.11.26
-mars - INFO   - 20231214.161607 - package metkit version: 1.10.20
-mars - INFO   - 20231214.161607 - package eckit version: 1.24.5
-mars - INFO   - 20231214.161607 - package eccodes version: 2.32.3
-archive,source=monthly_mean_no-ar-ce_an_hl_202308_new.grib2,database=marser,
-    DATE       = 20230801,
-    TIME       = 0000,
-    ORIGIN     = no-ar-ce,
-    STEP       = 0,
-    LEVELIST   = 15/30/50/75/100/150/200/250/300/400/500,
-    PARAM      = 10/54/130/157/246/247/3031,
-    EXPVER     = prod,
-    CLASS      = RR,
-    LEVTYPE    = hl,
-    TYPE       = an,
-    STREAM     = MODA,
-    EXPECT     = 77 
-
-mars - INFO   - 20231214.161607 - Processing request 1
-
-ARCHIVE,
-    CLASS      = RR,
-    TYPE       = AN,
-    STREAM     = MODA,
-    ORIGIN     = NO-AR-CE,
-    EXPVER     = prod,
-    LEVTYPE    = HL,
-    LEVELIST   = 15/30/50/75/100/150/200/250/300/400/500,
-    PARAM      = 10/54/130/157/246/247/3031,
-    DATE       = 20230801,
-    SOURCE     = monthly_mean_no-ar-ce_an_hl_202308_new.grib2,
-    DISP       = N,
-    DATABASE   = marser,
-    EXPECT     = 77
-
-mars - INFO   - 20231214.161607 - Scanning and analysing GRIB file monthly_mean_no-ar-ce_an_hl_202308_new.grib2
-mars - INFO   - 20231214.161607 - Archiving 77 field(s) from 1 file(s)
-mars - INFO   - 20231214.161607 - Setting SO_SNDBUF to 33554432 (32.00 M)
-mars - INFO   - 20231214.161607 - Current value is 32768 (32.00 K)
-mars - INFO   - 20231214.161607 - Setting SO_RCVBUF to 33554432 (32.00 M)
-mars - INFO   - 20231214.161607 - Current value is 43690 (42.67 K)
-mars - INFO   - 20231214.161607 - Calling mars on 'marser-core', local port is 50669
-mars - INFO   - 20231214.161607 - Callback at address 10.100.192.101, port 50669
-mars - INFO   - 20231214.161607 - Mars client is on ac6-101.bullx (10.100.192.101) 50669
-mars - INFO   - 20231214.161607 - Mars server is on 10.112.1.23 35693
-mars - INFO   - 20231214.161607 - Server task is 872 [marser]
-mars - INFO   - 20231214.161607 - Sending monthly_mean_no-ar-ce_an_hl_202308_new.grib2
-mars - INFO   - 20231214.161607 - Archiving to layout 2773658 [marser]
-mars - INFO   - 20231214.161607 - Request time:  wall: 1 sec 
-mars - INFO   - 20231214.161607 -   Transfer to server: 130.99 Mbyte(s) in < 1 sec [1.95 Gbyte/sec] 
-mars - INFO   - 20231214.161607 -   Write to network: 130.99 Mbyte(s) in < 1 sec [4.55 Gbyte/sec] 
-mars - INFO   - 20231214.161607 -   Read from disk: 130.99 Mbyte(s) in < 1 sec [3.47 Gbyte/sec] 
-mars - INFO   - 20231214.161607 -   Read GRIBs for analyse: 130.99 Mbyte(s) in < 1 sec [3.58 Gbyte/sec] 
-mars - INFO   - 20231214.161607 - Memory used: 50.53 Mbyte(s)
-mars - INFO   - 20231214.161607 - No errors reported
-an with ml doing 75/76/130/131/132/133/246/247/260028/260155/260257  1/2/3/4/5/6/7/8/9/10/11/12/13/14/15/16/17/18/19/20/21/22/23/24/25/26/27/28/29/30/31/32/33/34/35/36/37/38/39/40/41/42/43/44/45/46/47/48/49/50/51/52/53/54/55/56/57/58/59/60/61/62/63/64/65 in monthly_mean_no-ar-ce_an_ml_202308_new.grib2
-mars - WARN - 
-mars - WARN - 
-MIR environment variables:
-MIR_CACHE_PATH=/lus/h2resw01/cache:{FILE?/ec/cache.1}/cache:{FILE?/ec/cache.2}/cache
-MIR_LSM_NAMED=1km.climate.v013
-Using MARS binary: /usr/local/apps/mars/versions/6.33.16.4/bin/mars.bin
-mars - INFO   - 20231214.161616 - Welcome to MARS
-mars - INFO   - 20231214.161616 - MARS_HOME=/usr/local/apps/mars/configs/prod
-mars - INFO   - 20231214.161616 - MARS Client build stamp: 20231102093543
-mars - INFO   - 20231214.161616 - MARS Client bundle version: 6.33.16.4
-mars - INFO   - 20231214.161616 - package mars-client version: 6.33.16
-mars - INFO   - 20231214.161616 - package mir version: 1.18.1
-mars - INFO   - 20231214.161616 - package odc version: 1.4.6
-mars - INFO   - 20231214.161616 - package fdb version: 5.11.26
-mars - INFO   - 20231214.161616 - package metkit version: 1.10.20
-mars - INFO   - 20231214.161616 - package eckit version: 1.24.5
-mars - INFO   - 20231214.161616 - package eccodes version: 2.32.3
-archive,source=monthly_mean_no-ar-ce_an_ml_202308_new.grib2,database=marser,
-    DATE       = 20230801,
-    TIME       = 0000,
-    ORIGIN     = no-ar-ce,
-    STEP       = 0,
-    LEVELIST   = 1/2/3/4/5/6/7/8/9/10/11/12/13/14/15/16/17/18/19/20/21/22/23/24/25/26/27/28/29/30/31/32/33/34/35/36/37/38/39/40/41/42/43/44/45/46/47/48/49/50/51/52/53/54/55/56/57/58/59/60/61/62/63/64/65,
-    PARAM      = 75/76/130/131/132/133/246/247/260028/260155/260257,
-    EXPVER     = prod,
-    CLASS      = RR,
-    LEVTYPE    = ml,
-    TYPE       = an,
-    STREAM     = MODA,
-    EXPECT     = 715 
-
-mars - INFO   - 20231214.161616 - Processing request 1
-
-ARCHIVE,
-    CLASS      = RR,
-    TYPE       = AN,
-    STREAM     = MODA,
-    ORIGIN     = NO-AR-CE,
-    EXPVER     = prod,
-    LEVTYPE    = ML,
-    LEVELIST   = 1/2/3/4/5/6/7/8/9/10/11/12/13/14/15/16/17/18/19/20/21/22/23/24/25/26/27/28/29/30/31/32/33/34/35/36/37/38/39/40/41/42/43/44/45/46/47/48/49/50/51/52/53/54/55/56/57/58/59/60/61/62/63/64/65,
-    PARAM      = 75/76/130/131/132/133/246/247/260028/260155/260257,
-    DATE       = 20230801,
-    SOURCE     = monthly_mean_no-ar-ce_an_ml_202308_new.grib2,
-    DISP       = N,
-    DATABASE   = marser,
-    EXPECT     = 715
-
-mars - WARN   - 20231214.161616 - EXPECT provided, special treatment of LNSP
-mars - WARN   - 20231214.161616 - and other single level parameters disabled
-mars - INFO   - 20231214.161616 - Scanning and analysing GRIB file monthly_mean_no-ar-ce_an_ml_202308_new.grib2
-mars - INFO   - 20231214.161616 - Archiving 715 field(s) from 1 file(s)
-mars - INFO   - 20231214.161616 - Analyse time:  wall: 1 sec 
-mars - INFO   - 20231214.161616 - Setting SO_SNDBUF to 33554432 (32.00 M)
-mars - INFO   - 20231214.161616 - Current value is 32768 (32.00 K)
-mars - INFO   - 20231214.161616 - Setting SO_RCVBUF to 33554432 (32.00 M)
-mars - INFO   - 20231214.161616 - Current value is 43690 (42.67 K)
-mars - INFO   - 20231214.161616 - Calling mars on 'marser-core', local port is 59845
-mars - INFO   - 20231214.161616 - Callback at address 10.100.192.101, port 59845
-mars - INFO   - 20231214.161616 - Mars client is on ac6-101.bullx (10.100.192.101) 59845
-mars - INFO   - 20231214.161616 - Mars server is on 10.112.1.23 45017
-mars - INFO   - 20231214.161616 - Server task is 332 [marser]
-mars - INFO   - 20231214.161616 - Sending monthly_mean_no-ar-ce_an_ml_202308_new.grib2
-mars - INFO   - 20231214.161621 - Archiving to layout 2773659 [marser]
-mars - INFO   - 20231214.161621 - Request time:  wall: 5 sec  cpu: 1 sec 
-mars - INFO   - 20231214.161621 -   Transfer to server: 1.00 Gbyte(s) in < 1 sec [1.32 Gbyte/sec] 
-mars - INFO   - 20231214.161621 -   Write to network: 1.00 Gbyte(s) in < 1 sec [2.23 Gbyte/sec] 
-mars - INFO   - 20231214.161621 -   Read from disk: 1.00 Gbyte(s) in < 1 sec [3.26 Gbyte/sec] 
-mars - INFO   - 20231214.161621 -   Processing in marser: wall: 5 sec 
-mars - INFO   - 20231214.161621 -   Read GRIBs for analyse: 1.00 Gbyte(s) in < 1 sec [3.59 Gbyte/sec] 
-mars - INFO   - 20231214.161621 - Memory used: 50.61 Mbyte(s)
-mars - INFO   - 20231214.161621 - No errors reported
-an with pl doing 60/75/76/129/130/131/132/157/246/247/3014/260028/260238/260257  10/20/30/50/70/100/150/200/250/300/400/500/600/700/750/800/825/850/875/900/925/950/1000 in monthly_mean_no-ar-ce_an_pl_202308_new.grib2
-mars - WARN - 
-mars - WARN - 
-MIR environment variables:
-MIR_CACHE_PATH=/lus/h2resw01/cache:{FILE?/ec/cache.1}/cache:{FILE?/ec/cache.2}/cache
-MIR_LSM_NAMED=1km.climate.v013
-Using MARS binary: /usr/local/apps/mars/versions/6.33.16.4/bin/mars.bin
-mars - INFO   - 20231214.161624 - Welcome to MARS
-mars - INFO   - 20231214.161624 - MARS_HOME=/usr/local/apps/mars/configs/prod
-mars - INFO   - 20231214.161624 - MARS Client build stamp: 20231102093543
-mars - INFO   - 20231214.161624 - MARS Client bundle version: 6.33.16.4
-mars - INFO   - 20231214.161624 - package mars-client version: 6.33.16
-mars - INFO   - 20231214.161624 - package mir version: 1.18.1
-mars - INFO   - 20231214.161624 - package odc version: 1.4.6
-mars - INFO   - 20231214.161624 - package fdb version: 5.11.26
-mars - INFO   - 20231214.161624 - package metkit version: 1.10.20
-mars - INFO   - 20231214.161624 - package eckit version: 1.24.5
-mars - INFO   - 20231214.161624 - package eccodes version: 2.32.3
-archive,source=monthly_mean_no-ar-ce_an_pl_202308_new.grib2,database=marser,
-    DATE       = 20230801,
-    TIME       = 0000,
-    ORIGIN     = no-ar-ce,
-    STEP       = 0,
-    LEVELIST   = 10/20/30/50/70/100/150/200/250/300/400/500/600/700/750/800/825/850/875/900/925/950/1000,
-    PARAM      = 60/75/76/129/130/131/132/157/246/247/3014/260028/260238/260257,
-    EXPVER     = prod,
-    CLASS      = RR,
-    LEVTYPE    = pl,
-    TYPE       = an,
-    STREAM     = MODA,
-    EXPECT     = 322 
-
-mars - INFO   - 20231214.161624 - Processing request 1
-
-ARCHIVE,
-    CLASS      = RR,
-    TYPE       = AN,
-    STREAM     = MODA,
-    ORIGIN     = NO-AR-CE,
-    EXPVER     = prod,
-    LEVTYPE    = PL,
-    LEVELIST   = 10/20/30/50/70/100/150/200/250/300/400/500/600/700/750/800/825/850/875/900/925/950/1000,
-    PARAM      = 60/75/76/129/130/131/132/157/246/247/3014/260028/260238/260257,
-    DATE       = 20230801,
-    SOURCE     = monthly_mean_no-ar-ce_an_pl_202308_new.grib2,
-    DISP       = N,
-    DATABASE   = marser,
-    EXPECT     = 322
-
-mars - INFO   - 20231214.161624 - Scanning and analysing GRIB file monthly_mean_no-ar-ce_an_pl_202308_new.grib2
-mars - INFO   - 20231214.161624 - Archiving 322 field(s) from 1 file(s)
-mars - INFO   - 20231214.161624 - Setting SO_SNDBUF to 33554432 (32.00 M)
-mars - INFO   - 20231214.161624 - Current value is 32768 (32.00 K)
-mars - INFO   - 20231214.161624 - Setting SO_RCVBUF to 33554432 (32.00 M)
-mars - INFO   - 20231214.161624 - Current value is 43690 (42.67 K)
-mars - INFO   - 20231214.161624 - Calling mars on 'marser-core', local port is 43123
-mars - INFO   - 20231214.161624 - Callback at address 10.100.192.101, port 43123
-mars - INFO   - 20231214.161624 - Mars client is on ac6-101.bullx (10.100.192.101) 43123
-mars - INFO   - 20231214.161624 - Mars server is on 10.112.1.23 44931
-mars - INFO   - 20231214.161624 - Server task is 607 [marser]
-mars - INFO   - 20231214.161624 - Sending monthly_mean_no-ar-ce_an_pl_202308_new.grib2
-mars - INFO   - 20231214.161626 - Archiving to layout 2773660 [marser]
-mars - INFO   - 20231214.161626 - Request time:  wall: 2 sec 
-mars - INFO   - 20231214.161626 -   Transfer to server: 422.01 Mbyte(s) in < 1 sec [1.37 Gbyte/sec] 
-mars - INFO   - 20231214.161626 -   Write to network: 422.01 Mbyte(s) in < 1 sec [1.97 Gbyte/sec] 
-mars - INFO   - 20231214.161626 -   Read from disk: 422.01 Mbyte(s) in < 1 sec [4.47 Gbyte/sec] 
-mars - INFO   - 20231214.161626 -   Processing in marser: wall: 2 sec 
-mars - INFO   - 20231214.161626 -   Read GRIBs for analyse: 422.01 Mbyte(s) in < 1 sec [5.46 Gbyte/sec] 
-mars - INFO   - 20231214.161626 - Memory used: 50.61 Mbyte(s)
-mars - INFO   - 20231214.161626 - No errors reported
-an with sfc doing 33/34/134/151/165/166/167/207/235/3020/3073/3074/3075/228141/228164/260057/260107/260108/260242/260260/260289/260509  0/2/10 in monthly_mean_no-ar-ce_an_sfc_202308_new.grib2
-mars - WARN - 
-mars - WARN - 
-MIR environment variables:
-MIR_CACHE_PATH=/lus/h2resw01/cache:{FILE?/ec/cache.1}/cache:{FILE?/ec/cache.2}/cache
-MIR_LSM_NAMED=1km.climate.v013
-Using MARS binary: /usr/local/apps/mars/versions/6.33.16.4/bin/mars.bin
-mars - INFO   - 20231214.161627 - Welcome to MARS
-mars - INFO   - 20231214.161627 - MARS_HOME=/usr/local/apps/mars/configs/prod
-mars - INFO   - 20231214.161627 - MARS Client build stamp: 20231102093543
-mars - INFO   - 20231214.161627 - MARS Client bundle version: 6.33.16.4
-mars - INFO   - 20231214.161627 - package mars-client version: 6.33.16
-mars - INFO   - 20231214.161627 - package mir version: 1.18.1
-mars - INFO   - 20231214.161627 - package odc version: 1.4.6
-mars - INFO   - 20231214.161627 - package fdb version: 5.11.26
-mars - INFO   - 20231214.161627 - package metkit version: 1.10.20
-mars - INFO   - 20231214.161627 - package eckit version: 1.24.5
-mars - INFO   - 20231214.161627 - package eccodes version: 2.32.3
-archive,source=monthly_mean_no-ar-ce_an_sfc_202308_new.grib2,database=marser,
-    DATE       = 20230801,
-    TIME       = 0000,
-    ORIGIN     = no-ar-ce,
-    STEP       = 0,
-    LEVELIST   = 0/2/10,
-    PARAM      = 33/34/134/151/165/166/167/207/235/3020/3073/3074/3075/228141/228164/260057/260107/260108/260242/260260/260289/260509,
-    EXPVER     = prod,
-    CLASS      = RR,
-    LEVTYPE    = sfc,
-    TYPE       = an,
-    STREAM     = MODA,
-    EXPECT     = 22 
-
-mars - INFO   - 20231214.161627 - Processing request 1
-
-ARCHIVE,
-    CLASS      = RR,
-    TYPE       = AN,
-    STREAM     = MODA,
-    ORIGIN     = NO-AR-CE,
-    EXPVER     = prod,
-    LEVTYPE    = SFC,
-    PARAM      = 33/34/134/151/165/166/167/207/235/3020/3073/3074/3075/228141/228164/260057/260107/260108/260242/260260/260289/260509,
-    DATE       = 20230801,
-    SOURCE     = monthly_mean_no-ar-ce_an_sfc_202308_new.grib2,
-    DISP       = N,
-    DATABASE   = marser,
-    EXPECT     = 22
-
-mars - INFO   - 20231214.161627 - Scanning and analysing GRIB file monthly_mean_no-ar-ce_an_sfc_202308_new.grib2
-mars - ERROR  - 20231214.161627 - Field 7 is unknown
-mars - ERROR  - 20231214.161627 - Could not match PARAM (228004)
-'',
-    ORIGIN     = NO-AR-CE,
-    LEVTYPE    = SFC,
-    PARAM      = 228004,
-    EXPVER     = prod,
-    CLASS      = RR,
-    TYPE       = AN,
-    STREAM     = MODA,
-    DATE       = 20230801
-
-mars - ERROR  - 20231214.161627 - Error occured for field 7
-mars - WARN   - 20231214.161627 - Error opening database marser (-7)
-mars - ERROR  - 20231214.161627 - Failed to open database 'marser' for archive
-mars - INFO   - 20231214.161627 -   Read GRIBs for analyse: 9.47 Mbyte(s) in < 1 sec [741.69 Mbyte/sec] 
-mars - INFO   - 20231214.161627 - Memory used: 45.91 Mbyte(s)
-mars - ERROR  - 20231214.161627 - Some errors reported (last error -2)
-an with sol doing 260199/260644  1/2 in monthly_mean_no-ar-ce_an_sol_202308_new.grib2
-mars - WARN - 
-mars - WARN - 
-MIR environment variables:
-MIR_CACHE_PATH=/lus/h2resw01/cache:{FILE?/ec/cache.1}/cache:{FILE?/ec/cache.2}/cache
-MIR_LSM_NAMED=1km.climate.v013
-Using MARS binary: /usr/local/apps/mars/versions/6.33.16.4/bin/mars.bin
-mars - INFO   - 20231214.161628 - Welcome to MARS
-mars - INFO   - 20231214.161628 - MARS_HOME=/usr/local/apps/mars/configs/prod
-mars - INFO   - 20231214.161628 - MARS Client build stamp: 20231102093543
-mars - INFO   - 20231214.161628 - MARS Client bundle version: 6.33.16.4
-mars - INFO   - 20231214.161628 - package mars-client version: 6.33.16
-mars - INFO   - 20231214.161628 - package mir version: 1.18.1
-mars - INFO   - 20231214.161628 - package odc version: 1.4.6
-mars - INFO   - 20231214.161628 - package fdb version: 5.11.26
-mars - INFO   - 20231214.161628 - package metkit version: 1.10.20
-mars - INFO   - 20231214.161628 - package eckit version: 1.24.5
-mars - INFO   - 20231214.161628 - package eccodes version: 2.32.3
-archive,source=monthly_mean_no-ar-ce_an_sol_202308_new.grib2,database=marser,
-    DATE       = 20230801,
-    TIME       = 0000,
-    ORIGIN     = no-ar-ce,
-    STEP       = 0,
+Using MARS binary: /usr/local/apps/mars/versions/6.33.26.3/bin/mars.bin
+mars - INFO   - 20250811.135319 - Welcome to MARS
+mars - INFO   - 20250811.135319 - MARS_HOME=/usr/local/apps/mars/configs/prod
+mars - INFO   - 20250811.135319 - MARS Client build stamp: 20250727165012
+mars - INFO   - 20250811.135319 - MARS Client bundle version: 6.33.26.3
+mars - INFO   - 20250811.135319 - package mars-client version: 6.33.26
+mars - INFO   - 20250811.135319 - package mir version: 1.23.1
+mars - INFO   - 20250811.135319 - package odc version: 1.6.1
+mars - INFO   - 20250811.135319 - package fdb version: 5.17.3
+mars - INFO   - 20250811.135319 - package metkit version: 1.14.1
+mars - INFO   - 20250811.135319 - package eckit version: 1.31.4
+mars - INFO   - 20250811.135319 - package eccodes version: 2.41.1
+archive,source="/ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/02/monthly_mean_no-ar-ce_an_sol_201302_new.grib2",database=marser,
+    DATE    = 20130201,
+    TIME    = 0000,
+    ORIGIN    = no-ar-ce,    STEP    = 0,
     LEVELIST   = 1/2,
-    PARAM      = 260199/260644,
-    EXPVER     = prod,
-    CLASS      = RR,
+    PARAM    = 260199/260644,
+    EXPVER    = prod,
+    CLASS    = RR,
     LEVTYPE    = sol,
-    TYPE       = an,
-    STREAM     = MODA,
-    EXPECT     = 4 
+    TYPE    = an,
+    STREAM    = MODA,
+    EXPECT    = 4
 
-mars - INFO   - 20231214.161628 - Processing request 1
+mars - INFO   - 20250811.135319 - Processing request 1
 
 ARCHIVE,
     CLASS      = RR,
@@ -320,28 +60,562 @@ ARCHIVE,
     LEVTYPE    = SOL,
     LEVELIST   = 1/2,
     PARAM      = 260199/260644,
-    DATE       = 20230801,
-    SOURCE     = monthly_mean_no-ar-ce_an_sol_202308_new.grib2,
+    DATE       = 20130201,
+    SOURCE     = "/ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/02/monthly_mean_no-ar-ce_an_sol_201302_new.grib2",
     DISP       = N,
     DATABASE   = marser,
     EXPECT     = 4
 
-mars - INFO   - 20231214.161628 - Scanning and analysing GRIB file monthly_mean_no-ar-ce_an_sol_202308_new.grib2
-mars - INFO   - 20231214.161628 - Archiving 4 field(s) from 1 file(s)
-mars - INFO   - 20231214.161628 - Setting SO_SNDBUF to 33554432 (32.00 M)
-mars - INFO   - 20231214.161628 - Current value is 32768 (32.00 K)
-mars - INFO   - 20231214.161628 - Setting SO_RCVBUF to 33554432 (32.00 M)
-mars - INFO   - 20231214.161628 - Current value is 43690 (42.67 K)
-mars - INFO   - 20231214.161628 - Calling mars on 'marser-core', local port is 39449
-mars - INFO   - 20231214.161628 - Callback at address 10.100.192.101, port 39449
-mars - INFO   - 20231214.161628 - Mars client is on ac6-101.bullx (10.100.192.101) 39449
-mars - INFO   - 20231214.161628 - Mars server is on 10.112.1.23 54788
-mars - INFO   - 20231214.161628 - Server task is 431 [marser]
-mars - INFO   - 20231214.161628 - Sending monthly_mean_no-ar-ce_an_sol_202308_new.grib2
-mars - INFO   - 20231214.161628 - Archiving to layout 2773661 [marser]
-mars - INFO   - 20231214.161628 -   Transfer to server: 2.35 Mbyte(s) in < 1 sec [490.66 Mbyte/sec] 
-mars - INFO   - 20231214.161628 -   Write to network: 2.35 Mbyte(s) in < 1 sec [4.72 Gbyte/sec] 
-mars - INFO   - 20231214.161628 -   Read from disk: 2.35 Mbyte(s) in < 1 sec [695.88 Mbyte/sec] 
-mars - INFO   - 20231214.161628 -   Read GRIBs for analyse: 2.35 Mbyte(s) in < 1 sec [451.51 Mbyte/sec] 
-mars - INFO   - 20231214.161628 - Memory used: 47.35 Mbyte(s)
-mars - INFO   - 20231214.161628 - No errors reported
+mars - INFO   - 20250811.135319 - Scanning and analysing GRIB file /ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/02/monthly_mean_no-ar-ce_an_sol_201302_new.grib2
+mars - INFO   - 20250811.135320 - Archiving 4 field(s) from 1 file(s)
+mars - INFO   - 20250811.135320 - Setting SO_SNDBUF to 33554432 (32.00 M)
+mars - INFO   - 20250811.135320 - Current value is 32768 (32.00 K)
+mars - INFO   - 20250811.135320 - Setting SO_RCVBUF to 33554432 (32.00 M)
+mars - INFO   - 20250811.135320 - Current value is 43690 (42.67 K)
+mars - INFO   - 20250811.135320 - Calling mars on 'marser-core', local port is 52845
+mars - INFO   - 20250811.135320 - Callback at address 10.100.192.101, port 52845
+mars - INFO   - 20250811.135320 - Mars client is on ac6-101.bullx (10.100.192.101) 52845
+mars - INFO   - 20250811.135320 - Mars server is on 10.112.1.23 45280
+mars - INFO   - 20250811.135320 - Server task is 9474 [marser]
+mars - INFO   - 20250811.135320 - Sending /ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/02/monthly_mean_no-ar-ce_an_sol_201302_new.grib2
+mars - INFO   - 20250811.135320 - Archiving to layout 2895833 [marser]
+mars - INFO   - 20250811.135320 -   Transfer to server: 2.35 Mbyte(s) in < 1 sec [912.47 Mbyte/sec] 
+mars - INFO   - 20250811.135320 -   Write to network: 2.35 Mbyte(s) in < 1 sec [5.85 Gbyte/sec] 
+mars - INFO   - 20250811.135320 -   Read from disk: 2.35 Mbyte(s) in < 1 sec [1.77 Gbyte/sec] 
+mars - INFO   - 20250811.135320 -   Read GRIBs for analyse: 2.35 Mbyte(s) in < 1 sec [2.17 Gbyte/sec] 
+mars - INFO   - 20250811.135320 - Memory used: 56.86 Mbyte(s)
+mars - INFO   - 20250811.135320 - No errors reported
+Processing monthly mean for an/sol
+Period: 201302, Origin: no-ar-ce
+Processing file: /ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/02/monthly_mean_no-ar-ce_an_sol_201302_new.grib2
+Archiving an with sol doing 260199/260644 1/2 in monthly_mean_no-ar-ce_an_sol_201302_new.grib2
+Full file path: /ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/02/monthly_mean_no-ar-ce_an_sol_201302_new.grib2
+MARS script:
+archive,source="/ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/02/monthly_mean_no-ar-ce_an_sol_201302_new.grib2",database=marser,
+    DATE    = 20130201,
+    TIME    = 0000,
+    ORIGIN    = no-ar-ce,    STEP    = 0,
+    LEVELIST   = 1/2,
+    PARAM    = 260199/260644,
+    EXPVER    = prod,
+    CLASS    = RR,
+    LEVTYPE    = sol,
+    TYPE    = an,
+    STREAM    = MODA,
+    EXPECT    = 4
+
+==================================================
+
+Archiving summary: 1/1 files processed successfully
+Archiving completed successfully
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+Processing monthly mean for fc/sfc
+Period: 201302, Origin: no-ar-ce
+Warning: File monthly_mean_no-ar-ce_fc_sfc_201302_new.grib2 not found
+
+Archiving summary: 0/1 files processed successfully
+Archiving completed with some errors
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+Selected days: 10
+Processing daily mean for an/sol
+Period: 201304, Origin: no-ar-ce
+Days: 10
+Warning: File daily_mean_no-ar-ce_an_sol_20130410_new.grib2 not found
+
+Archiving summary: 0/1 files processed successfully
+Archiving completed with some errors
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+Selected days: 10, 11
+Processing daily mean for fc/sfc
+Period: 201304, Origin: no-ar-ce
+Days: 10, 11
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130410_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130411_new.grib2 not found
+
+Archiving summary: 0/2 files processed successfully
+Archiving completed with some errors
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+Processing monthly mean for an/sol
+Period: 201304, Origin: no-ar-ce
+Warning: File monthly_mean_no-ar-ce_an_sol_201304_new.grib2 not found
+
+Archiving summary: 0/1 files processed successfully
+Archiving completed with some errors
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+mars - WARN - 
+mars - WARN - 
+MIR environment variables:
+MIR_CACHE_PATH=/lus/h2resw01/cache:{FILE?/ec/cache.1}/cache:{FILE?/ec/cache.2}/cache
+MIR_LSM_NAMED=1km.climate.v013
+Using MARS binary: /usr/local/apps/mars/versions/6.33.26.3/bin/mars.bin
+mars - INFO   - 20250811.135325 - Welcome to MARS
+mars - INFO   - 20250811.135325 - MARS_HOME=/usr/local/apps/mars/configs/prod
+mars - INFO   - 20250811.135325 - MARS Client build stamp: 20250727165012
+mars - INFO   - 20250811.135325 - MARS Client bundle version: 6.33.26.3
+mars - INFO   - 20250811.135325 - package mars-client version: 6.33.26
+mars - INFO   - 20250811.135325 - package mir version: 1.23.1
+mars - INFO   - 20250811.135325 - package odc version: 1.6.1
+mars - INFO   - 20250811.135325 - package fdb version: 5.17.3
+mars - INFO   - 20250811.135325 - package metkit version: 1.14.1
+mars - INFO   - 20250811.135325 - package eckit version: 1.31.4
+mars - INFO   - 20250811.135325 - package eccodes version: 2.41.1
+archive,source="/ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/04/monthly_mean_no-ar-ce_fc_sfc_201304_new.grib2",database=marser,
+    DATE    = 20130401,
+    TIME    = 2100,
+    ORIGIN    = no-ar-ce,    STEP    = 3,
+
+    PARAM    = 260509/260648/78/79,
+    EXPVER    = prod,
+    CLASS    = RR,
+    LEVTYPE    = sfc,
+    TYPE    = fc,
+    STREAM    = MODA,
+    EXPECT    = 4
+
+mars - INFO   - 20250811.135325 - Processing request 1
+
+ARCHIVE,
+    CLASS      = RR,
+    TYPE       = FC,
+    STREAM     = MODA,
+    ORIGIN     = NO-AR-CE,
+    EXPVER     = prod,
+    LEVTYPE    = SFC,
+    PARAM      = 260509/260648/78/79,
+    DATE       = 20130401,
+    SOURCE     = "/ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/04/monthly_mean_no-ar-ce_fc_sfc_201304_new.grib2",
+    DISP       = N,
+    DATABASE   = marser,
+    EXPECT     = 4
+
+mars - INFO   - 20250811.135325 - Scanning and analysing GRIB file /ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/04/monthly_mean_no-ar-ce_fc_sfc_201304_new.grib2
+mars - INFO   - 20250811.135326 - Archiving 4 field(s) from 1 file(s)
+mars - INFO   - 20250811.135326 - Setting SO_SNDBUF to 33554432 (32.00 M)
+mars - INFO   - 20250811.135326 - Current value is 32768 (32.00 K)
+mars - INFO   - 20250811.135326 - Setting SO_RCVBUF to 33554432 (32.00 M)
+mars - INFO   - 20250811.135326 - Current value is 43690 (42.67 K)
+mars - INFO   - 20250811.135326 - Calling mars on 'marser-core', local port is 37761
+mars - INFO   - 20250811.135326 - Callback at address 10.100.192.101, port 37761
+mars - INFO   - 20250811.135326 - Mars client is on ac6-101.bullx (10.100.192.101) 37761
+mars - INFO   - 20250811.135326 - Mars server is on 10.112.1.23 46648
+mars - INFO   - 20250811.135326 - Server task is 5663 [marser]
+mars - INFO   - 20250811.135326 - Sending /ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/04/monthly_mean_no-ar-ce_fc_sfc_201304_new.grib2
+mars - INFO   - 20250811.135326 - Archiving to layout 2895836 [marser]
+mars - INFO   - 20250811.135326 -   Transfer to server: 8.28 Mbyte(s) in < 1 sec [1.48 Gbyte/sec] 
+mars - INFO   - 20250811.135326 -   Write to network: 8.28 Mbyte(s) in < 1 sec [6.53 Gbyte/sec] 
+mars - INFO   - 20250811.135326 -   Read from disk: 8.28 Mbyte(s) in < 1 sec [2.24 Gbyte/sec] 
+mars - INFO   - 20250811.135326 -   Read GRIBs for analyse: 8.28 Mbyte(s) in < 1 sec [2.31 Gbyte/sec] 
+mars - INFO   - 20250811.135326 - Memory used: 59.98 Mbyte(s)
+mars - INFO   - 20250811.135326 - No errors reported
+Processing monthly mean for fc/sfc
+Period: 201304, Origin: no-ar-ce
+Processing file: /ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/04/monthly_mean_no-ar-ce_fc_sfc_201304_new.grib2
+Archiving fc with sfc doing 260509/260648/78/79  in monthly_mean_no-ar-ce_fc_sfc_201304_new.grib2
+Full file path: /ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/04/monthly_mean_no-ar-ce_fc_sfc_201304_new.grib2
+MARS script:
+archive,source="/ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/04/monthly_mean_no-ar-ce_fc_sfc_201304_new.grib2",database=marser,
+    DATE    = 20130401,
+    TIME    = 2100,
+    ORIGIN    = no-ar-ce,    STEP    = 3,
+
+    PARAM    = 260509/260648/78/79,
+    EXPVER    = prod,
+    CLASS    = RR,
+    LEVTYPE    = sfc,
+    TYPE    = fc,
+    STREAM    = MODA,
+    EXPECT    = 4
+
+==================================================
+
+Archiving summary: 1/1 files processed successfully
+Archiving completed successfully
+./archive_2003.sh: line 31: recovery_calls_201302.sh: command not found
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+Selected days: 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31
+Processing daily mean for fc/sfc
+Period: 201305, Origin: no-ar-ce
+Days: 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130503_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130504_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130505_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130506_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130507_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130508_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130509_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130510_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130511_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130512_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130513_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130514_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130515_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130516_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130517_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130518_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130519_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130520_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130521_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130522_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130523_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130524_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130525_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130526_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130527_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130528_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130529_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130530_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130531_new.grib2 not found
+
+Archiving summary: 0/29 files processed successfully
+Archiving completed with some errors
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+Processing monthly mean for an/sol
+Period: 201305, Origin: no-ar-ce
+Warning: File monthly_mean_no-ar-ce_an_sol_201305_new.grib2 not found
+
+Archiving summary: 0/1 files processed successfully
+Archiving completed with some errors
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+Processing monthly mean for fc/sfc
+Period: 201305, Origin: no-ar-ce
+Warning: File monthly_mean_no-ar-ce_fc_sfc_201305_new.grib2 not found
+
+Archiving summary: 0/1 files processed successfully
+Archiving completed with some errors
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+Selected days: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30
+Processing daily mean for fc/sfc
+Period: 201306, Origin: no-ar-ce
+Days: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130601_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130602_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130603_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130604_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130605_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130606_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130607_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130608_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130609_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130610_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130611_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130612_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130613_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130614_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130615_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130616_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130617_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130618_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130619_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130620_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130621_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130622_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130623_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130624_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130625_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130626_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130627_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130628_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130629_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130630_new.grib2 not found
+
+Archiving summary: 0/30 files processed successfully
+Archiving completed with some errors
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+Processing monthly mean for fc/sfc
+Period: 201306, Origin: no-ar-ce
+Warning: File monthly_mean_no-ar-ce_fc_sfc_201306_new.grib2 not found
+
+Archiving summary: 0/1 files processed successfully
+Archiving completed with some errors
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+Selected days: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19
+Processing daily mean for fc/sfc
+Period: 201307, Origin: no-ar-ce
+Days: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130701_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130702_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130703_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130704_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130705_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130706_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130707_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130708_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130709_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130710_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130711_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130712_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130713_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130714_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130715_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130716_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130717_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130718_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20130719_new.grib2 not found
+
+Archiving summary: 0/19 files processed successfully
+Archiving completed with some errors
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+Processing monthly mean for fc/sfc
+Period: 201307, Origin: no-ar-ce
+Warning: File monthly_mean_no-ar-ce_fc_sfc_201307_new.grib2 not found
+
+Archiving summary: 0/1 files processed successfully
+Archiving completed with some errors
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+Selected days: 29, 30
+Processing daily mean for fc/sfc
+Period: 201312, Origin: no-ar-ce
+Days: 29, 30
+Warning: File daily_mean_no-ar-ce_fc_sfc_20131229_new.grib2 not found
+Warning: File daily_mean_no-ar-ce_fc_sfc_20131230_new.grib2 not found
+
+Archiving summary: 0/2 files processed successfully
+Archiving completed with some errors
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+mars - WARN - 
+mars - WARN - 
+MIR environment variables:
+MIR_CACHE_PATH=/lus/h2resw01/cache:{FILE?/ec/cache.1}/cache:{FILE?/ec/cache.2}/cache
+MIR_LSM_NAMED=1km.climate.v013
+Using MARS binary: /usr/local/apps/mars/versions/6.33.26.3/bin/mars.bin
+mars - INFO   - 20250811.135335 - Welcome to MARS
+mars - INFO   - 20250811.135335 - MARS_HOME=/usr/local/apps/mars/configs/prod
+mars - INFO   - 20250811.135335 - MARS Client build stamp: 20250727165012
+mars - INFO   - 20250811.135335 - MARS Client bundle version: 6.33.26.3
+mars - INFO   - 20250811.135335 - package mars-client version: 6.33.26
+mars - INFO   - 20250811.135335 - package mir version: 1.23.1
+mars - INFO   - 20250811.135335 - package odc version: 1.6.1
+mars - INFO   - 20250811.135335 - package fdb version: 5.17.3
+mars - INFO   - 20250811.135335 - package metkit version: 1.14.1
+mars - INFO   - 20250811.135335 - package eckit version: 1.31.4
+mars - INFO   - 20250811.135335 - package eccodes version: 2.41.1
+archive,source="/ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/12/monthly_mean_no-ar-ce_an_sol_201312_new.grib2",database=marser,
+    DATE    = 20131201,
+    TIME    = 0000,
+    ORIGIN    = no-ar-ce,    STEP    = 0,
+    LEVELIST   = 1/2,
+    PARAM    = 260199/260644,
+    EXPVER    = prod,
+    CLASS    = RR,
+    LEVTYPE    = sol,
+    TYPE    = an,
+    STREAM    = MODA,
+    EXPECT    = 4
+
+mars - INFO   - 20250811.135335 - Processing request 1
+
+ARCHIVE,
+    CLASS      = RR,
+    TYPE       = AN,
+    STREAM     = MODA,
+    ORIGIN     = NO-AR-CE,
+    EXPVER     = prod,
+    LEVTYPE    = SOL,
+    LEVELIST   = 1/2,
+    PARAM      = 260199/260644,
+    DATE       = 20131201,
+    SOURCE     = "/ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/12/monthly_mean_no-ar-ce_an_sol_201312_new.grib2",
+    DISP       = N,
+    DATABASE   = marser,
+    EXPECT     = 4
+
+mars - INFO   - 20250811.135335 - Scanning and analysing GRIB file /ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/12/monthly_mean_no-ar-ce_an_sol_201312_new.grib2
+mars - INFO   - 20250811.135335 - Archiving 4 field(s) from 1 file(s)
+mars - INFO   - 20250811.135335 - Setting SO_SNDBUF to 33554432 (32.00 M)
+mars - INFO   - 20250811.135335 - Current value is 32768 (32.00 K)
+mars - INFO   - 20250811.135335 - Setting SO_RCVBUF to 33554432 (32.00 M)
+mars - INFO   - 20250811.135335 - Current value is 43690 (42.67 K)
+mars - INFO   - 20250811.135335 - Calling mars on 'marser-core', local port is 60109
+mars - INFO   - 20250811.135335 - Callback at address 10.100.192.101, port 60109
+mars - INFO   - 20250811.135335 - Mars client is on ac6-101.bullx (10.100.192.101) 60109
+mars - INFO   - 20250811.135335 - Mars server is on 10.112.1.23 49659
+mars - INFO   - 20250811.135335 - Server task is 5538 [marser]
+mars - INFO   - 20250811.135336 - Sending /ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/12/monthly_mean_no-ar-ce_an_sol_201312_new.grib2
+mars - INFO   - 20250811.135336 - Archiving to layout 2895833 [marser]
+mars - INFO   - 20250811.135336 -   Transfer to server: 2.35 Mbyte(s) in < 1 sec [946.21 Mbyte/sec] 
+mars - INFO   - 20250811.135336 -   Write to network: 2.35 Mbyte(s) in < 1 sec [5.09 Gbyte/sec] 
+mars - INFO   - 20250811.135336 -   Read from disk: 2.35 Mbyte(s) in < 1 sec [1.59 Gbyte/sec] 
+mars - INFO   - 20250811.135336 -   Read GRIBs for analyse: 2.35 Mbyte(s) in < 1 sec [2.78 Gbyte/sec] 
+mars - INFO   - 20250811.135336 - Memory used: 56.70 Mbyte(s)
+mars - INFO   - 20250811.135336 - No errors reported
+Processing monthly mean for an/sol
+Period: 201312, Origin: no-ar-ce
+Processing file: /ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/12/monthly_mean_no-ar-ce_an_sol_201312_new.grib2
+Archiving an with sol doing 260199/260644 1/2 in monthly_mean_no-ar-ce_an_sol_201312_new.grib2
+Full file path: /ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/12/monthly_mean_no-ar-ce_an_sol_201312_new.grib2
+MARS script:
+archive,source="/ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/12/monthly_mean_no-ar-ce_an_sol_201312_new.grib2",database=marser,
+    DATE    = 20131201,
+    TIME    = 0000,
+    ORIGIN    = no-ar-ce,    STEP    = 0,
+    LEVELIST   = 1/2,
+    PARAM    = 260199/260644,
+    EXPVER    = prod,
+    CLASS    = RR,
+    LEVTYPE    = sol,
+    TYPE    = an,
+    STREAM    = MODA,
+    EXPECT    = 4
+
+==================================================
+
+Archiving summary: 1/1 files processed successfully
+Archiving completed successfully
+
+The following have been reloaded with a version change:
+  1) ecmwf-toolbox/2025.04.0.0 => ecmwf-toolbox/2024.02.0.0
+
+mars - WARN - 
+mars - WARN - 
+MIR environment variables:
+MIR_CACHE_PATH=/lus/h2resw01/cache:{FILE?/ec/cache.1}/cache:{FILE?/ec/cache.2}/cache
+MIR_LSM_NAMED=1km.climate.v013
+Using MARS binary: /usr/local/apps/mars/versions/6.33.26.3/bin/mars.bin
+mars - INFO   - 20250811.135338 - Welcome to MARS
+mars - INFO   - 20250811.135338 - MARS_HOME=/usr/local/apps/mars/configs/prod
+mars - INFO   - 20250811.135338 - MARS Client build stamp: 20250727165012
+mars - INFO   - 20250811.135338 - MARS Client bundle version: 6.33.26.3
+mars - INFO   - 20250811.135338 - package mars-client version: 6.33.26
+mars - INFO   - 20250811.135338 - package mir version: 1.23.1
+mars - INFO   - 20250811.135338 - package odc version: 1.6.1
+mars - INFO   - 20250811.135338 - package fdb version: 5.17.3
+mars - INFO   - 20250811.135338 - package metkit version: 1.14.1
+mars - INFO   - 20250811.135338 - package eckit version: 1.31.4
+mars - INFO   - 20250811.135338 - package eccodes version: 2.41.1
+archive,source="/ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/12/monthly_mean_no-ar-ce_fc_sfc_201312_new.grib2",database=marser,
+    DATE    = 20131201,
+    TIME    = 2100,
+    ORIGIN    = no-ar-ce,    STEP    = 3,
+
+    PARAM    = 260509/260648/78/79,
+    EXPVER    = prod,
+    CLASS    = RR,
+    LEVTYPE    = sfc,
+    TYPE    = fc,
+    STREAM    = MODA,
+    EXPECT    = 4
+
+mars - INFO   - 20250811.135338 - Processing request 1
+
+ARCHIVE,
+    CLASS      = RR,
+    TYPE       = FC,
+    STREAM     = MODA,
+    ORIGIN     = NO-AR-CE,
+    EXPVER     = prod,
+    LEVTYPE    = SFC,
+    PARAM      = 260509/260648/78/79,
+    DATE       = 20131201,
+    SOURCE     = "/ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/12/monthly_mean_no-ar-ce_fc_sfc_201312_new.grib2",
+    DISP       = N,
+    DATABASE   = marser,
+    EXPECT     = 4
+
+mars - INFO   - 20250811.135338 - Scanning and analysing GRIB file /ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/12/monthly_mean_no-ar-ce_fc_sfc_201312_new.grib2
+mars - INFO   - 20250811.135338 - Archiving 4 field(s) from 1 file(s)
+mars - INFO   - 20250811.135338 - Setting SO_SNDBUF to 33554432 (32.00 M)
+mars - INFO   - 20250811.135338 - Current value is 32768 (32.00 K)
+mars - INFO   - 20250811.135338 - Setting SO_RCVBUF to 33554432 (32.00 M)
+mars - INFO   - 20250811.135338 - Current value is 43690 (42.67 K)
+mars - INFO   - 20250811.135338 - Calling mars on 'marser-core', local port is 47791
+mars - INFO   - 20250811.135338 - Callback at address 10.100.192.101, port 47791
+mars - INFO   - 20250811.135338 - Mars client is on ac6-101.bullx (10.100.192.101) 47791
+mars - INFO   - 20250811.135338 - Mars server is on 10.112.1.23 34209
+mars - INFO   - 20250811.135338 - Server task is 968 [marser]
+mars - INFO   - 20250811.135338 - Sending /ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/12/monthly_mean_no-ar-ce_fc_sfc_201312_new.grib2
+mars - INFO   - 20250811.135338 - Archiving to layout 2895836 [marser]
+mars - INFO   - 20250811.135338 -   Transfer to server: 6.48 Mbyte(s) in < 1 sec [1.28 Gbyte/sec] 
+mars - INFO   - 20250811.135338 -   Write to network: 6.48 Mbyte(s) in < 1 sec [6.25 Gbyte/sec] 
+mars - INFO   - 20250811.135338 -   Read from disk: 6.48 Mbyte(s) in < 1 sec [2.03 Gbyte/sec] 
+mars - INFO   - 20250811.135338 -   Read GRIBs for analyse: 6.48 Mbyte(s) in < 1 sec [1.96 Gbyte/sec] 
+mars - INFO   - 20250811.135338 - Memory used: 60.09 Mbyte(s)
+mars - INFO   - 20250811.135338 - No errors reported
+Processing monthly mean for fc/sfc
+Period: 201312, Origin: no-ar-ce
+Processing file: /ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/12/monthly_mean_no-ar-ce_fc_sfc_201312_new.grib2
+Archiving fc with sfc doing 260509/260648/78/79  in monthly_mean_no-ar-ce_fc_sfc_201312_new.grib2
+Full file path: /ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/12/monthly_mean_no-ar-ce_fc_sfc_201312_new.grib2
+MARS script:
+archive,source="/ec/res4/scratch/nhd/mars-pull/backlog/no-ar-ce/2013/12/monthly_mean_no-ar-ce_fc_sfc_201312_new.grib2",database=marser,
+    DATE    = 20131201,
+    TIME    = 2100,
+    ORIGIN    = no-ar-ce,    STEP    = 3,
+
+    PARAM    = 260509/260648/78/79,
+    EXPVER    = prod,
+    CLASS    = RR,
+    LEVTYPE    = sfc,
+    TYPE    = fc,
+    STREAM    = MODA,
+    EXPECT    = 4
+
+==================================================
+
+Archiving summary: 1/1 files processed successfully
+Archiving completed successfully

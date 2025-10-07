@@ -23,8 +23,8 @@
 #sbatch archive_data_for_nhx_correct.sh 199101 no-ar-cw --job-name="m_199191_w"
 #sbatch archive_data_for_nhx_correct.sh 199101 no-ar-ce --job-name="m_199191_e"
 #
-YYYY=1995
-for MM in $(seq -w 1 12); do
+YYYY=2025
+for MM in $(seq -w 06 07); do
 export PERIOD=$YYYY$MM
 #./archive_an_fields.sh $PERIOD no-ar-cw #test for error in an sfc fields for 2023
 sbatch archive_data_for_nhx_correct.sh $PERIOD no-ar-cw --job-name="m_${PERIOD}_w"
