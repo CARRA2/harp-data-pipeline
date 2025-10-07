@@ -1,0 +1,24 @@
+[ECMWF-INFO -sbatch] - -------------------------------------------------------------------------------------
+[ECMWF-INFO -sbatch] -  This is the ECMWF jobfilter
+[ECMWF-INFO -sbatch] -  +++ Please report issues using the Support portal +++
+[ECMWF-INFO -sbatch] -  +++ https://support.ecmwf.int                     +++
+[ECMWF-INFO -sbatch] -  /usr/local/bin/ecsbatch: size: 52065, mtime: Wed Feb 12 19:10:58 2025
+[ECMWF-INFO -sbatch] - -------------------------------------------------------------------------------------
+[ECMWF-INFO -sbatch] - Time at submit: Tue Mar  4 15:15:39 2025 (1741101339.1776624) on ac6-100.bullx:/etc/ecmwf/nfs/dh1_home_b/nhx/scr/carra_means/archive
+[ECMWF-INFO -sbatch] - --- SLURM VARIABLES ---
+[ECMWF-INFO -sbatch] - EC_CLUSTER=ac
+[ECMWF-INFO -sbatch] - SLURM_EXPORT_ENV=ALL
+[ECMWF-INFO -sbatch] - SBATCH_EXPORT=NONE
+[ECMWF-INFO -sbatch] - -----------------------
+[ECMWF-INFO -sbatch] - jobscript: /etc/ecmwf/nfs/dh1_home_b/nhx/scr/carra_means/archive/archive_data_for_nhx_correct.sh
+[ECMWF-INFO -sbatch] - --- SCRIPT OPTIONS ---
+[ECMWF-INFO -sbatch] - -----------------------
+[ECMWF-INFO -sbatch] - --- POST-PROCESSED OPTIONS ---
+[ECMWF-INFO -sbatch] - ARG --positional=['archive_data_for_nhx_correct.sh', '202408', 'no-ar-ce']
+[ECMWF-INFO -sbatch] - ARG --job_name=m_2408_e
+[ECMWF-INFO -sbatch] - ------------------------------
+[ECMWF-INFO -sbatch] - jobtag: nhx-m_2408_e-1x2-/etc/ecmwf/nfs/dh1_home_b/nhx/scr/carra_means/archive/slurm-_JOBID_.out
+[ECMWF-INFO -sbatch] - ['/usr/bin/sbatch', '--job-name=m_2408_e', '--licenses=h2resw01', '--time=1-00:00:00', '/etc/ecmwf/nfs/dh1_home_b/nhx/scr/carra_means/archive/archive_data_for_nhx_correct.sh', '202408', 'no-ar-ce']
+[ECMWF-INFO -sbatch] - sbatch executed on ac
+[ECMWF-INFO -sbatch] - Job queued on ac using method local
+[ECMWF-INFO -sbatch] - Submitted batch job 36810511

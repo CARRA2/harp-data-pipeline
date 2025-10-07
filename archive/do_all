@@ -1,0 +1,34 @@
+#sbatch archive_data_for_nhx.sh 202301 no-ar-cw --job-name="m_2301_w"
+#sbatch archive_data_for_nhx.sh 202301 no-ar-ce --job-name="m_2301_e"
+#sbatch archive_data_for_nhx.sh 202302 no-ar-ce --job-name="m_2302_e"
+#sbatch archive_data_for_nhx.sh 202302 no-ar-cw --job-name="m_2302_w"
+#sbatch archive_data_for_nhx.sh 202303 no-ar-ce --job-name="m_2303_e"
+#sbatch archive_data_for_nhx.sh 202303 no-ar-cw --job-name="m_2303_w"
+#exit
+#sbatch archive_data_for_nhx.sh 202304 no-ar-cw --job-name="m_2304_w"
+#sbatch archive_data_for_nhx.sh 202304 no-ar-ce --job-name="m_2304_e"
+#sbatch archive_data_for_nhx.sh 202305 no-ar-cw --job-name="m_2305_w"
+#sbatch archive_data_for_nhx.sh 202305 no-ar-ce --job-name="m_2305_e"
+#sbatch archive_data_for_nhx.sh 202306 no-ar-cw --job-name="m_2306_w"
+#sbatch archive_data_for_nhx.sh 202306 no-ar-ce --job-name="m_2306_e"
+
+#sbatch archive_data_for_nhx.sh 202407 no-ar-ce --job-name="m_2407_e"
+#sbatch archive_data_for_nhx.sh 202407 no-ar-cw --job-name="m_2407_w"
+
+#sbatch archive_data_for_nhx_correct.sh 202412 no-ar-ce --job-name="m_2412_e"
+#sbatch archive_data_for_nhx_correct.sh 202408 no-ar-ce --job-name="m_2408_e"
+#sbatch archive_data_for_nhx_correct.sh 202408 no-ar-cw --job-name="m_2408_w"
+#
+#
+#sbatch archive_data_for_nhx_correct.sh 199101 no-ar-cw --job-name="m_199191_w"
+#sbatch archive_data_for_nhx_correct.sh 199101 no-ar-ce --job-name="m_199191_e"
+#
+YYYY=2025
+for MM in $(seq -w 06 07); do
+export PERIOD=$YYYY$MM
+#./archive_an_fields.sh $PERIOD no-ar-cw #test for error in an sfc fields for 2023
+sbatch archive_data_for_nhx_correct.sh $PERIOD no-ar-cw --job-name="m_${PERIOD}_w"
+sbatch archive_data_for_nhx_correct.sh $PERIOD no-ar-ce --job-name="m_${PERIOD}_e"
+#./archive_data_for_nhx_correct.sh $PERIOD no-ar-cw
+#./archive_data_for_nhx_correct.sh $PERIOD no-ar-ce
+done
