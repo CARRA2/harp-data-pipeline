@@ -29,7 +29,7 @@ WRK=$MEANS_OUTPUT/$ORIGIN/$YYYY/$MM
 change_headers() {
   #Change the headers
   echo "Changing all headers"
-  HEAD_SCR=/home/nhd/scripts/carra/carra_means/bashscripts/rules_correct_files
+  HEAD_SCR=/perm/nhx/CARRA_means/carra_means/bashscripts/rules_correct_files
   for MD in $(ls -d $HEAD_SCR/mon*); do
      cd $MD
      GET_SCR=$(ls *ksh)

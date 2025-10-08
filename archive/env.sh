@@ -1,1 +1,1 @@
-../bashscripts/config/env_nhx.sh
+../bashscripts/config/env.sh
