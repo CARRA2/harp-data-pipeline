@@ -558,7 +558,6 @@ cd -
 
 #### DAILY
 archive_daily_an_sfc # special case for sfc an daily- Replaced by the one below
-exit
 archive_daily_an_sfc_2023 # special case for sfc an daily
 archive_daily_an_others
 archive_daily_fc

@@ -28,6 +28,7 @@ levtype=sfc
 #This list I got from the google doc in https://docs.google.com/document/d/1rULkNAdFGBgzksslRGZNvhwB03xR8vkWrEozhMS6dgM/edit#
 param=$CARRA_PAR_FC_ACC
 #param="228228/235015/260645/174008/260430/260259/235072/146/147/260264"
+RE_WRITE=0 #for testing. Set to 1 if want to re-write the data
 
 
 
@@ -67,7 +68,10 @@ echo "Doing mars retrieval and means calculation for the period $date_beg to $da
 for date in $(seq -w $date_beg $date_end); do
     #1. pull the data
     gfile=$WDIR/daily_sum_${origin}_${type}_${levtype}_${date}.grib2
-    if [[ ! -f $gfile ]] ; then
+    if [[ -f $gfile ]] && [[ $RE_WRITE == 0 ]] ; then
+     echo "$gfile is already downloaded"
+    else
+      echo "Going to pull the data for $gfile"	    
       ydat=$(newdate -D $date -1)
      #com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=$param"
      #Following internal discussion, for param M
@@ -108,8 +112,8 @@ eof
 #     compute, formula="(yp24 - ym00) + (yp18 -ym18) + (yp06 - ym06)",
 #     target="$gfile"
 #eof
-    else
-     echo "$gfile already created"
+#    else
+#     echo "$gfile already created"
     fi
     chmod 755 $gfile
 done
