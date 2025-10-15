@@ -199,3 +199,37 @@ if __name__=="__main__":
     client.resume("/%s" %suite.name())
     
     exit(0)
+
+# Start YMD/HH
+# This will setup the first date of processing. If it is not set it will not work!
+CARRA_PERIOD = os.environ["CARRA_PERIOD"]
+MEANS_SCR = os.environ["MEANS_SCR"]
+ARCHIVE_SCR = os.environ["ARCHIVE_SCR"]
+
+# Added
+suite.add_variable("TASK",           "")
+suite.add_variable("CARRA_PERIOD",CARRA_PERIOD)
+suite.add_variable("MEANS_SCR", MEANS_SCR)
+suite.add_variable("ARCHIVE_SCR", ARCHIVE_SCR)
+
+    t1 = run.add_task("make_summary")
+    mm=[]
+    for ltype in ["hl","pl","sfc","sol","ml"]:
+        mm.append(f"(monthly_mean_an_{ltype} == complete)")
+    long_rule=f"((monthly_mean_fc_sfc == complete) and (monthly_mean_fc_accum == complete) and {mm[0]} and {mm[1]} and {mm[2]} and {mm[3]} and {mm[4]})"
+    t1.add_trigger(long_rule)
+
+    # Add archiving steps
+    t1 = run.add_task("change_headers")
+    t1.add_trigger("(make_summary == complete)")
+
+    t1 = run.add_task("archive_to_mars")
+    t1.add_trigger("(change_headers == complete)")
+
+    #t1 = run.add_task("archive_to_ecfs")
+    #t1.add_trigger("(make_summary == complete)")
+
+    #t1 = run.add_task("clean_scratch")
+    #t1.add_trigger("(archive_to_ecfs == complete)")
+
+    return run
