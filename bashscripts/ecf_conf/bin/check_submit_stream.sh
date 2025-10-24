@@ -11,7 +11,8 @@ export NBATCH='4'
 
 # File paths
 LAST_ARCHIVAL_FILE="last_archival_done.txt"
-PERIODS_FILE="../../../go/data_preparation/periods.txt"
+#PERIODS_FILE="../../../go/data_preparation/periods.txt"
+PERIODS_FILE="periods.txt"
 BACKUP_FILE="${LAST_ARCHIVAL_FILE}.backup"
 
 # Function to parse timestamp (YYYYMMDDHH) to epoch seconds
