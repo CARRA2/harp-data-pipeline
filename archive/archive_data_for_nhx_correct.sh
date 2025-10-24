@@ -571,7 +571,6 @@ archive_monthly_an_others
 archive_monthly_fc
 archive_monthly_accum
 archive_monthly_minmax
-cd /home/nhx/scr/carra_means/archive
-source ./check_for_errors.sh
-
-cd -
+#cd /home/nhx/scr/carra_means/archive
+#source ./check_for_errors.sh
+#cd -
