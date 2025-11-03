@@ -4,8 +4,14 @@
 
 export MARS_DATABASE="marser"
 #export MARS_DATABASE=marsscratch
+if [ -z $ECFPROJ_LIB ]; then
 source env.sh
 source load_eccodes.sh
+else
+source ${ECFPROJ_LIB}/bin/env.sh #set some environment variables below
+source ${ECFPROJ_LIB}/bin/load_eccodes.sh #set some environment variables below
+fi
+
 
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=2:00:00

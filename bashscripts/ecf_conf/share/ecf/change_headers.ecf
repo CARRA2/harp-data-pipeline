@@ -1,0 +1,30 @@
+%include <%SUB_H%>
+%include <head.h>
+%include <ecfprojhead.h>
+
+%manual
+change_headers.ecf:
+
+REFERENCE:
+    climate means for CARRA
+
+DESCRIPTION:
+    Change headers for CARRA means files before archiving
+
+1ST LINE:
+    Instructions for "1st line" operators.
+
+2ND LINE:
+    Instructions for "2nd line" on-call team.
+
+%end
+
+ORIGIN=%ECFPROJ_STREAM%
+ARCHIVE_SCR=%ARCHIVE_SCR%
+${ARCHIVE_SCR}/change_some_headers.sh $CARRA_PERIOD $ORIGIN || exit 1
+%include <tail.h>
+
+%comment
+Change headers for CARRA means files
+$Id$
+%end

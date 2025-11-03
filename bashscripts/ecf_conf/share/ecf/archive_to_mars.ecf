@@ -1,0 +1,30 @@
+%include <%SUB_H%>
+%include <head.h>
+%include <ecfprojhead.h>
+
+%manual
+archive_to_mars.ecf:
+
+REFERENCE:
+    climate means for CARRA
+
+DESCRIPTION:
+    Archive CARRA means to MARS after header changes
+
+1ST LINE:
+    Instructions for "1st line" operators.
+
+2ND LINE:
+    Instructions for "2nd line" on-call team.
+
+%end
+
+ORIGIN=%ECFPROJ_STREAM%
+ARCHIVE_SCR=%ARCHIVE_SCR%
+${ARCHIVE_SCR}/archive_data_for_nhx_correct.sh $CARRA_PERIOD $ORIGIN || exit 1
+%include <tail.h>
+
+%comment
+Archive CARRA means to MARS
+$Id$
+%end

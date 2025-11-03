@@ -131,6 +131,7 @@ default_work="$HOME/ecflow_suites/${EXP}/work"
 # Set options
 export START_DTG=${START_DTG:-$default_start_dtg}
 export MEANS_SCR="$ECFPROJ_LIB/bin"
+export ARCHIVE_SCR="$(dirname $(dirname $ECFPROJ_LIB))/archive"
 export ECFPROJ_WORK=${ECFPROJ_WORK:-$default_work}
 export ECFPROJ_CONFIG=${ECFPROJ_CONFIG:-$default_config}
 export FORCE=${FORCE:-"False"}
