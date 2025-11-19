@@ -62,7 +62,6 @@ date_beg=${period}${day_beg}
 
 #Call the mars staging first...
 alldates="$date_beg/TO/$date_end"
-#param="all"
 echo "Doing mars staging for the period $date_beg to $date_end"
 com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$param"
  mars << eof
@@ -70,23 +69,21 @@ com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$
 eof
 
 echo "Doing mars retrieval and means calculation for the period $date_beg to $date_end"
+IFS='/' read -ra PARAM_ARRAY <<< "$param"
 for date in $(seq -w $date_beg $date_end); do
-    #1. pull the data
     gfile=$WDIR/${origin}_${type}_${levtype}_${date}.grib2
-    #if [[ ! -s $gfile ]] ; then
-      ydat=$(newdate -D $date -1)
-     com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$param"
-     mars << eof
-     retrieve, $com, date=$date,time=0/to/21/by/3,target="$gfile"
+    ydat=$(newdate -D $date -1)
+    rm -f $gfile
+    for single_param in "${PARAM_ARRAY[@]}"; do
+      com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$single_param"
+      mars << eof
+      retrieve, $com, date=$date,time=0/to/21/by/3,target="$gfile"
 eof
-    #fi
+    done
   base=$(basename $gfile)
   mfile=$WDIR/daily_mean_${base}
-  #$gmean -k date,time -i $gfile -o $mfile -s date=$date,time=00,step=24 -n 8
   $gmean -k time,step -i $gfile -o $mfile -n 8
-  #ls -lh $mfile $gfile
   chmod 755 $mfile
-
 done
-#remove the temporary input files
+
 rm -f $WDIR/${origin}_${type}_${levtype}_*.grib2

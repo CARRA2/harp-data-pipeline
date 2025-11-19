@@ -72,25 +72,22 @@ com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$
 eof
 
 echo "Doing mars retrieval and means calculation for the period $date_beg to $date_end"
+IFS='/' read -ra PARAM_ARRAY <<< "$param"
 for date in $(seq -w $date_beg $date_end); do
-    #fc sfc variables in the same list. Consider moving to other script if list grows
     gfile=$WDIR/${origin}_${type}_${levtype}_${date}.grib2
     ydat=$(newdate -D $date -1)
-    com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$param"
-mars << eof
-     retrieve, $com, date=$ydat,time=21          ,target="$gfile"
-     retrieve, $com, date=$date,time=0/to/18/by/3,target="$gfile"
+    rm -f $gfile
+    for single_param in "${PARAM_ARRAY[@]}"; do
+      com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$single_param"
+      mars << eof
+      retrieve, $com, date=$ydat,time=21          ,target="$gfile"
+      retrieve, $com, date=$date,time=0/to/18/by/3,target="$gfile"
 eof
-
-    gfile=$WDIR/${origin}_${type}_${levtype}_${date}.grib2
+    done
     base=$(basename $gfile)
     mfile=$WDIR/daily_mean_${base}
-
-    #with gribmean
-    #$gmean -k time,step -i $gfile -o $mfile -n 24
     $gmean -k date,time -i $gfile -o $mfile -n 8
     chmod 755 $mfile
 done
-#remove the temporary input files
-rm -f $WDIR/${origin}_${type}_${levtype}_*.grib2
 
+rm -f $WDIR/${origin}_${type}_${levtype}_*.grib2
