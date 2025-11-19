@@ -15,6 +15,10 @@ LAST_ARCHIVAL_FILE="last_archival_done.txt"
 PERIODS_FILE="periods.txt"
 BACKUP_FILE="${LAST_ARCHIVAL_FILE}.backup"
 
+# Trigger configuration
+ENABLE_25TH_TRIGGER=true  # Set to false to disable 25th-of-month trigger
+
+
 # Function to parse timestamp (YYYYMMDDHH) to epoch seconds
 parse_timestamp() {
     local timestamp="$1"
@@ -92,13 +96,22 @@ for stream in "${!last_archived[@]}"; do
 
     # Get current period from timestamp
     current_period=$(get_period_from_timestamp "$current_timestamp")
-
     # Calculate days difference
     days_diff=$(days_difference "$current_epoch" "$last_period")
 
-    # Check if we need to process (at least 32 days have passed)
-    if [ "$days_diff" -ge 32 ]; then
+    # Check if today is the 25th (if enabled)
+    today_is_25th=false
+    if [ "$ENABLE_25TH_TRIGGER" = "true" ] && [ "$(date +%d)" = "25" ]; then
+        today_is_25th=true
+    fi
+
+    # Check if we need to process (at least 32 days have passed OR today is the 25th)
+    if [ "$days_diff" -ge 32 ] || [ "$today_is_25th" = "true" ]; then
         # Calculate next period (one month after last_period)
+        next_period=$(add_one_month "$last_period")
+
+        echo "Processing $stream for $next_period, since last processed was $last_period (currently on $current_timestamp)"
+
         next_period=$(add_one_month "$last_period")
 
         echo "Processing $stream for $next_period, since last processed was $last_period (currently on $current_timestamp)"
