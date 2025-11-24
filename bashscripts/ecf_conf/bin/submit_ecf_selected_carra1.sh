@@ -237,47 +237,40 @@ ECF_KILL_CMD = '%TROIKA% -c %TROIKA_CONFIG% kill %SCHOST% %ECF_JOB%'
 ECF_STATUS_CMD = '%TROIKA% -c %TROIKA_CONFIG% monitor %SCHOST% %ECF_JOB%'
 suite.add_variable("SCHOST",            SCHOST)
 suite.add_variable("ECF_JOB_CMD",       ECF_JOB_CMD)
-suite.add_variable("ECF_KILL_CMD",      ECF_KILL_CMD)
-suite.add_variable("ECF_STATUS_CMD",    ECF_STATUS_CMD)
-suite.add_variable("QUEUE",             'nf')
-suite.add_variable("SBU_CARRA_MEANS",             'c3srrp')
-suite.add_variable("SUB_H",             "sbatch." + ECFPROJ_CONFIG + ".h")
-suite.add_variable("TASK",           "")
-suite.add_variable("CARRA_PERIOD",CARRA_PERIOD)
-suite.add_variable("MEANS_SCR", MEANS_SCR)
-
-# Add common "par" limit to jobs
-suite.add_limit("par", 10)
-
 SPLIT_SUM_VARS = CARRA_PAR_FC_ACC.split("/")
 NBATCH = int(os.environ['NBATCH'])
 
 # Only create batch variables if daily sums are selected
 if SELECTED_DAILY_SUMS:
-    split_size = len(SPLIT_SUM_VARS)//NBATCH
-    rem_split = len(SPLIT_SUM_VARS) % NBATCH
+    num_params = len(SPLIT_SUM_VARS)
+    
+    # Warn if NBATCH is greater than number of parameters
+    if NBATCH > num_params:
+        print(f"WARNING: Number of batches ({NBATCH}) is greater than number of parameters ({num_params})")
+        print(f"         Adjusting to {num_params} batches to avoid empty batches")
+        NBATCH = num_params
+    
+    split_size = num_params // NBATCH
+    rem_split = num_params % NBATCH
     start_chunk = 0
-    for i in range(0,NBATCH):
+    batch_count = 0
+    
+    for i in range(0, NBATCH):
         end_chunk = start_chunk + split_size + (1 if i < rem_split else 0)
         chunks_sum = SPLIT_SUM_VARS[start_chunk:end_chunk]
+        
+        # Only create batch if it has parameters
+        if len(chunks_sum) > 0:
+            batch_count += 1
+            print(f"Adding {chunks_sum} to CARRA_PAR_FC_ACC_batch{batch_count}")
+            suite.add_variable(f"CARRA_PAR_FC_ACC_batch{batch_count}", " ".join(chunks_sum))
+        
         start_chunk = end_chunk
-        print(f"Adding {chunks_sum} to CARRA_PAR_FC_ACC_batch{i+1}")
-        suite.add_variable(f"CARRA_PAR_FC_ACC_batch{i+1}"," ".join(chunks_sum))
+    
+    # Update NBATCH to actual number of batches created
+    NBATCH = batch_count
+    print(f"Created {NBATCH} batches for {num_params} parameters")
 
-# ecflow does not like dashes, so renaming streams here
-names_dict={"no-ar-cw":"west","no-ar-ce":"east","no-ar-pa":"pan_arctic"}
-
-def create_selective_daily_monthly_means(stream:str):
-    """
-    Create only the selected processing tasks based on user selection
-    """
-    this_stream = names_dict[stream]
-    run = ec.Family(f"{this_stream}")
-    run.add_variable("ECFPROJ_STREAM", stream)
-
-    # Track which tasks are created for dependency management
-    created_daily_an_tasks = []
-    created_daily_sum_tasks = []
     
     # Daily means for analysis files (if selected)
     if SELECTED_DAILY_MEANS_AN:
@@ -310,11 +303,12 @@ def create_selective_daily_monthly_means(stream:str):
             if len(mm) > 1:
                 long_rule = "(" + " and ".join(mm) + ")"
             else:
-                long_rule = mm[0]
-            t1.add_trigger(long_rule)
+    # Daily sums (if selected)
+    if SELECTED_DAILY_SUMS:
+        for i in range(1, NBATCH + 1):
+            t1 = run.add_task(f"daily_sum_fc_sfc_batch{i}")
+            created_daily_sum_tasks.append(i)
 
-    # Monthly means of daily sums (if selected and daily sums were created)
-    if SELECTED_MONTHLY_SUMS and created_daily_sum_tasks:
         t1 = run.add_task("monthly_means_of_daily_sums")
         # Only add trigger if we have the required daily sum tasks
         if len(created_daily_sum_tasks) > 0:
@@ -571,14 +565,25 @@ echo "Selected Processing Types:"
 
 echo ""
 echo "Custom Parameters:"
-[ -n "$CUSTOM_PARAMS_SFC" ] && echo "  - Surface: $CUSTOM_PARAMS_SFC"
-[ -n "$CUSTOM_PARAMS_ML" ] && echo "  - Model Level: $CUSTOM_PARAMS_ML"
-[ -n "$CUSTOM_PARAMS_PL" ] && echo "  - Pressure Level: $CUSTOM_PARAMS_PL"
-[ -n "$CUSTOM_PARAMS_HL" ] && echo "  - Height Level: $CUSTOM_PARAMS_HL"
-[ -n "$CUSTOM_PARAMS_ACC" ] && echo "  - Accumulated: $CUSTOM_PARAMS_ACC"
-[ -n "$CUSTOM_PARAMS_FC_SFC" ] && echo "  - Forecast Surface: $CUSTOM_PARAMS_FC_SFC"
-
 # Create temporary environment file with custom parameters
+TEMP_ENV=$(create_custom_env)
+echo "Created temporary environment file: $TEMP_ENV"
+
+# Source the temporary environment
+source "$TEMP_ENV"
+
+# Validate batch count vs parameter count for daily sums
+if [ "$DO_DAILY_SUMS" = true ] && [ -n "$CUSTOM_PARAMS_ACC" ]; then
+    # Count the number of parameters
+    PARAM_COUNT=$(echo "$CUSTOM_PARAMS_ACC" | tr '/' '\n' | wc -l)
+    if [ "$NBATCH" -gt "$PARAM_COUNT" ]; then
+        echo ""
+        echo "WARNING: Number of batches ($NBATCH) exceeds number of parameters ($PARAM_COUNT)"
+        echo "         Will adjust to $PARAM_COUNT batches to avoid empty batches"
+        NBATCH=$PARAM_COUNT
+    fi
+fi
+
 TEMP_ENV=$(create_custom_env)
 echo "Created temporary environment file: $TEMP_ENV"
 
@@ -622,14 +627,24 @@ echo "Creating batch ECF scripts if needed..."
 
 # Create new batch ecf scripts if not there (only if daily sums are selected)
 if [ "$DO_DAILY_SUMS" = true ]; then
+    # Check if template exists
+    if [ ! -f ../share/ecf/daily_sum_fc_sfc_batch_template.ecf ]; then
+        echo "ERROR: Template file ../share/ecf/daily_sum_fc_sfc_batch_template.ecf not found"
+        echo "       This file is required to create batch ECF scripts"
+        exit 1
+    fi
+    
     for i in $(seq 1 $NBATCH); do
         if [ ! -f ../share/ecf/daily_sum_fc_sfc_batch${i}.ecf ]; then
             MSCR=../share/ecf/daily_sum_fc_sfc_batch${i}.ecf
             echo "Creating missing ecf script $MSCR"
             sed "s/REPLACEBATCHNUMBER/$i/g" ../share/ecf/daily_sum_fc_sfc_batch_template.ecf > $MSCR
+        else
+            echo "ECF script already exists: ../share/ecf/daily_sum_fc_sfc_batch${i}.ecf"
         fi
     done
 fi
+
 
 # Set domains (streams)
 export ECFPROJ_STREAMS="$DOMAINS"
