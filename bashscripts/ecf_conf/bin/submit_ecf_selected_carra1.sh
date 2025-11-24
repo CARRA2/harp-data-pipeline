@@ -237,6 +237,18 @@ ECF_KILL_CMD = '%TROIKA% -c %TROIKA_CONFIG% kill %SCHOST% %ECF_JOB%'
 ECF_STATUS_CMD = '%TROIKA% -c %TROIKA_CONFIG% monitor %SCHOST% %ECF_JOB%'
 suite.add_variable("SCHOST",            SCHOST)
 suite.add_variable("ECF_JOB_CMD",       ECF_JOB_CMD)
+suite.add_variable("ECF_KILL_CMD",      ECF_KILL_CMD)
+suite.add_variable("ECF_STATUS_CMD",    ECF_STATUS_CMD)
+suite.add_variable("QUEUE",             'nf')
+suite.add_variable("SBU_CARRA_MEANS",             'c3srrp')
+suite.add_variable("SUB_H",             "sbatch." + ECFPROJ_CONFIG + ".h")
+suite.add_variable("TASK",           "")
+suite.add_variable("CARRA_PERIOD",CARRA_PERIOD)
+suite.add_variable("MEANS_SCR", MEANS_SCR)
+
+# Add common "par" limit to jobs
+suite.add_limit("par", 10)
+
 SPLIT_SUM_VARS = CARRA_PAR_FC_ACC.split("/")
 NBATCH = int(os.environ['NBATCH'])
 
@@ -271,6 +283,20 @@ if SELECTED_DAILY_SUMS:
     NBATCH = batch_count
     print(f"Created {NBATCH} batches for {num_params} parameters")
 
+# ecflow does not like dashes, so renaming streams here
+names_dict={"no-ar-cw":"west","no-ar-ce":"east","no-ar-pa":"pan_arctic"}
+
+def create_selective_daily_monthly_means(stream:str):
+    """
+    Create only the selected processing tasks based on user selection
+    """
+    this_stream = names_dict[stream]
+    run = ec.Family(f"{this_stream}")
+    run.add_variable("ECFPROJ_STREAM", stream)
+
+    # Track which tasks are created for dependency management
+    created_daily_an_tasks = []
+    created_daily_sum_tasks = []
     
     # Daily means for analysis files (if selected)
     if SELECTED_DAILY_MEANS_AN:
@@ -288,9 +314,9 @@ if SELECTED_DAILY_SUMS:
 
     # Daily sums (if selected)
     if SELECTED_DAILY_SUMS:
-        for i in range(0,NBATCH):
-            t1 = run.add_task(f"daily_sum_fc_sfc_batch{i+1}")
-            created_daily_sum_tasks.append(i+1)
+        for i in range(1, NBATCH + 1):
+            t1 = run.add_task(f"daily_sum_fc_sfc_batch{i}")
+            created_daily_sum_tasks.append(i)
 
     # Monthly means of analysis (if selected and daily means AN were created)
     if SELECTED_MONTHLY_MEANS_AN and created_daily_an_tasks:
@@ -303,12 +329,11 @@ if SELECTED_DAILY_SUMS:
             if len(mm) > 1:
                 long_rule = "(" + " and ".join(mm) + ")"
             else:
-    # Daily sums (if selected)
-    if SELECTED_DAILY_SUMS:
-        for i in range(1, NBATCH + 1):
-            t1 = run.add_task(f"daily_sum_fc_sfc_batch{i}")
-            created_daily_sum_tasks.append(i)
+                long_rule = mm[0]
+            t1.add_trigger(long_rule)
 
+    # Monthly means of daily sums (if selected and daily sums were created)
+    if SELECTED_MONTHLY_SUMS and created_daily_sum_tasks:
         t1 = run.add_task("monthly_means_of_daily_sums")
         # Only add trigger if we have the required daily sum tasks
         if len(created_daily_sum_tasks) > 0:
@@ -345,6 +370,7 @@ if SELECTED_DAILY_SUMS:
         t1.add_trigger("(archive_to_marsscratch == complete)")
 
     return run
+
 
 # Create the families in the suite
 fs = suite.add_family(CARRA_PERIOD)
