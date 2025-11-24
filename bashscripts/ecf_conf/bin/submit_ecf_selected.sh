@@ -51,6 +51,7 @@ CONFIGURATION OPTIONS:
     -c, --config CONFIG        System configuration (default: $DEFAULT_CONFIG)
     -t, --time HHMM            Schedule suite to run at specific time (format: HHMM)
     -s, --streams STREAMS      Comma-separated list of streams (default: no-ar-ce,no-ar-cw)
+    --per-param                Enable per-parameter processing mode (process each parameter independently)
     --force                    Force replace existing suite
 
 EXAMPLES:
@@ -69,13 +70,16 @@ EXAMPLES:
     # Process all types with default parameters
     $0 -p 202301 --daily-sums --monthly-sums --daily-means-an --monthly-means-an
 
+    # Process with per-parameter mode for fault tolerance
+    $0 -p 202301 --daily-sums --monthly-sums --per-param
+
 NOTES:
     - Parameters can be specified as comma-separated (33,34,78) or slash-separated (33/34/78)
     - If no custom parameters are specified, defaults from env.sh.original will be used
     - The script will create necessary batch ECF files automatically
     - Use --force to replace an existing suite with the same name
+    - Use --per-param to process each parameter independently (recommended for fault tolerance)
 
-EOF
 }
 
 # Function to convert comma-separated to slash-separated parameters
@@ -400,15 +404,10 @@ DO_DAILY_MEANS_FC=false
 DO_MONTHLY_MEANS_AN=false
 DO_DAILY_MINMAX=false
 DO_MONTHLY_MINMAX=false
+PER_PARAM=false
 
 # Custom parameter variables
-CUSTOM_PARAMS_SFC=""
-CUSTOM_PARAMS_ML=""
-CUSTOM_PARAMS_PL=""
-CUSTOM_PARAMS_HL=""
-CUSTOM_PARAMS_SOL=""
-CUSTOM_PARAMS_ACC=""
-CUSTOM_PARAMS_FC_SFC=""
+
 
 # Parse command line arguments
 while [[ $# -gt 0 ]]; do
@@ -498,6 +497,10 @@ while [[ $# -gt 0 ]]; do
             CUSTOM_PARAMS_FC_SFC=$(normalize_params "$2")
             shift 2
             ;;
+        --per-param)
+            PER_PARAM=true
+            shift
+            ;;
         -h|--help)
             usage
             exit 0
@@ -509,6 +512,7 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
+
 
 # Validate required arguments
 if [ -z "$PERIOD" ]; then
@@ -585,20 +589,45 @@ export SELECTED_DAILY_MINMAX="$DO_DAILY_MINMAX"
 export SELECTED_MONTHLY_MINMAX="$DO_MONTHLY_MINMAX"
 
 echo ""
-echo "Creating custom suite generation script..."
-
-# Create custom suite script
-TEMP_SUITE=$(create_custom_suite_script)
-echo "Created temporary suite script: $TEMP_SUITE"
-
-# Backup original create_suite.py and replace with custom version
-if [ -f "./create_suite.py" ]; then
-    cp "./create_suite.py" "./create_suite.py.backup.$$"
-    echo "Backed up original create_suite.py to create_suite.py.backup.$$"
+if [ "$PER_PARAM" = true ]; then
+    echo "Processing Mode: Per-Parameter (each parameter processed independently)"
+else
+    echo "Processing Mode: Batch (all parameters processed together)"
 fi
 
-cp "$TEMP_SUITE" "./create_suite.py"
-echo "Replaced create_suite.py with selective version"
+echo ""
+echo "Creating custom suite generation script..."
+
+# Create custom suite script or use per-param version
+if [ "$PER_PARAM" = true ]; then
+    # Use the per-parameter suite creation script
+    if [ ! -f "./bashscripts/ecf_conf/bin/create_suite_per_param.py" ]; then
+        echo "Error: create_suite_per_param.py not found in bashscripts/ecf_conf/bin/"
+        exit 1
+    fi
+    
+    # Backup original create_suite.py and replace with per-param version
+    if [ -f "./create_suite.py" ]; then
+        cp "./create_suite.py" "./create_suite.py.backup.$$"
+        echo "Backed up original create_suite.py to create_suite.py.backup.$$"
+    fi
+    
+    cp "./bashscripts/ecf_conf/bin/create_suite_per_param.py" "./create_suite.py"
+    echo "Using per-parameter suite creation script"
+else
+    # Create custom suite script for batch mode
+    TEMP_SUITE=$(create_custom_suite_script)
+    echo "Created temporary suite script: $TEMP_SUITE"
+    
+    # Backup original create_suite.py and replace with custom version
+    if [ -f "./create_suite.py" ]; then
+        cp "./create_suite.py" "./create_suite.py.backup.$$"
+        echo "Backed up original create_suite.py to create_suite.py.backup.$$"
+    fi
+    
+    cp "$TEMP_SUITE" "./create_suite.py"
+    echo "Replaced create_suite.py with selective version"
+fi
 
 # Set streams if provided
 if [ -n "$STREAMS" ]; then
