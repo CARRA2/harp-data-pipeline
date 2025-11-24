@@ -1,0 +1,31 @@
+%include <%SUB_H%>
+%include <head.h>
+%include <ecfprojhead.h>
+
+%manual
+daily_sum_fc_sfc_param.ecf:
+
+REFERENCE:
+    climate means for CARRA
+
+DESCRIPTION:
+    CARRA daily sums for fc files sfc levels - single parameter processing
+
+1ST LINE:
+    Instructions for "1st line" operators.
+
+2ND LINE:
+    Instructions for "2nd line" on-call team.
+
+%end
+
+ORIGIN=%ECFPROJ_STREAM%
+MEANS_SCR=%MEANS_SCR%
+PARAM=%CARRA_PARAM%
+${MEANS_SCR}/daily_sum_single_param.sh $CARRA_PERIOD $ORIGIN $PARAM || exit 1
+%include <tail.h>
+
+%comment
+Process daily sum for a single accumulated parameter
+$Id$
+%end
