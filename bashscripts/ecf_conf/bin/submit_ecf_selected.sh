@@ -80,6 +80,7 @@ NOTES:
     - Use --force to replace an existing suite with the same name
     - Use --per-param to process each parameter independently (recommended for fault tolerance)
 
+EOF
 }
 
 # Function to convert comma-separated to slash-separated parameters
