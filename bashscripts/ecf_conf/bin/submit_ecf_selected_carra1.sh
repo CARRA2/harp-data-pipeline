@@ -187,6 +187,7 @@ FORCE = os.environ["FORCE"]
 # Start YMD/HH
 CARRA_PERIOD = os.environ["CARRA_PERIOD"]
 MEANS_SCR = os.environ["MEANS_SCR"]
+ARCHIVE_SCR = os.environ["ARCHIVE_SCR"]
 
 CARRA_PAR_FC_ACC = os.environ["CARRA_PAR_FC_ACC"]
 
@@ -245,9 +246,11 @@ suite.add_variable("SUB_H",             "sbatch." + ECFPROJ_CONFIG + ".h")
 suite.add_variable("TASK",           "")
 suite.add_variable("CARRA_PERIOD",CARRA_PERIOD)
 suite.add_variable("MEANS_SCR", MEANS_SCR)
+suite.add_variable("ARCHIVE_SCR", ARCHIVE_SCR)
 
 # Add common "par" limit to jobs
 suite.add_limit("par", 10)
+
 
 SPLIT_SUM_VARS = CARRA_PAR_FC_ACC.split("/")
 NBATCH = int(os.environ['NBATCH'])
