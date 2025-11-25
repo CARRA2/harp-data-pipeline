@@ -358,7 +358,7 @@ def create_selective_daily_monthly_means(stream:str):
         archive_conditions.append("(monthly_means_an_insta == complete)")
     
     if archive_conditions:
-        t1 = run.add_task(f"archive_to_marsscratch")
+        t1 = run.add_task(f"archive_to_mars")
         if len(archive_conditions) > 1:
             long_rule = "(" + " and ".join(archive_conditions) + ")"
         else:
@@ -367,7 +367,8 @@ def create_selective_daily_monthly_means(stream:str):
 
         # Clean scratch (only if archive task exists)
         t1 = run.add_task(f"clean_scratch")
-        t1.add_trigger("(archive_to_marsscratch == complete)")
+        t1.add_trigger("(archive_to_mars == complete)")
+
 
     return run
 
