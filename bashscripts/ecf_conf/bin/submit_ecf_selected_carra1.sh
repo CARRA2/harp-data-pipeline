@@ -334,7 +334,7 @@ def create_selective_daily_monthly_means(stream:str):
 
     # Monthly means of daily sums (if selected and daily sums were created)
     if SELECTED_MONTHLY_SUMS and created_daily_sum_tasks:
-        t1 = run.add_task("monthly_means_of_daily_sums")
+        t1 = run.add_task("monthly_mean_fc_accum")
         # Only add trigger if we have the required daily sum tasks
         if len(created_daily_sum_tasks) > 0:
             mm = []
@@ -343,15 +343,15 @@ def create_selective_daily_monthly_means(stream:str):
             long_rule = "(" + " and ".join(mm) + ")"
             t1.add_trigger(long_rule)
 
+
     # Monthly min/max (if selected and daily minmax was created)
     if SELECTED_MONTHLY_MINMAX and SELECTED_DAILY_MINMAX:
         t1 = run.add_task("monthly_minmax")
         t1.add_trigger(f"daily_minmax_fc_sfc == complete")
-
     # Archive task (only if we have something to archive)
     archive_conditions = []
     if SELECTED_MONTHLY_SUMS and created_daily_sum_tasks:
-        archive_conditions.append("(monthly_means_of_daily_sums == complete)")
+        archive_conditions.append("(monthly_mean_fc_accum == complete)")
     if SELECTED_MONTHLY_MINMAX and SELECTED_DAILY_MINMAX:
         archive_conditions.append("(monthly_minmax == complete)")
     if SELECTED_MONTHLY_MEANS_AN and created_daily_an_tasks:
@@ -363,6 +363,8 @@ def create_selective_daily_monthly_means(stream:str):
             long_rule = "(" + " and ".join(archive_conditions) + ")"
         else:
             long_rule = archive_conditions[0]
+        t1.add_trigger(long_rule)
+
         t1.add_trigger(long_rule)
 
         # Clean scratch (only if archive task exists)
