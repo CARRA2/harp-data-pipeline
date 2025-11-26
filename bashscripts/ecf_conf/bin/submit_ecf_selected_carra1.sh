@@ -51,6 +51,9 @@ PARAMETER SELECTION OPTIONS:
     -c, --config CONFIG        System configuration (default: $DEFAULT_CONFIG)
 
     -c, --config CONFIG        System configuration (default: $DEFAULT_CONFIG)
+    -o, --output-path PATH     Custom output path (overrides MEANS_OUTPUT from env.sh)
+                               Output will be stored in PATH/origin/YYYY/MM
+                               Useful for running multiple batches with different parameters
     -t, --time HHMM            Schedule suite to run at specific time (format: HHMM)
     --force                    Force replace existing suite
     --def-only                 Only create the .def file without submitting to ecFlow
@@ -74,6 +77,10 @@ EXAMPLES:
     # Process with each parameter in its own batch (19 parameters = 19 batches)
     $0 -p 202308 --daily-sums --monthly-sums --params-acc "169,175,176,177,178,179,210,211,228228,235015,235017,235018,235019,235071,235072,260259,260264,260430,2" -b 19
 
+    # Run multiple batches for same period with different parameters using custom output paths
+    $0 -p 199107 --daily-sums --monthly-sums --params-acc "146,147,169" -o /path/to/output/batch1 -n "batch1_199107"
+    $0 -p 199107 --daily-sums --monthly-sums --params-acc "174008,176,177" -o /path/to/output/batch2 -n "batch2_199107"
+
     # Process daily means for surface with custom parameters and 6 batches
 
 
@@ -83,6 +90,9 @@ NOTES:
     - The script will create necessary batch ECF files automatically
     - Use --force to replace an existing suite with the same name
     - Use --def-only to only generate the .def file without submitting to ecFlow server
+    - Use --output-path to specify a custom output directory for storing results
+    - When running multiple batches for the same period with different parameters, use different
+      output paths and suite names to avoid conflicts
 
 EOF
 }
@@ -142,6 +152,11 @@ create_custom_env() {
     # Override NBATCH if specified
     if [ -n "$NBATCH" ]; then
         echo "export NBATCH=$NBATCH" >> "$temp_env"
+    fi
+    
+    # Override MEANS_OUTPUT if specified
+    if [ -n "$CUSTOM_OUTPUT_PATH" ]; then
+        echo "export MEANS_OUTPUT=\"$CUSTOM_OUTPUT_PATH\"" >> "$temp_env"
     fi
     
     echo "$temp_env"
@@ -455,6 +470,7 @@ CUSTOM_PARAMS_PL=""
 CUSTOM_PARAMS_HL=""
 CUSTOM_PARAMS_ACC=""
 CUSTOM_PARAMS_FC_SFC=""
+CUSTOM_OUTPUT_PATH=""
 
 # Parse command line arguments
 while [[ $# -gt 0 ]]; do
@@ -544,6 +560,10 @@ while [[ $# -gt 0 ]]; do
             CUSTOM_PARAMS_FC_SFC=$(normalize_params "$2")
             shift 2
             ;;
+        -o|--output-path)
+            CUSTOM_OUTPUT_PATH="$2"
+            shift 2
+            ;;
         -h|--help)
             usage
             exit 0
@@ -581,6 +601,9 @@ echo "Suite Name: ${SUITE_NAME}_$PERIOD"
 echo "Domains: $DOMAINS"
 echo "Number of Batches: $NBATCH"
 echo "Configuration: $CONFIG"
+if [ -n "$CUSTOM_OUTPUT_PATH" ]; then
+    echo "Custom Output Path: $CUSTOM_OUTPUT_PATH"
+fi
 if [ -n "$HHMM" ]; then
     echo "Scheduled Time: $HHMM"
 fi
@@ -740,128 +763,3 @@ else
 fi
 
 exit $ECFPROJ_EXIT_CODE
-
-PARAMETER SELECTION OPTIONS:
-    --params-sfc PARAMS        Custom surface parameters (comma or slash separated)
-    --params-ml PARAMS         Custom model level parameters (comma or slash separated)
-    --params-pl PARAMS         Custom pressure level parameters (comma or slash separated)
-    --params-hl PARAMS         Custom height level parameters (comma or slash separated)
-    --params-acc PARAMS        Custom accumulated parameters (comma or slash separated)
-    --params-fc-sfc PARAMS     Custom forecast surface parameters (comma or slash separated)
-    -d, --domains DOMAINS      Comma-separated list of domains to process (default: $DEFAULT_DOMAINS)
-                               Available: no-ar-ce, no-ar-cw, no-ar-pa
-    -b, --nbatch NUMBER        Number of batches for parallel processing (default: $DEFAULT_NBATCH)
-                               If set to match the number of parameters, each parameter gets its own batch
-    -c, --config CONFIG        System configuration (default: $DEFAULT_CONFIG)
-    -o, --output-path PATH     Custom output path (overrides MEANS_OUTPUT from env.sh)
-                               Output will be stored in PATH/origin/YYYY/MM
-                               Useful for running multiple batches with different parameters
-
-    -c, --config CONFIG        System configuration (default: $DEFAULT_CONFIG)
-
-    # Override NBATCH if specified
-    if [ -n "$NBATCH" ]; then
-        echo "export NBATCH=$NBATCH" >> "$temp_env"
-    fi
-    
-    # Override MEANS_OUTPUT if specified
-    if [ -n "$CUSTOM_OUTPUT_PATH" ]; then
-        echo "export MEANS_OUTPUT=\"$CUSTOM_OUTPUT_PATH\"" >> "$temp_env"
-    fi
-    
-    echo "$temp_env"
-
-# Custom parameter variables
-CUSTOM_PARAMS_SFC=""
-CUSTOM_PARAMS_ML=""
-CUSTOM_PARAMS_PL=""
-CUSTOM_PARAMS_HL=""
-CUSTOM_PARAMS_ACC=""
-CUSTOM_PARAMS_FC_SFC=""
-CUSTOM_OUTPUT_PATH=""
-
-        --params-fc-sfc)
-            CUSTOM_PARAMS_FC_SFC=$(normalize_params "$2")
-            shift 2
-            ;;
-        -o|--output-path)
-            CUSTOM_OUTPUT_PATH="$2"
-            shift 2
-            ;;
-        -h|--help)
-
-    # Process with each parameter in its own batch (19 parameters = 19 batches)
-    $0 -p 202308 --daily-sums --monthly-sums --params-acc "169,175,176,177,178,179,210,211,228228,235015,235017,235018,235019,235071,235072,260259,260264,260430,2" -b 19
-
-    # Process daily means for surface with custom parameters and 6 batches
-
-    # Run multiple batches for same period with different parameters using custom output paths
-    $0 -p 199107 --daily-sums --monthly-sums --params-acc "146,147,169" -o /path/to/output/batch1 -n "batch1_199107"
-    $0 -p 199107 --daily-sums --monthly-sums --params-acc "174008,176,177" -o /path/to/output/batch2 -n "batch2_199107"
-
-NOTES:
-
-NOTES:
-    - Parameters can be specified as comma-separated (31,34,78) or slash-separated (31/34/78)
-    - If no custom parameters are specified, defaults from env.sh will be used
-    - The script will create necessary batch ECF files automatically
-    - Use --force to replace an existing suite with the same name
-    - Use --def-only to only generate the .def file without submitting to ecFlow server
-    - Use --output-path to specify a custom output directory for storing results
-    - When running multiple batches for the same period with different parameters, use different
-      output paths and suite names to avoid conflicts
-
-    -d, --domains DOMAINS      Comma-separated list of domains to process (default: $DEFAULT_DOMAINS)
-                               Available: no-ar-ce, no-ar-cw, no-ar-pa
-    -b, --nbatch NUMBER        Number of batches for parallel processing (default: $DEFAULT_NBATCH)
-                               If set to match the number of parameters, each parameter gets its own batch
-    -c, --config CONFIG        System configuration (default: $DEFAULT_CONFIG)
-    -o, --output-path PATH     Custom output path (overrides MEANS_OUTPUT from env.sh)
-                               Output will be stored in PATH/origin/YYYY/MM
-                               Useful for running multiple batches with different parameters
-    -t, --time HHMM            Schedule suite to run at specific time (format: HHMM)
-    --force                    Force replace existing suite
-    --def-only                 Only create the .def file without submitting to ecFlow
-
-    # Override NBATCH if specified
-    if [ -n "$NBATCH" ]; then
-        echo "export NBATCH=$NBATCH" >> "$temp_env"
-    fi
-    
-    # Override MEANS_OUTPUT if specified
-    if [ -n "$CUSTOM_OUTPUT_PATH" ]; then
-        echo "export MEANS_OUTPUT=\"$CUSTOM_OUTPUT_PATH\"" >> "$temp_env"
-    fi
-    
-    echo "$temp_env"
-}
-
-        --params-fc-sfc)
-            CUSTOM_PARAMS_FC_SFC=$(normalize_params "$2")
-            shift 2
-            ;;
-        -o|--output-path)
-            CUSTOM_OUTPUT_PATH="$2"
-            shift 2
-            ;;
-        -h|--help)
-            usage
-            exit 0
-            ;;
-
-# Display configuration
-echo "=== ECF Selected Suite Submission (CARRA1) ==="
-echo "Period: $PERIOD"
-echo "Suite Name: ${SUITE_NAME}_$PERIOD"
-echo "Domains: $DOMAINS"
-echo "Number of Batches: $NBATCH"
-echo "Configuration: $CONFIG"
-if [ -n "$CUSTOM_OUTPUT_PATH" ]; then
-    echo "Custom Output Path: $CUSTOM_OUTPUT_PATH"
-fi
-if [ -n "$HHMM" ]; then
-    echo "Scheduled Time: $HHMM"
-fi
-if [ "$DEF_ONLY" = true ]; then
-    echo "Mode: DEF file creation only (no submission)"
-fi
