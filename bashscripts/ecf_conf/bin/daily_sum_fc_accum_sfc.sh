@@ -39,14 +39,24 @@ if [[ -z $1 ]]; then
 else
   period=$1
   origin=$2
-  day_beg=$3
-  day_end=$4
+  # Check if third argument is a parameter or day_beg
+  if [[ -n $3 ]] && [[ ! $3 =~ ^[0-9]{2}$ ]]; then
+    # Third argument is a parameter
+    param=$3
+    day_beg=$4
+    day_end=$5
+  else
+    # Third argument is day_beg (old behavior)
+    day_beg=$3
+    day_end=$4
+  fi
   YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
   MM=$(substring $period 5 6)
   maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
   [ -z $day_beg ] && day_beg=01
   [ -z $day_end ] && day_end=$MAXDAY
 fi
+
 
 WDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR
 
@@ -65,8 +75,18 @@ eof
 
 echo "Doing mars retrieval and means calculation for the period $date_beg to $date_end"
 IFS='/' read -ra PARAM_ARRAY <<< "$param"
+
+# Determine if we're processing a single parameter or multiple
+if [ ${#PARAM_ARRAY[@]} -eq 1 ]; then
+  # Single parameter - use parameter-specific filename
+  file_suffix="_param${param}"
+else
+  # Multiple parameters - use generic filename
+  file_suffix=""
+fi
+
 for date in $(seq -w $date_beg $date_end); do
-    gfile=$WDIR/daily_sum_${origin}_${type}_${levtype}_${date}.grib2
+    gfile=$WDIR/daily_sum_${origin}_${type}_${levtype}_${date}${file_suffix}.grib2
     if [[ -f $gfile ]] && [[ $RE_WRITE == 0 ]] ; then
      echo "$gfile is already downloaded"
     else

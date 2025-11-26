@@ -164,11 +164,25 @@ levtype=sfc
 echo "Doing monthly means for accumulated $type parameters of type $levtype"
  input_files=()
  for date in $(seq -w $date_beg $date_end); do
-   IN=$WDIR/daily_sum_${origin}_${type}_${levtype}_${date}.grib2
-   if [ ! -f $IN ]; then
+   # Check for both parameter-specific files and combined files
+   param_files=($WDIR/daily_sum_${origin}_${type}_${levtype}_${date}_param*.grib2)
+   combined_file=$WDIR/daily_sum_${origin}_${type}_${levtype}_${date}.grib2
+   
+   # If parameter-specific files exist, merge them first
+   if [ -e "${param_files[0]}" ]; then
+     echo "Merging parameter-specific files for date $date"
+     cat ${param_files[@]} > $combined_file
+     IN=$combined_file
+   elif [ -f $combined_file ]; then
+     IN=$combined_file
+   else
+     IN=""
+   fi
+   
+   if [ ! -f "$IN" ] || [ -z "$IN" ]; then
      #echo "ERROR: data stream incomplete! Date $date is missing: $IN"
-     echo "WARNING: data stream incomplete! Date $date is missing: $IN"
-     echo "Ignoring $IN and carrying on for the moment"
+     echo "WARNING: data stream incomplete! Date $date is missing"
+     echo "Ignoring date $date and carrying on for the moment"
      let NDAYS=$NDAYS-1
    else
      input_files+=("-i $IN") # this creates the whole string for all the input files
@@ -185,6 +199,7 @@ echo "Doing monthly means for accumulated $type parameters of type $levtype"
  exit 1
  fi
 }
+
 
 
 # available types:
