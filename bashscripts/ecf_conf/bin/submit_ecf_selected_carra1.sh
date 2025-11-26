@@ -652,6 +652,11 @@ source "$TEMP_ENV"
 export NAME_OF_SUITE="$SUITE_NAME"
 export NBATCH
 
+# Export custom output path if specified
+if [ -n "$CUSTOM_OUTPUT_PATH" ]; then
+    export MEANS_OUTPUT="$CUSTOM_OUTPUT_PATH"
+fi
+
 # Export selected processing types for the custom suite script
 export SELECTED_DAILY_SUMS="$DO_DAILY_SUMS"
 export SELECTED_MONTHLY_SUMS="$DO_MONTHLY_SUMS"
