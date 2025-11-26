@@ -35,27 +35,41 @@ RE_WRITE=0 #for testing. Set to 1 if want to re-write the data
 if [[ -z $1 ]]; then
   echo "Please provide period and domain to process"
   echo "Example: 202106 no-ar-cw"
+  echo "With parameter: 202106 no-ar-cw -p 47"
+  echo "With day range: 202106 no-ar-cw 01 15"
   exit 1
 else
   period=$1
   origin=$2
-  # Check if third argument is a parameter or day_beg
-  if [[ -n $3 ]] && [[ ! $3 =~ ^[0-9]{2}$ ]]; then
-    # Third argument is a parameter
-    param=$3
-    day_beg=$4
-    day_end=$5
-  else
-    # Third argument is day_beg (old behavior)
-    day_beg=$3
-    day_end=$4
-  fi
+  shift 2
+  
+  # Parse remaining arguments
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+      -p|--param)
+        param=$2
+        shift 2
+        ;;
+      *)
+        # Positional arguments are day_beg and day_end
+        if [[ -z $day_beg ]]; then
+          day_beg=$1
+        else
+          day_end=$1
+        fi
+        shift
+        ;;
+    esac
+  done
+  
   YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
   MM=$(substring $period 5 6)
   maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
   [ -z $day_beg ] && day_beg=01
   [ -z $day_end ] && day_end=$MAXDAY
 fi
+
+
 
 
 WDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR
