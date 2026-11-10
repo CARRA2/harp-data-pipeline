@@ -6,3 +6,6 @@
 *.grib*
 __pycache__
 *.json
+mars_scr/fetch_*/
+*.grb
+expect_manifest.yml
