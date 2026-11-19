@@ -1,221 +1,176 @@
-# Runbook — filling CARRA means for one period
+# Runbook: filling CARRA1 means for one period
 
-How to fill the daily/monthly means for one period, end to end. Work is done
-**by period** (all parameters together, because retrieval is tape-bound). Do one
-period at a time, top of the period-priority list first.
+Work is done **one month at a time, all parameters together**. Pick the next
+period from the priority list (most missing first).
 
-> **Scope today:** this runs the **AN (analysis) monthly means** end to end. The
-> FC / accumulated products (precip, fluxes, radiation, min/max) are a separate
-> stage not yet built — see `docs/an_pipeline_status.md`.
-
-> **Accounts.** Fetch and compute as your **own** user. Archiving to `marser` is
-> done as **nhx** (only nhx has write rights). The archive stage GENERATES an
-> nhx-runnable script; nhx submits it.
-
-> **Wind direction is excluded** (`260260` sfc, `3031` hl) — stripped from the
-> fill and guarded. Do not re-enable until the circular-mean fix lands.
+> **Accounts.** Fetch and compute as your own user. Archiving to `marser` is
+> done by **nhx**: the driver generates the archive script, nhx submits it.
+>
+> **Wind direction is excluded** (`260260` sfc, `3031` hl) and guarded.
+>
+> **Before submitting anything**, check https://status.ecmwf.int/. During MARS
+> or ECFS problems, stages sit in the server queue for hours.
 
 ---
 
-## Quick path — `fill_period.sh` (one command)
+## 0. Setup (every session)
 
 ```bash
-./bin/fill_period.sh PERIOD ORIGIN            # e.g. ./bin/fill_period.sh 199501 no-ar-cw
+module load ecmwf-toolbox python3
+export FILLROOT=$SCRATCH/mars-pull/carra1
+export REPO=/path/to/carra_means          # your checkout
+cd $REPO
 ```
 
-Runs: **gen → guard → cost → fetch → means → archive**. Each stage fails loudly
-and records progress to a shared ledger (`$FILLROOT/ledger.csv`), so work is
-**resumable** and safe for several people (the driver refuses a period another
-person has `running`). Useful flags:
+Once per checkout: build `grib_mean.x` with `( cd src && ./compile_aa.sh )`.
+
+The fetch and means stages wait on SLURM jobs for an hour or more. Run the
+driver inside **tmux** so a logout doesn't stop it:
 
 ```bash
-./bin/fill_period.sh 199501 no-ar-cw --from means    # re-run from a given stage
-./bin/fill_period.sh 199501 no-ar-cw --to fetch      # stop after a given stage
-LEVTYPES=sfc ./bin/fill_period.sh 199501 no-ar-cw    # restrict level types (default: all 5)
-```
-
-Check backlog state:
-
-```bash
-column -t -s, $FILLROOT/ledger.csv    # period,origin,status,stage,owner,workdir,updated
-```
-
-The sections below document each stage so you can run one by hand or debug a
-failure.
-
----
-
-## 0. Prerequisites (once)
-
-```bash
-module load ecmwf-toolbox          # mars + grib_set/grib_get/grib_count/grib_copy
-module load python3                # the generator, means and stamp are python3
-python3 -c "import yaml" || pip install --user pyyaml
-( cd src && ./compile_aa.sh )      # build src/grib_mean.x
-export FILLROOT=$SCRATCH/mars-pull/carra1    # per-period work dirs live here
+tmux new -s fill            # start; re-run the setup block inside it
+# detach: Ctrl-b, release, then d
+tmux ls                     # list sessions (on the same login node)
+tmux attach -t fill         # re-attach (ssh to the same node first)
+# scroll inside tmux: Ctrl-b then [ ; arrows / PgUp ; q to leave
 ```
 
 ---
 
-## 1. Choose a period
+## 1. Run a period
 
 ```bash
-export PERIOD=199501                 # YYYYMM
-export ORIGIN=no-ar-cw               # no-ar-cw (West) | no-ar-ce (East)
-export WORK=$FILLROOT/$ORIGIN/$PERIOD
+./bin/fill_period.sh 199501 no-ar-cw
 ```
+
+Stages: **gen → guard → cost → fetch → means → fcmeans → archive**. Progress is
+logged to `$FILLROOT/<origin>/<period>/fill.log`. Useful flags:
+
+```bash
+./bin/fill_period.sh 199501 no-ar-cw --from means     # resume from a stage
+./bin/fill_period.sh 199501 no-ar-cw --to cost        # stop after a stage
+LEVTYPES=sfc ./bin/fill_period.sh 199501 no-ar-cw     # restrict AN level types
+column -t -s, $FILLROOT/ledger.csv                    # who is doing what
+```
+
+The driver refuses a period another user has `running` in the ledger.
 
 ---
 
-## 2. gen — generate the fetch (with drift guard)
+## 2. What each stage does and how to check it
+
+All paths below are in the period directory, `W=$FILLROOT/<origin>/<period>`.
+
+### gen, guard, cost (minutes, no tape)
+
+`gen` writes `stage{1,2,3}.sh`, `retrieve{1,2,3}.sh`, `cost{1,2,3}.sh` and
+`expect_manifest.yml`, and fails if the fetch config has drifted from
+`config/moda_products_carra1.tsv`. `guard` aborts on wind direction. `cost`
+reports field and tape counts per block:
 
 ```bash
-python3 mars_scr/gen_mars_fetch.py \
-    --period $PERIOD --origin $ORIGIN \
-    --config mars_scr/arxiv_fields.yml \
-    --products config/moda_products_carra1.tsv \
-    --outdir $WORK --cost
+grep -E "^===== |number_of_fields|number_of_tapes" $W/fill.log | tail -30
 ```
 
-`--products` runs the **drift guard**: it asserts the fetch's AN param lists
-match the archive's product set, failing loudly on divergence. Produces
-`stage{1,2,3}.sh`, `retrieve{1,2,3}.sh`, `cost{1,2,3}.sh`, `expect_manifest.yml`.
-Tape groups: **1** = HL/PL/ML, **2** = SFC, **3** = SOL (each AN+FC).
+For a month nobody has fetched recently the counts should equal the manifest.
+**If part of the data is already on disk, the counts can be far too low**: the
+listing seems to report only the cached part. Trust the retrieve log instead.
+
+### fetch (one tape pass per group, typically an hour or more)
+
+Three stage → retrieve pairs. Group 2 (surface) also stages the day before the
+month and retrieves the two FC input files:
+
+| File | Expected fields (31-day month) |
+|------|------------------|
+| `AN_SFC_<period>.grb` | 28 params × 8 times × 31 days = 6944 |
+| `FC_ACC_SFC_<period>.grb` | 23 × 2 runs × 3 steps × 32 days = 4416 |
+| `FC_INSTA_SFC_<period>.grb` | 4 × 8 runs × 32 days = 1024 |
+
+The driver sums the counts in `mars_ret_*.out` and compares them with the
+manifest. To check by hand:
+
+```bash
+grep -hE "fields retrieved|ERROR" $W/mars_ret_*.out
+```
+
+Don't `grib_count` the big files; it takes many minutes.
+
+### means (SLURM job, ~20 min for sfc, longer for all levels)
+
+`bin/means_calc.sbatch`: AN daily and monthly means, then the template-8 stamp.
+Re-running is safe: already-stamped files are skipped. Output:
+`$W/means/mon_mean.an.<param>.<lev>.<period>.grib2`.
+
+Warnings in the log list matrix products missing from the fetch (real gaps) and
+fetched parameters that aren't products (skipped).
+
+### fcmeans (SLURM job, minutes)
+
+`bin/fc_means.sbatch`: the 27 FC monthly means from `FC_ACC_SFC_` and
+`FC_INSTA_SFC_`, no MARS requests. A parameter missing any input for any day
+gets no monthly mean, and the job fails listing it. Output:
+`$W/means/mon_mean.fc.<param>.sfc.<period>.grib2`.
+
+### archive (instant)
+
+Writes `$W/archive_<period>_<origin>_as_nhx.sh`: one `mars archive` per monthly
+mean in the product matrix, `expect=1` each, with a wind-direction refusal.
+
+```bash
+grep -c '^archive,' $W/archive_*_as_nhx.sh     # AN + FC products produced
+```
+
+Hand the script to nhx, who submits it:
+
+```bash
+sbatch $W/archive_<period>_<origin>_as_nhx.sh   # as nhx
+```
+
+Check its log for `EXPECT` failures and "permission denied".
 
 ---
 
-## 3. guard + cost (cheap — no tape, no data)
+## 3. Validating against the archive
+
+Use a month whose official means are already archived (e.g. 201807).
 
 ```bash
-bash tools/assert_no_winddir.sh $WORK/retrieve1.sh $WORK/retrieve2.sh $WORK/retrieve3.sh
-bash $WORK/cost1.sh      # (cost2.sh = SFC, cost3.sh = SOL)
-```
+# FC: one MARS request for the 27 official fields, then local compares
+bash bin/validate_fc.sh 201807 no-ar-cw
+# expect MATCH or ROUNDING; 147 shows HEADER (numberOfValues, 2 points): known
 
-Read per block: `number_of_tapes` should be small (1 confirms the merge is
-tape-optimal); `number_of_fields` vs the manifest tells you completeness (fewer =
-genuine gaps, which is what you are filling).
-
----
-
-## 4. fetch — stage then retrieve, paired
-
-```bash
-cd $WORK
-for g in 1 2 3; do
-  jid=$(sbatch --parsable stage${g}.sh)
-  sbatch --dependency=afterok:$jid retrieve${g}.sh
-done
-```
-
-Retrieve immediately after its own stage. Verify (fast — reads MARS's own count,
-not grib_count over hundreds of GB):
-
-```bash
-grep number_of_fields $WORK/mars_ret_*.out
-```
-
-Sum and compare to `total_expect` in `expect_manifest.yml`. The driver's `fetch`
-stage does this automatically.
-
----
-
-## 5. means — compute AN monthly means + stamp (runs as a SLURM job)
-
-The means stage runs on a **compute node**, not the login node (the upper-air
-levels read hundreds of GB), and survives logout. The driver submits
-`means_calc.sbatch` and waits. To run it by hand:
-
-```bash
-sbatch bin/means_calc.sbatch $PERIOD $ORIGIN sfc,sol,pl,ml,hl
-```
-
-`means_calc.sbatch` does two steps:
-
-1. **compute** — `calc_means_clean.py` produces AN monthly means for exactly the
-   product-matrix params present in the fetch (`-k time,step` daily, then
-   `-k date -n <ndays>` monthly). AN-only; fc products are skipped (accum stage).
-2. **stamp** — `stamp_monthly_mean_an.py` sets the monthly-mean product
-   definition (template 8, `typeOfStatisticalProcessing=0`, `lengthOfTimeRange =
-   NDAYS*24-3`). The stamp is **idempotent** (already-stamped files count as
-   done) and `--products`-filtered (stale non-product files are skipped), so
-   re-running a period is safe.
-
-Output: `$WORK/means/mon_mean.an.<param>.<lev>.<period>.grib2`, stamped and
-group-readable.
-
-> **Warnings are informative, not fatal.** `calc_means_clean.py` warns when a
-> matrix product is absent from the fetch (a gap to fill) or when the fetch holds
-> a param not in the matrix (an over-fetched static — skipped). A period fetched
-> with an older config may show these; a clean re-fetch will not.
-
----
-
-## 6. archive — generate the nhx script (driver does NOT archive)
-
-```bash
-./bin/fill_period.sh $PERIOD $ORIGIN --from archive --to archive
-```
-
-This writes `$WORK/archive_<period>_<origin>_as_nhx.sh`: one `mars archive` per
-stamped AN monthly mean, **`expect=1`** each, with a wind-dir refusal guard and a
-**product-matrix filter** (statics / non-products are not archived). Then hand it
-to nhx:
-
-```bash
-# as nhx:
-sbatch $WORK/archive_<period>_<origin>_as_nhx.sh
-```
-
-Confirm no "permission denied" (nhx must read the source files — they are
-group-readable) and that every `EXPECT` was met.
-
----
-
-## 7. verify + record
-
-- Re-run the completeness check for the period; confirm the filled gaps now show
-  present.
-- Note the period done in the tracking list.
-
----
-
-## Validation (proving the means, not just the plumbing)
-
-To confirm the arithmetic against ground truth, pick a **present** month (its
-official means already archived) and compare:
-
-```bash
-# official moda an means already exist for a present month, e.g. 201807
-bash bin/retrieve_moda_compare.sh 201807 no-ar-cw an $WORK/official $WORK/means 134 151 167 235
-# -> VALUES MATCH per param (grib_compare -c values silent)
-
-# full header+values match after stamping:
+# AN: per parameter
+bash bin/retrieve_moda_compare.sh 201807 no-ar-cw an $W/official $W/means 134 151 167 235
 for P in 134 151 167 235; do
-  grib_compare -P $WORK/means/mon_mean.an.$P.sfc.201807.grib2 \
-                  $WORK/official/official.an.$P.sfc.201807.grib
-done
-# -> silent = complete match (template 8, stat-process keys, values)
+  grib_compare -P $W/means/mon_mean.an.$P.sfc.201807.grib2 \
+                  $W/official/official.an.$P.sfc.201807.grib
+done                    # silent = identical
 ```
 
-201807 no-ar-cw was validated this way: values identical to 1e-6, and after the
-template-8 stamp the full `grib_compare` is silent — the computed monthly means
-are byte-faithful monthly-mean products.
+Do **not** submit the archive script for a validation month: its means are
+already archived.
 
 ---
 
-## Troubleshooting
+## 4. Troubleshooting
 
-- **means job FAILED but the log shows means computed** — likely a re-run over
-  already-stamped or stale non-product files. The current stamp is idempotent and
-  `--products`-filtered, so update to the latest `stamp_monthly_mean_an.py` and
-  `means_calc.sbatch`; optionally `rm` stale `mon_mean.an.{172,173,228002}.*`.
-- **`SBATCH_EXPORT=NONE` / vars not reaching the job** — ECMWF's jobfilter does
-  not propagate your login environment. `means_calc.sbatch` auto-derives `REPO`
-  from its own path; the driver passes `FILLROOT`/`PRODUCTS` via `--export`.
-- **gen fails with "an lists have drifted from the product matrix"** — the fetch
-  config and `moda_products_carra1.tsv` disagree. Fix `arxiv_fields.yml` (or
-  update the matrix + NOTES if the archive set really changed).
-- **A retrieve returns fewer fields than expected** — expected for a fill (holes
-  are what you are repairing). Check against `expect_manifest.yml`.
-- **Permission denied on archive** — source GRIBs not readable by nhx; the driver
-  makes `$WORK` group-readable, but confirm with `ls -l`.
+- **Stage log ends at `Callback at address ...` with no `Server task` line.**
+  The request is waiting in the MARS server queue, not on tape. Check
+  https://status.ecmwf.int/; cancel and resubmit when it is green.
+- **Job `CANCELLED+` / `cancelled_by_root_TIME_LIMIT`.** It hit its SLURM time
+  limit. Generated scripts set their own (stage 12 h, retrieve 8 h); resubmit
+  by hand with `--time=` if needed. A retrieve waiting on a cancelled stage
+  stays `PENDING (Dependency)` forever: `scancel` it.
+- **Can't find a job log.** SLURM writes `<job>.<id>.out` in the directory you
+  submitted from.
+- **Log stays empty while a Python job runs.** Fixed with `python3 -u` in the
+  batch scripts; if you run a script by hand into a file, add `-u`.
+- **`ECMWF jobfilter` sets `SBATCH_EXPORT=NONE`.** Your login environment does
+  not reach jobs; the batch scripts find the repo from their own location.
+- **means job FAILED after computing.** Usually stale files in `$W/means` from an
+  older run; current scripts skip non-products and already-stamped files.
+- **gen fails with "lists have drifted from the product matrix".** Fix
+  `mars_scr/arxiv_fields.yml`, or update the matrix if the archive changed.
+- **A retrieve returns fewer fields than expected.** Possible for a gap month;
+  compare with `expect_manifest.yml` to see which blocks are short.

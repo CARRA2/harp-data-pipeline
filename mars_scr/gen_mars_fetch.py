@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import calendar
+import datetime as dt
 from pathlib import Path
 
 import yaml
@@ -54,6 +55,19 @@ STATIC_SOURCE = {"172", "173", "228002"}
 # fetch list -- expected, not a drift error.
 RENAMED_SOURCE = {"235244", "263006"}
 
+# Inputs for the 27 FC sfc monthly-mean products, computed locally by
+# means_scr/calc_fc_means.py from the two files retrieved in group 2:
+#   accumulated  : daily sum from the 00/12 UTC runs, steps 6/12/18
+#   instantaneous: daily mean of the T+3 forecasts from all 8 runs
+# Both need the day BEFORE the month (12 UTC run / 21 UTC run respectively).
+# Keep in sync with calc_accum_means.ACCUM_PARAMS / calc_fc_insta_means.INSTA_PARAMS;
+# the --products drift guard checks the union against the archive.
+FC_ACC_PARAMS = ["228228", "235015", "260645", "174008", "260430", "260259",
+                 "235072", "146", "147", "235019", "235071", "47", "260264",
+                 "176", "169", "210", "177", "175", "211", "178", "179",
+                 "235017", "235018"]
+FC_INSTA_PARAMS = ["78", "79", "260648", "260509"]
+
 # Forecast time groups (CARRA long- vs short-forecast analyses).
 FC_LONG_TIMES = ["0000", "1200"]
 FC_SHORT_TIMES = ["0300", "0600", "0900", "1500", "1800", "2100"]
@@ -69,9 +83,19 @@ GROUPS = [
 SBATCH = (
     "#!/usr/bin/env bash\n"
     "#SBATCH --job-name={job}\n"
+    "#SBATCH --time={time}\n"
     "#SBATCH --output={job}.%j.out\n"
     "#SBATCH --error={job}.%j.err\n\n"
 )
+
+
+def day_before(d: str) -> str:
+    return (dt.datetime.strptime(d, "%Y%m%d") - dt.timedelta(days=1)).strftime("%Y%m%d")
+
+
+def n_dates(d1: str, d2: str) -> int:
+    f = "%Y%m%d"
+    return (dt.datetime.strptime(d2, f) - dt.datetime.strptime(d1, f)).days + 1
 
 
 def period_dates(period: str) -> tuple[str, str]:
@@ -129,6 +153,11 @@ def check_against_products(cyc: dict, products: dict) -> None:
         if extra:
             problems.append(f"  an/{lev}: fetch has non-products (not in archive): "
                             f"{'/'.join(sorted(extra))}")
+    fc_arch = products.get(("sfc", "fc"), set())
+    fc_fetch = set(FC_ACC_PARAMS) | set(FC_INSTA_PARAMS)
+    if fc_arch and fc_fetch != fc_arch:
+        problems.append(f"  fc/sfc: inputs {'/'.join(sorted(fc_fetch ^ fc_arch))} "
+                        f"differ from the archived fc product set")
     if problems:
         raise SystemExit(
             "arxiv_fields.yml an lists have drifted from the product matrix:\n"
@@ -157,7 +186,7 @@ def load_cycle(cfg_path: Path, cycle_time: str = "cy00") -> dict:
 def stage_script(gid: int, levtypes: list[str], d1: str, d2: str,
                  origin: str) -> str:
     job = f"mars_stage_{gid}"
-    body = SBATCH.format(job=job) + "mars << EOF\n"
+    body = SBATCH.format(job=job, time="12:00:00") + "mars << EOF\n"
     # SOL has a small fixed levelist; keep LEVELIST=ALL for others.
     levelist = "2/1" if levtypes == ["sol"] else "ALL"
     body += (
@@ -183,7 +212,8 @@ def stage_script(gid: int, levtypes: list[str], d1: str, d2: str,
 # ---------------------------------------------------------------------------
 
 def _retrieve_block(*, d1, d2, origin, times, step, levelist, params,
-                    levtype, typ, target, cost=False) -> tuple[str, dict]:
+                    levtype, typ, target, cost=False,
+                    first_date=None) -> tuple[str, dict]:
     """One retrieve block. Returns (text, detail) where detail carries the
     expected field count and the keys the archive step needs to verify it.
 
@@ -192,11 +222,14 @@ def _retrieve_block(*, d1, d2, origin, times, step, levelist, params,
     its own standalone MARS request (one `mars` call per block), since multiple
     `list` verbs cannot be stacked in a single invocation.
     """
+    if first_date:                # block starts before the month (FC inputs)
+        d1 = first_date
     n_params = len(params)
     n_levels = len(_split(levelist))
     n_steps = len(_split(step)) if step else 1
     n_times = len(times)
-    expect = n_params * n_levels * n_steps * n_times
+    n_days = n_dates(d1, d2)      # MARS counts every date separately
+    expect = n_params * n_levels * n_steps * n_times * n_days
     detail = {
         "target": target,
         "levtype": levtype,
@@ -206,6 +239,8 @@ def _retrieve_block(*, d1, d2, origin, times, step, levelist, params,
         "n_levels": n_levels,
         "n_steps": n_steps,
         "n_times": n_times,
+        "n_days": n_days,
+        "dates": f"{d1}/TO/{d2}",
         "step": step or "0",
         "times": "/".join(times),
         "params": "/".join(params),
@@ -239,7 +274,14 @@ def _retrieve_block(*, d1, d2, origin, times, step, levelist, params,
 def _block_specs(levtypes, cyc, period):
     """Yield (key, kwargs) for each retrieve block of these level types.
     kwargs are the per-block arguments to _retrieve_block (minus d1/d2/origin/
-    cost). One place defines AN + FC-long/short so retrieve and cost agree."""
+    cost). One place defines the blocks so retrieve, cost and manifest agree.
+
+    AN: one block per level type (the AN monthly means).
+    FC: only the inputs of the 27 FC sfc products. No FC products exist for
+    sol/pl/ml/hl, so no FC is retrieved there (it was several hundred GB/month
+    nothing used). Both FC blocks start the day before the month.
+    """
+    d0 = day_before(period_dates(period)[0])
     for lev in levtypes:
         an = cyc["an"][lev]
         an_params = strip_wdir(_split(an["param"]))
@@ -247,29 +289,21 @@ def _block_specs(levtypes, cyc, period):
         yield f"an_{lev}", dict(
             times=ALL_TIMES, step=None, levelist=an_lev, params=an_params,
             levtype=lev, typ="an", target=f"AN_{lev.upper()}_{period}.grb")
-
-        fc = cyc["fc"][lev]
-        fc_params = strip_wdir(_split(fc["param"]))
-        fc_lev = str(fc.get("levelist", "9999"))
-        if lev == "ml":
-            yield f"fc_{lev}", dict(
-                times=ALL_TIMES, step="1/2", levelist=fc_lev, params=fc_params,
-                levtype=lev, typ="fc", target=f"FC_{lev.upper()}_{period}.grb")
-        else:
-            yield f"fc_{lev}_long", dict(
-                times=FC_LONG_TIMES,
-                step="1/2/3/4/5/6/9/12/15/18/21/24/27/30",
-                levelist=fc_lev, params=fc_params, levtype=lev, typ="fc",
-                target=f"FC_{lev.upper()}_{period}.long.grb")
-            yield f"fc_{lev}_short", dict(
-                times=FC_SHORT_TIMES, step="1/2/3", levelist=fc_lev,
-                params=fc_params, levtype=lev, typ="fc",
-                target=f"FC_{lev.upper()}_{period}.short.grb")
+        if lev != "sfc":
+            continue
+        yield "fc_sfc_acc", dict(
+            times=["0000", "1200"], step="6/12/18", levelist="9999",
+            params=FC_ACC_PARAMS, levtype="sfc", typ="fc", first_date=d0,
+            target=f"FC_ACC_SFC_{period}.grb")
+        yield "fc_sfc_insta", dict(
+            times=ALL_TIMES, step="3", levelist="9999",
+            params=FC_INSTA_PARAMS, levtype="sfc", typ="fc", first_date=d0,
+            target=f"FC_INSTA_SFC_{period}.grb")
 
 
 def retrieve_script(gid, levtypes, cyc, d1, d2, origin, period):
     """One retrieve .sh: all blocks in a single `mars << EOF`."""
-    body = SBATCH.format(job=f"mars_ret_{gid}") + "mars << EOF\n"
+    body = SBATCH.format(job=f"mars_ret_{gid}", time="08:00:00") + "mars << EOF\n"
     expects: dict[str, dict] = {}
     for key, kw in _block_specs(levtypes, cyc, period):
         txt, exp = _retrieve_block(d1=d1, d2=d2, origin=origin, **kw)
@@ -282,7 +316,7 @@ def retrieve_script(gid, levtypes, cyc, d1, d2, origin, period):
 def cost_script(gid, levtypes, cyc, d1, d2, origin, period):
     """One cost-precheck .sh: each block is its OWN `mars` call (list verbs
     cannot be stacked), so tape/field counts come back per block cleanly."""
-    out = [SBATCH.format(job=f"mars_cost_{gid}").rstrip() + "\n"]
+    out = [SBATCH.format(job=f"mars_cost_{gid}", time="01:00:00").rstrip() + "\n"]
     for key, kw in _block_specs(levtypes, cyc, period):
         txt, _ = _retrieve_block(d1=d1, d2=d2, origin=origin, cost=True, **kw)
         out.append(f'echo "===== {key} ====="')
@@ -329,7 +363,9 @@ def main() -> int:
 
     all_expects = {}
     for gid, levtypes in GROUPS:
-        st = stage_script(gid, levtypes, d1, d2, args.origin)
+        # the sfc group also stages the day before (FC inputs need it)
+        sd1 = day_before(d1) if "sfc" in levtypes else d1
+        st = stage_script(gid, levtypes, sd1, d2, args.origin)
         (args.outdir / f"stage{gid}.sh").write_text(st)
         rt, exps = retrieve_script(gid, levtypes, cyc, d1, d2,
                                    args.origin, args.period)

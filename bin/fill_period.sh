@@ -14,6 +14,7 @@
 #   cost      list,output=cost precheck (validates requests + tape counts)
 #   fetch     stage -> retrieve (paired, SLURM dependency), wait, verify counts
 #   means     compute AN daily/monthly means, then stamp template-8 headers
+#   fcmeans   compute the 27 FC monthly means (23 accumulated + 4 instantaneous)
 #   archive   GENERATE the nhx archive script (nhx submits it; see below)
 #
 # Privilege separation: this driver runs as YOU and does gen..means. The archive
@@ -42,11 +43,12 @@ CONF="${FILL_CONF:-$REPO_ROOT/config/fill.conf}"
 : "${MEANS:=$REPO_ROOT/means_scr/calc_means_clean.py}"
 : "${STAMP:=$REPO_ROOT/means_scr/stamp_monthly_mean_an.py}"
 : "${MEANS_SBATCH:=$REPO_ROOT/bin/means_calc.sbatch}"   # compute+stamp batch job
+: "${FC_SBATCH:=$REPO_ROOT/bin/fc_means.sbatch}"         # FC accumulated+instantaneous job
 : "${GMBIN:=$REPO_ROOT/src/grib_mean.x}"
 : "${LEVTYPES:=sfc,sol,pl,ml,hl}"
 : "${LEDGER:=$FILLROOT/ledger.csv}"             # shared multi-person state
 
-STAGES=(gen guard cost fetch means archive)
+STAGES=(gen guard cost fetch means fcmeans archive)
 
 # --------------------------------------------------------------------------
 # Args
@@ -199,6 +201,31 @@ stage_means() {
   log "means: OK (AN monthly means computed + stamped in $WORK/means)"
 }
 
+# --- fcmeans: the 27 FC sfc monthly means, as a SLURM job --------------------
+# 23 accumulated products (daily sums, monthly mean, 3-range template 8) and 4
+# instantaneous products (T+3 daily means, monthly mean, single-range template 8),
+# computed locally from FC_ACC_SFC_/FC_INSTA_SFC_<period>.grb, which the fetch
+# stage retrieves right after staging the surface group. No MARS requests here.
+# Output: mon_mean.fc.* in $WORK/means.
+stage_fcmeans() {
+  log "fcmeans: computing FC monthly means via SLURM"
+  [ -x "$GMBIN" ] || die fcmeans "grib_mean.x missing: $GMBIN"
+  [ -f "$FC_SBATCH" ] || die fcmeans "fc batch script missing: $FC_SBATCH"
+  ( cd "$WORK" || die fcmeans "cannot cd $WORK"
+    jid=$(sbatch --parsable --export=ALL,FILLROOT="$FILLROOT" \
+                 "$FC_SBATCH" "$PERIOD" "$ORIGIN") \
+        || die fcmeans "sbatch fc_means failed"
+    log "  fc means job $jid submitted; waiting"
+    while squeue -h -j "$jid" 2>/dev/null | grep -q .; do sleep 60; done
+    local st
+    st=$(sacct -n -j "$jid" -o State 2>/dev/null | head -1 | tr -d ' ')
+    log "  fc means job $jid final state: ${st:-unknown}"
+    case "$st" in COMPLETED) : ;; *) die fcmeans "fc means job $jid did not COMPLETE ($st); see fc_means.$jid.out";; esac
+  ) || exit 1
+  ensure_group_readable
+  log "fcmeans: OK (FC monthly means in $WORK/means)"
+}
+
 # --- archive: GENERATE the nhx-run archive script (does not archive) --------
 # Produces $WORK/archive_<period>_<origin>_as_nhx.sh. nhx submits it. One mars
 # archive per stamped AN monthly-mean file, each with EXPECT=1 (a monthly mean is
@@ -217,15 +244,15 @@ stage_archive() {
   # 228002) or anything the means dir happens to hold. This is the belt to the
   # means stage's braces: even if a non-product got meaned and stamped, it is
   # not archived.
-  local allow; allow="$(awk -F'\t' '$2=="an"{print $1" "$3}' "$PRODUCTS")"
-  _is_product() {  # levtype param -> 0 if an archived an product
-    printf '%s\n' "$allow" | grep -qxF "$1 $2"
+  local allow; allow="$(awk -F'\t' '$1!="levtype"{print $2" "$1" "$3}' "$PRODUCTS")"
+  _is_product() {  # type levtype param -> 0 if an archived moda product
+    printf '%s\n' "$allow" | grep -qxF "$1 $2 $3"
   }
 
   shopt -s nullglob
-  local files=( "$means"/mon_mean.an.*."$PERIOD".grib2 )
+  local files=( "$means"/mon_mean.an.*."$PERIOD".grib2 "$means"/mon_mean.fc.*."$PERIOD".grib2 )
   shopt -u nullglob
-  [ "${#files[@]}" -gt 0 ] || die archive "no stamped AN monthly means in $means"
+  [ "${#files[@]}" -gt 0 ] || die archive "no monthly means in $means"
 
   {
     echo "#!/usr/bin/env bash"
@@ -245,16 +272,17 @@ stage_archive() {
     echo "done"
     echo
     for f in "${files[@]}"; do
-      # name: mon_mean.an.<param>.<lev>.<period>.grib2
-      local base param lev
+      # name: mon_mean.<type>.<param>.<lev>.<period>.grib2
+      local base typ param lev
       base="$(basename "$f")"
+      typ="$(echo "$base" | cut -d. -f2)"
       param="$(echo "$base" | cut -d. -f3)"
       lev="$(echo "$base" | cut -d. -f4)"
       # skip the deferred renamed products if they somehow appear
       case "$param" in 235244|263006) echo "echo 'skip deferred $param'"; continue;; esac
       # archive ONLY real moda an products: skip statics / non-products that may
       # be present in the means dir (e.g. 172/173/228002 over-fetched & meaned).
-      if ! _is_product "$lev" "$param"; then
+      if ! _is_product "$typ" "$lev" "$param"; then
         log "  archive: skipping non-product mean $base (not in matrix)"
         continue
       fi
@@ -267,7 +295,7 @@ stage_archive() {
       echo "    param    = $param,"
       echo "    date     = $date1,"
       echo "    stream   = moda,"
-      echo "    type     = an,"
+      echo "    type     = $typ,"
       echo "    expect   = 1,"
       echo "    source   = \"$f\""
       echo "EOF"
