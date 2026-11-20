@@ -47,7 +47,7 @@ from eccodes import (codes_clone, codes_get, codes_get_values,
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from calc_accum_means import (ACCUM_PARAMS, CLIP_PARAMS,  # noqa: E402
-                              stamp_monthly_daysum_fc)
+                              stamp_daily_sum_fc, stamp_monthly_daysum_fc)
 from calc_fc_insta_means import INSTA_PARAMS, stamp_monthly_mean_fc  # noqa: E402
 
 
@@ -139,20 +139,31 @@ def gm_mean(fields: list[np.ndarray]) -> np.ndarray:
     return x
 
 
-def accum_param(param, split, days, d0, period, outdir, tmp) -> bool:
+# Params whose archived DAILY sums have negatives set to 0. Unknown until the
+# daily sums are validated against the archive (202307); start with none.
+DAILY_CLIP_PARAMS: set[str] = set()
+
+
+def accum_param(param, split, days, d0, period, outdir, tmp,
+                daily: bool = False, monthly: bool = True) -> bool:
     f = split / f"acc.{param}.grb"
     if not f.exists():
         print(f"  {param}: no input fields")
         return False
     key = lambda g: (codes_get(g, "dataDate"), codes_get(g, "dataTime"),
                      codes_get(g, "endStep"))
-    tkey = (ymd(d0), 1200, 18)            # header the old chain inherited
-    vals, gids = load(f, key, {tkey})
+    # each day's sum carries the header of its first operand (D-1 12Z step 18),
+    # as MARS compute did; the monthly mean carries day 1's.
+    tkeys = {(ymd(d - dt.timedelta(days=1)), 1200, 18) for d in days}
+    tkey = (ymd(d0), 1200, 18)
+    vals, gids = load(f, key, tkeys)
     if tkey not in gids:
         print(f"  {param}: missing template field {tkey}")
+        for g_ in gids.values():
+            codes_release(g_)
         return False
     tmpl = gids[tkey]
-    dailies, missing = [], []
+    dailies, missing, day_files = [], [], []
     for d in days:
         yd, td = ymd(d - dt.timedelta(days=1)), ymd(d)
         need = [(yd, 1200, 18), (yd, 1200, 12), (td, 0, 18), (td, 0, 6),
@@ -162,9 +173,27 @@ def accum_param(param, split, days, d0, period, outdir, tmp) -> bool:
             continue
         a, b, c, e, f_, g = (vals[k] for k in need)
         # MARS compute: any missing operand -> missing (NaN propagates)
-        dailies.append(pack(tmpl, (a - b) + (c - e) + (f_ - g), ACC_PACKING))
+        dtmpl = gids[need[0]]
+        dsum = pack(dtmpl, (a - b) + (c - e) + (f_ - g), ACC_PACKING)
+        dailies.append(dsum)
+        if daily:
+            v = np.where(dsum < 0, 0.0, dsum) if param in DAILY_CLIP_PARAMS else dsum
+            raw = tmp / f"raw.day.{param}.{td}.grib2"
+            stamped = tmp / f"day.{param}.{td}.grib2"
+            write(dtmpl, v, raw, ACC_PACKING)
+            if not stamp_daily_sum_fc(raw, d, stamped):
+                missing.append(td)
+            raw.unlink(missing_ok=True)
+            day_files.append(stamped)
     ok = not missing
-    if ok:
+    if ok and daily:
+        out = outdir / f"day_sum.fc.{param}.sfc.{period}.grib2"
+        with out.open("wb") as fo:
+            for df in day_files:
+                fo.write(df.read_bytes())
+    for df in day_files:
+        df.unlink(missing_ok=True)
+    if ok and monthly:
         m = pack(tmpl, gm_mean(dailies), ACC_PACKING)
         if param in CLIP_PARAMS:
             m = np.where(m < 0, 0.0, m)          # NaN stays NaN
@@ -173,7 +202,8 @@ def accum_param(param, split, days, d0, period, outdir, tmp) -> bool:
         out = outdir / f"mon_mean.fc.{param}.sfc.{period}.grib2"
         ok = stamp_monthly_daysum_fc(raw, period, out)
         raw.unlink(missing_ok=True)
-    codes_release(tmpl)
+    for g_ in gids.values():
+        codes_release(g_)
     print(f"  {param}: {'ok' if ok else 'FAILED'}"
           + (f"  missing days {missing}" if missing else ""), flush=True)
     return ok
@@ -222,6 +252,11 @@ def main() -> int:
                     help="where mon_mean.fc.* go (default WORKDIR/means)")
     ap.add_argument("--params", nargs="*", default=None,
                     help="subset of the 27 (default: all)")
+    ap.add_argument("--daily", action="store_true",
+                    help="also write the daily sums (dame) of the accumulated "
+                         "params: OUTDIR/day_sum.fc.<param>.sfc.<period>.grib2")
+    ap.add_argument("--no-monthly", action="store_true",
+                    help="skip the monthly means")
     args = ap.parse_args()
 
     p = args.period
@@ -246,8 +281,10 @@ def main() -> int:
         print(f"accumulated: {len(acc)} params x {ndays} days", flush=True)
         split_by_param(src, split, "acc")
         failed += [q for q in acc
-                   if not accum_param(q, split, days, d0, p, outdir, tmp)]
-    if ins:
+                   if not accum_param(q, split, days, d0, p, outdir, tmp,
+                                      daily=args.daily,
+                                      monthly=not args.no_monthly)]
+    if ins and not args.no_monthly:
         src = args.workdir / f"FC_INSTA_SFC_{p}.grb"
         if not src.exists():
             sys.exit(f"missing input {src}")

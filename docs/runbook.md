@@ -1,15 +1,13 @@
-# Runbook: filling CARRA1 means for one period
+# Runbook: filling CARRA1 means for one month
 
-Work is done **one month at a time, all parameters together**. Pick the next
-period from the priority list (most missing first).
+The unit of work is **one month, all missing products**. Start by asking what
+is missing; the answer decides which procedure to use.
 
 > **Accounts.** Fetch and compute as your own user. Archiving to `marser` is
-> done by **nhx**: the driver generates the archive script, nhx submits it.
->
-> **Wind direction is excluded** (`260260` sfc, `3031` hl) and guarded.
+> done by **nhx**, who submits the script the pipeline generates.
 >
 > **Before submitting anything**, check https://status.ecmwf.int/. During MARS
-> or ECFS problems, stages sit in the server queue for hours.
+> or ECFS problems, stages wait in the server queue for hours.
 
 ---
 
@@ -18,159 +16,205 @@ period from the priority list (most missing first).
 ```bash
 module load ecmwf-toolbox python3
 export FILLROOT=$SCRATCH/mars-pull/carra1
-export REPO=/path/to/carra_means          # your checkout
+export REPO=/path/to/carra_means
 cd $REPO
+P=199501; O=no-ar-cw; W=$FILLROOT/$O/$P
 ```
 
-Once per checkout: build `grib_mean.x` with `( cd src && ./compile_aa.sh )`.
+Once per checkout: `( cd src && ./compile_aa.sh )` builds `grib_mean.x`.
 
-The fetch and means stages wait on SLURM jobs for an hour or more. Run the
-driver inside **tmux** so a logout doesn't stop it:
+Long jobs: run in **tmux** so a logout doesn't stop them.
 
 ```bash
-tmux new -s fill            # start; re-run the setup block inside it
+tmux new -s fill            # re-run the setup block inside
 # detach: Ctrl-b, release, then d
-tmux ls                     # list sessions (on the same login node)
-tmux attach -t fill         # re-attach (ssh to the same node first)
-# scroll inside tmux: Ctrl-b then [ ; arrows / PgUp ; q to leave
+tmux ls ; tmux attach -t fill            # on the same login node
+# scroll: Ctrl-b then [ ; arrows / PgUp ; q to leave
 ```
 
 ---
 
-## 1. Run a period
+## 1. What is missing?
 
 ```bash
-./bin/fill_period.sh 199501 no-ar-cw
+mkdir -p $W
+python3 mars_scr/find_gaps.py --period $P --origin $O \
+    --templates missing_data/mars_templates_carra1 --out $W/gaps.yml
 ```
 
-Stages: **gen → guard → cost → fetch → means → fcmeans → archive**. Progress is
-logged to `$FILLROOT/<origin>/<period>/fill.log`. Useful flags:
+About a minute, no tape. One line per completeness template with
+`present / expected`, then `to fill: N groups, M fields`. Parameters that are
+never filled (wind direction, deferred, monthly precipitation type) are listed
+separately. Details per parameter and day:
 
 ```bash
-./bin/fill_period.sh 199501 no-ar-cw --from means     # resume from a stage
-./bin/fill_period.sh 199501 no-ar-cw --to cost        # stop after a stage
-LEVTYPES=sfc ./bin/fill_period.sh 199501 no-ar-cw     # restrict AN level types
-column -t -s, $FILLROOT/ledger.csv                    # who is doing what
+python3 - $W/gaps.yml <<'EOF'
+import sys, yaml
+for i in yaml.safe_load(open(sys.argv[1]))["missing"]:
+    n = len(i["dates"]) * len(i["levels"] or [None])
+    print(f'{i["stream"]} {i["type"]} {i["levtype"]:3} {i["param"]:>7} {n:5} fields '
+          f'{i["dates"][0]}..{i["dates"][-1]}  {i["status"]}')
+EOF
 ```
 
-The driver refuses a period another user has `running` in the ledger.
+Then pick the procedure:
+
+- **Only daily FC sums missing** (`mars_request_sfc_levels_fc_sums_dame`; most
+  of the record from 1995): section 2.
+- **Anything else we can produce** (monthly AN or FC means): section 3.
+- **Products not built yet** (daily AN means, daily FC instantaneous, min/max):
+  `gen_archive.py` reports them as "not scheduled"; nothing to do yet.
 
 ---
 
-## 2. What each stage does and how to check it
-
-All paths below are in the period directory, `W=$FILLROOT/<origin>/<period>`.
-
-### gen, guard, cost (minutes, no tape)
-
-`gen` writes `stage{1,2,3}.sh`, `retrieve{1,2,3}.sh`, `cost{1,2,3}.sh` and
-`expect_manifest.yml`, and fails if the fetch config has drifted from
-`config/moda_products_carra1.tsv`. `guard` aborts on wind direction. `cost`
-reports field and tape counts per block:
+## 2. Daily FC sums only (surface group, about an hour)
 
 ```bash
-grep -E "^===== |number_of_fields|number_of_tapes" $W/fill.log | tail -30
+./bin/fill_period.sh $P $O --to gen                # scripts only, no tape
+cd $W
+jid=$(sbatch --parsable stage2.sh)                 # surface, broad stage
+sbatch --dependency=afterok:$jid retrieve2.sh      # right after it
 ```
 
-For a month nobody has fetched recently the counts should equal the manifest.
-**If part of the data is already on disk, the counts can be far too low**: the
-listing seems to report only the cached part. Trust the retrieve log instead.
-
-### fetch (one tape pass per group, typically an hour or more)
-
-Three stage → retrieve pairs. Group 2 (surface) also stages the day before the
-month and retrieves the two FC input files:
-
-| File | Expected fields (31-day month) |
-|------|------------------|
-| `AN_SFC_<period>.grb` | 28 params × 8 times × 31 days = 6944 |
-| `FC_ACC_SFC_<period>.grb` | 23 × 2 runs × 3 steps × 32 days = 4416 |
-| `FC_INSTA_SFC_<period>.grb` | 4 × 8 runs × 32 days = 1024 |
-
-The driver sums the counts in `mars_ret_*.out` and compares them with the
-manifest. To check by hand:
+When `squeue -u $USER` is empty, check the retrieve (31-day month shown):
 
 ```bash
-grep -hE "fields retrieved|ERROR" $W/mars_ret_*.out
+grep -hE "fields retrieved|ERROR" $(ls -t $W/mars_ret_2.*.out | head -1)
+#   6944 (AN sfc), 4416 (FC accumulated inputs), 1024 (FC instantaneous inputs)
 ```
 
-Don't `grib_count` the big files; it takes many minutes.
-
-### means (SLURM job, ~20 min for sfc, longer for all levels)
-
-`bin/means_calc.sbatch`: AN daily and monthly means, then the template-8 stamp.
-Re-running is safe: already-stamped files are skipped. Output:
-`$W/means/mon_mean.an.<param>.<lev>.<period>.grib2`.
-
-Warnings in the log list matrix products missing from the fetch (real gaps) and
-fetched parameters that aren't products (skipped).
-
-### fcmeans (SLURM job, minutes)
-
-`bin/fc_means.sbatch`: the 27 FC monthly means from `FC_ACC_SFC_` and
-`FC_INSTA_SFC_`, no MARS requests. A parameter missing any input for any day
-gets no monthly mean, and the job fails listing it. Output:
-`$W/means/mon_mean.fc.<param>.sfc.<period>.grib2`.
-
-### archive (instant)
-
-Writes `$W/archive_<period>_<origin>_as_nhx.sh`: one `mars archive` per monthly
-mean in the product matrix, `expect=1` each, with a wind-direction refusal.
+Compute the daily sums (minutes):
 
 ```bash
-grep -c '^archive,' $W/archive_*_as_nhx.sh     # AN + FC products produced
+cd $REPO
+python3 -u means_scr/calc_fc_means.py --period $P --workdir $W --daily --no-monthly
+ls $W/means/day_sum.fc.*.sfc.$P.grib2 | wc -l     # 23
 ```
 
-Hand the script to nhx, who submits it:
-
-```bash
-sbatch $W/archive_<period>_<origin>_as_nhx.sh   # as nhx
-```
-
-Check its log for `EXPECT` failures and "permission denied".
+Then section 4.
 
 ---
 
-## 3. Validating against the archive
-
-Use a month whose official means are already archived (e.g. 201807).
+## 3. Full month (all groups)
 
 ```bash
-# FC: one MARS request for the 27 official fields, then local compares
-bash bin/validate_fc.sh 201807 no-ar-cw
-# expect MATCH or ROUNDING; 147 shows HEADER (numberOfValues, 2 points): known
-
-# AN: per parameter
-bash bin/retrieve_moda_compare.sh 201807 no-ar-cw an $W/official $W/means 134 151 167 235
-for P in 134 151 167 235; do
-  grib_compare -P $W/means/mon_mean.an.$P.sfc.201807.grib2 \
-                  $W/official/official.an.$P.sfc.201807.grib
-done                    # silent = identical
+./bin/fill_period.sh $P $O        # gen → guard → cost → fetch → means → fcmeans → archive
 ```
 
-Do **not** submit the archive script for a validation month: its means are
-already archived.
+Progress in `$W/fill.log`. Useful flags: `--from STAGE`, `--to STAGE`,
+`LEVTYPES=sfc` to restrict the AN level types. The driver refuses a month
+another user has `running` in `$FILLROOT/ledger.csv`.
+
+Checks per stage:
+
+- **cost:** `grep -E "^===== |number_of_fields|number_of_tapes" $W/fill.log | tail -30`.
+  Counts can be far too low if data is partly on disk; trust the retrieve log.
+- **fetch:** `grep -hE "fields retrieved|ERROR" $W/mars_ret_*.out`
+- **means / fcmeans:** batch logs `means_calc.<id>.out` / `fc_means.<id>.out`
+  in `$W`. fcmeans ends with `27/27 FC monthly means, 23/23 daily-sum files`.
+
+The `archive` stage is section 4.
 
 ---
 
-## 4. Troubleshooting
+## 4. Archive (generate as you, submit as nhx)
 
-- **Stage log ends at `Callback at address ...` with no `Server task` line.**
-  The request is waiting in the MARS server queue, not on tape. Check
-  https://status.ecmwf.int/; cancel and resubmit when it is green.
-- **Job `CANCELLED+` / `cancelled_by_root_TIME_LIMIT`.** It hit its SLURM time
-  limit. Generated scripts set their own (stage 12 h, retrieve 8 h); resubmit
-  by hand with `--time=` if needed. A retrieve waiting on a cancelled stage
-  stays `PENDING (Dependency)` forever: `scancel` it.
-- **Can't find a job log.** SLURM writes `<job>.<id>.out` in the directory you
-  submitted from.
-- **Log stays empty while a Python job runs.** Fixed with `python3 -u` in the
-  batch scripts; if you run a script by hand into a file, add `-u`.
-- **`ECMWF jobfilter` sets `SBATCH_EXPORT=NONE`.** Your login environment does
-  not reach jobs; the batch scripts find the repo from their own location.
-- **means job FAILED after computing.** Usually stale files in `$W/means` from an
-  older run; current scripts skip non-products and already-stamped files.
+```bash
+./bin/fill_period.sh $P $O --from archive          # runs gen_archive.py
+grep -E "archive requests|not scheduled" $W/fill.log | tail -5
+```
+
+This asks MARS what is missing *now*, writes source files with exactly those
+fields to `$W/archive_src/`, and writes `$W/archive_${P}_${O}_as_nhx.sh`. For
+each request the script lists MARS first and skips it if any field exists,
+archives with production's keys and `EXPECT`, then lists again.
+
+Review one request before handing it over:
+
+```bash
+sed -n '/--- 1\//,/^fi$/p' $W/archive_${P}_${O}_as_nhx.sh
+```
+
+nhx submits it:
+
+```bash
+sbatch $W/archive_${P}_${O}_as_nhx.sh
+```
+
+Its log ends with `done=N skipped=S failed=F`. The job exits non-zero if
+anything was skipped or failed; `SKIP` means the fields already existed,
+`FAIL` means MARS lists a different count after archiving.
+
+**First time on a new product type:** test one request first:
+
+```bash
+S=$W/archive_${P}_${O}_as_nhx.sh; T=$W/archive_${P}_day1_as_nhx.sh
+awk '/^# --- 2\//{skip=1} /^echo "archive /{skip=0} !skip' $S > $T; chmod g+rx $T
+```
+
+nhx submits `$T`; then the full script, which skips the request already done.
+
+---
+
+## 5. Verify
+
+```bash
+python3 mars_scr/find_gaps.py --period $P --origin $O \
+    --templates missing_data/mars_templates_carra1 --out /tmp/gaps_after.yml \
+    | grep -E "missing|to fill"
+```
+
+`to fill: 0` means the month is complete for everything we produce. Spot-check
+that MARS stored what was sent (one day shown):
+
+```bash
+mars <<EOF >/dev/null 2>&1
+retrieve, class=rr, database=marser, date=${P}01, expver=prod, levtype=sfc,
+    origin=$O, stream=dame, type=fc,
+    param=47/146/147/169/175/176/177/178/179/210/211/174008/228228/235015/235017/235018/235019/235071/235072/260259/260264/260430/260645,
+    target="/tmp/archived_check.grib"
+EOF
+grib_compare -r /tmp/archived_check.grib $W/archive_src/dame_fc_sfc_${P}01_1200.grib2 && echo IDENTICAL
+```
+
+Afterwards the large inputs in `$W` (`*.grb`) can be deleted; keep
+`archive_src/`, `means/` and the logs until the month is confirmed.
+
+---
+
+## 6. Validating a product type against the archive
+
+Use a month where those products are archived. Don't submit archive scripts for
+validation months.
+
+```bash
+bash bin/validate_fc.sh 201807 no-ar-cw                 # FC monthly
+python3 bin/validate_fc_daily.py 202307 no-ar-cw        # FC daily sums (needs its surface fetch)
+bash bin/retrieve_moda_compare.sh 201807 no-ar-cw an $W/official $W/means 134 151 167 235   # AN monthly
+```
+
+Verdicts: `MATCH` identical, `ROUNDING` ≤ 3 packing steps, `HEADER` a key
+differs (named), `DIFF` a real difference. Known: 147 monthly for 201807 shows
+`HEADER numberOfValues` (2 grid points).
+
+---
+
+## 7. Troubleshooting
+
+- **Stage log ends at `Callback at address ...` without `Server task`.** Waiting
+  in the MARS server queue; check the status page, cancel and resubmit later.
+- **`CANCELLED+` / `cancelled_by_root_TIME_LIMIT`.** Hit its time limit.
+  Generated scripts set 12 h (stage) and 8 h (retrieve); otherwise resubmit with
+  `--time=`. A retrieve waiting on a cancelled stage stays
+  `PENDING (Dependency)` forever: `scancel` it.
+- **`sacct` doesn't show a job.** It cuts names to 10 characters
+  (`mars_stag+`); grep for less.
+- **Can't find a job log.** SLURM writes it where you submitted from.
+- **Empty log while Python runs.** Use `python3 -u` when redirecting to a file.
+- **`SBATCH_EXPORT=NONE`.** Login environment doesn't reach jobs; batch scripts
+  find the repo themselves.
+- **MARS `moda` list with a date range errors.** Use the first of the month.
+- **`find_gaps.py` stops with "MARS list failed".** It never treats an error as
+  "nothing archived"; the message shows the MARS error.
 - **gen fails with "lists have drifted from the product matrix".** Fix
   `mars_scr/arxiv_fields.yml`, or update the matrix if the archive changed.
-- **A retrieve returns fewer fields than expected.** Possible for a gap month;
-  compare with `expect_manifest.yml` to see which blocks are short.

@@ -64,33 +64,79 @@ def ymd(d: dt.date) -> str:
     return d.strftime("%Y%m%d")
 
 
-def daily_sum(period: str, origin: str, param: str, day: dt.date,
-              workdir: Path) -> Path | None:
-    """Build one day's accumulated total via MARS retrieve+compute.
+def _daily_target(origin: str, param: str, day: dt.date, workdir: Path) -> Path:
+    return workdir / f"daily_sum_{origin}_fc_sfc_{ymd(day)}_param{param}.grib2"
 
-    Returns the daily-sum file path, or None if MARS produced nothing.
-    """
-    td = ymd(day)
-    yd = ymd(day - dt.timedelta(days=1))
-    out = workdir / f"daily_sum_{origin}_fc_sfc_{td}_param{param}.grib2"
-    com = (f"origin={origin},expver=prod,class=rr,stream=oper,type=fc,"
-           f"levtype=sfc,param={param}")
-    req = f"""
-retrieve, {com}, date={yd}, time=12, step=18, fieldset=yd_12_18
-retrieve, {com}, date={yd}, time=12, step=12, fieldset=yd_12_12
-retrieve, {com}, date={td}, time=00, step=18, fieldset=td_00_18
-retrieve, {com}, date={td}, time=00, step=06, fieldset=td_00_06
-retrieve, {com}, date={td}, time=12, step=12, fieldset=td_12_12
-retrieve, {com}, date={td}, time=12, step=06, fieldset=td_12_06
-compute, formula="(yd_12_18 - yd_12_12) + (td_00_18 - td_00_06) + (td_12_12 - td_12_06)",
+
+def _complete(f: Path) -> bool:
+    """A daily sum counts as done only if it holds exactly one GRIB message
+    (guards against a file truncated by a killed job)."""
+    if not f.exists() or f.stat().st_size == 0:
+        return False
+    try:
+        return run(["grib_count", f.as_posix()]).stdout.strip() == "1"
+    except subprocess.CalledProcessError:
+        return False
+
+
+def _day_block(com: str, day: dt.date, out: Path) -> str:
+    td, yd = ymd(day), ymd(day - dt.timedelta(days=1))
+    s = day.strftime("%d")          # day-unique fieldset names
+    return f"""
+retrieve, {com}, date={yd}, time=12, step=18, fieldset=a{s}
+retrieve, {com}, date={yd}, time=12, step=12, fieldset=b{s}
+retrieve, {com}, date={td}, time=00, step=18, fieldset=c{s}
+retrieve, {com}, date={td}, time=00, step=06, fieldset=d{s}
+retrieve, {com}, date={td}, time=12, step=12, fieldset=e{s}
+retrieve, {com}, date={td}, time=12, step=06, fieldset=f{s}
+compute, formula="(a{s} - b{s}) + (c{s} - d{s}) + (e{s} - f{s})",
     target="{out.as_posix()}"
 """
-    try:
-        mars(req)
-    except subprocess.CalledProcessError as e:
-        print(f"    {param} {td}: mars compute failed: {(e.stderr or '')[:200]}")
-        return None
-    return out if out.exists() and out.stat().st_size > 0 else None
+
+
+def stage_month(origin: str, params: list[str], y: int, m: int) -> None:
+    """Bring the whole month's needed forecast fields off tape in ONE request,
+    so the per-day retrieves read from disk cache. Without this every request
+    waits on tape separately (observed: hours per day)."""
+    ndays = calendar.monthrange(y, m)[1]
+    d0 = dt.date(y, m, 1) - dt.timedelta(days=1)       # day before (12Z run)
+    d1 = dt.date(y, m, ndays)
+    req = (f"stage, origin={origin},expver=prod,class=rr,stream=oper,type=fc,"
+           f"levtype=sfc,param={'/'.join(params)},"
+           f"date={ymd(d0)}/to/{ymd(d1)},time=00/12,step=6/12/18\n")
+    print(f"  staging {ymd(d0)}..{ymd(d1)} for {len(params)} param(s)", flush=True)
+    mars(req)
+
+
+def daily_sums(origin: str, param: str, y: int, m: int,
+               workdir: Path) -> list[Path]:
+    """All daily sums for one param and month. Days already done are skipped
+    (resume). Missing days go to MARS in ONE session; any day that session
+    did not produce is retried on its own, so one bad day cannot sink the rest."""
+    ndays = calendar.monthrange(y, m)[1]
+    days = [dt.date(y, m, d) for d in range(1, ndays + 1)]
+    com = (f"origin={origin},expver=prod,class=rr,stream=oper,type=fc,"
+           f"levtype=sfc,param={param}")
+    todo = [d for d in days if not _complete(_daily_target(origin, param, d, workdir))]
+    if todo:
+        req = "".join(_day_block(com, d, _daily_target(origin, param, d, workdir))
+                      for d in todo)
+        try:
+            mars(req)
+        except subprocess.CalledProcessError as e:
+            print(f"    {param}: batched MARS session failed, retrying day by day: "
+                  f"{(e.stderr or e.stdout or '')[-200:]}", flush=True)
+        for d in todo:
+            out = _daily_target(origin, param, d, workdir)
+            if _complete(out):
+                continue
+            try:
+                mars(_day_block(com, d, out))
+            except subprocess.CalledProcessError as e:
+                print(f"    {param} {ymd(d)}: failed: {(e.stderr or e.stdout or '')[-200:]}",
+                      flush=True)
+    return [f for f in (_daily_target(origin, param, d, workdir) for d in days)
+            if _complete(f)]
 
 
 # Params whose archived monthly mean has negatives set to 0. Determined by
@@ -133,6 +179,52 @@ def monthly_mean(daily_files: list[Path], gmbin: str, out: Path,
     except subprocess.CalledProcessError as e:
         print(f"  monthly mean failed: {(e.stderr or '')[:200]}")
         return False
+    return True
+
+
+def stamp_daily_sum_fc(f: Path, day: dt.date, out: Path) -> bool:
+    """Set the 2-range template 8 (Accumulation of Accumulation) of an archived
+    daily sum. Ported from Carlos's rules_correct_files/daily_sum_fc.
+
+    Input: one daily sum carrying the header of its first operand (D-1 12Z
+    step 18). Reference date/time = (D 00Z) - 12h; end of overall interval =
+    (D 00Z) + 24h.
+    """
+    ref = dt.datetime(day.year, day.month, day.day) - dt.timedelta(hours=12)
+    end = dt.datetime(day.year, day.month, day.day) + dt.timedelta(hours=24)
+    rules = f"""
+assert ( dataDate == {ref.strftime('%Y%m%d')} );
+assert ( dataTime == {ref.hour*100} );
+assert ( productDefinitionTemplateNumber == 8 );
+assert ( significanceOfReferenceTime == 1 );
+assert ( endStep == 18 );
+set startStep=6;
+assert ( numberOfTimeRange == 1 );
+set yearOfEndOfOverallTimeInterval={end.year};
+set monthOfEndOfOverallTimeInterval={end.month};
+set dayOfEndOfOverallTimeInterval={end.day};
+set hourOfEndOfOverallTimeInterval={end.hour};
+set minuteOfEndOfOverallTimeInterval=0;
+set secondOfEndOfOverallTimeInterval=0;
+set numberOfTimeRange=2;
+set typeOfStatisticalProcessing = {{1, 1}};
+set typeOfTimeIncrement = {{1, 2}};
+set indicatorOfUnitForTimeRange = {{1, 1}};
+set lengthOfTimeRange = {{24, 12}};
+set indicatorOfUnitForTimeIncrement = {{1, 255}};
+set timeIncrement = {{12, 0}};
+write;
+"""
+    rules_file = out.with_suffix(".rules")
+    rules_file.write_text(rules)
+    try:
+        run(["grib_filter", "-o", out.as_posix(), rules_file.as_posix(),
+             f.as_posix()])
+    except subprocess.CalledProcessError as e:
+        print(f"  daily stamp failed: {(e.stderr or e.stdout or '')[-300:]}")
+        return False
+    finally:
+        rules_file.unlink(missing_ok=True)
     return True
 
 
@@ -200,6 +292,8 @@ def main() -> int:
                     help="stop after daily sums")
     ap.add_argument("--allow-partial", action="store_true",
                     help="make a monthly mean even if some days are missing")
+    ap.add_argument("--no-stage", action="store_true",
+                    help="skip the up-front tape staging (data already cached)")
     ap.add_argument("--no-stamp", action="store_true",
                     help="skip the 3-range header stamp (leave raw monthly mean)")
     args = ap.parse_args()
@@ -214,15 +308,13 @@ def main() -> int:
     print(f"accumulated means: {args.period} {args.origin}  "
           f"{len(params)} param(s) x {ndays} days")
 
+    if not args.no_stage:
+        stage_month(args.origin, params, y, m)
+
     failed: list[str] = []
     for param in params:
         print(f"  {param}: daily sums")
-        dailies: list[Path] = []
-        for d in range(1, ndays + 1):
-            day = dt.date(y, m, d)
-            f = daily_sum(args.period, args.origin, param, day, args.workdir)
-            if f is not None:
-                dailies.append(f)
+        dailies = daily_sums(args.origin, param, y, m, args.workdir)
         got = len(dailies)
         print(f"    {param}: {got}/{ndays} daily sums")
         if args.daily_only or got == 0:
