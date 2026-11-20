@@ -75,7 +75,10 @@ def parse_listing(text: str) -> tuple[list[dict], int | None]:
             continue
         m = re.match(r"^([A-Za-z_]+(?:\[\d+\])?)\s*=\s*(.+)$", s)   # block key
         if m and not s.isupper():
-            block[m.group(1).lower()] = m.group(2).strip()
+            k = m.group(1).lower()
+            if k == "class":            # a new block (listings can hold several)
+                block = {}
+            block[k] = m.group(2).strip()
     return rows, entries
 
 
@@ -88,17 +91,22 @@ def run_list(request: str) -> str:
     return text
 
 
-def check_template(path: Path, period: str, origin: str) -> dict:
+def _days(period: str) -> list[str]:
+    y, m = int(period[:4]), int(period[4:6])
+    return [f"{period}{d:02d}" for d in range(1, calendar.monthrange(y, m)[1] + 1)]
+
+
+def check_template_periods(path: Path, periods: list[str], origin: str) -> dict:
+    """One MARS list for a template covering several consecutive months
+    (e.g. a year). Returns {period: result} with the same result shape as
+    check_template."""
     t = parse_template(path)
     stream, typ, lev = t["stream"], t["type"], t["levtype"]
-    y, m = int(period[:4]), int(period[4:6])
-    nd = calendar.monthrange(y, m)[1]
-    if stream == "moda":
-        dates = [f"{period}01"]
-        date_req = dates[0]
+    periods = sorted(periods)
+    if stream == "moda":            # MARS rejects date ranges for moda
+        date_req = "/".join(f"{p}01" for p in periods)
     else:
-        dates = [f"{period}{d:02d}" for d in range(1, nd + 1)]
-        date_req = f"{dates[0]}/to/{dates[-1]}"
+        date_req = f"{periods[0]}01/to/{_days(periods[-1])[-1]}"
     params = t["param"].split("/")
     levels = t["levelist"].split("/") if "levelist" in t else [None]
 
@@ -118,22 +126,33 @@ def check_template(path: Path, period: str, origin: str) -> dict:
             continue
         p = r.get("param")
         lv = r.get("levelist") if levels != [None] else None
+        raw = re.sub(r"\D", "", r.get("date") or "")
         if stream == "moda":
-            d = dates[0]
+            mon = raw[:6] if len(raw) >= 6 else re.sub(r"\D", "", r.get("month") or "")[:6]
+            d = f"{mon}01"
         else:
-            d = r.get("date", "").replace("-", "")
+            d = raw[:8]
         present.add((p, lv, d))
 
-    missing = []
-    for p in params:
-        for lv in levels:
-            miss = [d for d in dates if (p, lv, d) not in present]
-            if miss:
-                missing.append({"param": p, "level": lv, "dates": miss})
-    expected = len(params) * len(levels) * len(dates)
-    return {"template": path.name, "stream": stream, "type": typ, "levtype": lev,
-            "expected": expected, "present": expected - sum(len(x["dates"]) for x in missing),
-            "missing": missing}
+    out = {}
+    for per in periods:
+        dates = [f"{per}01"] if stream == "moda" else _days(per)
+        missing = []
+        for p in params:
+            for lv in levels:
+                miss = [d for d in dates if (p, lv, d) not in present]
+                if miss:
+                    missing.append({"param": p, "level": lv, "dates": miss})
+        expected = len(params) * len(levels) * len(dates)
+        out[per] = {"template": path.name, "stream": stream, "type": typ,
+                    "levtype": lev, "expected": expected,
+                    "present": expected - sum(len(x["dates"]) for x in missing),
+                    "missing": missing}
+    return out
+
+
+def check_template(path: Path, period: str, origin: str) -> dict:
+    return check_template_periods(path, [period], origin)[period]
 
 
 def summarise(results: list[dict]) -> list[dict]:
@@ -158,20 +177,60 @@ def summarise(results: list[dict]) -> list[dict]:
     return items
 
 
+FIRST, LAST = "199009", "202512"      # CARRA1 record
+
+
+def write_report(path: Path, period: str, origin: str, results: list[dict]) -> list[dict]:
+    items = summarise(results)
+    path.write_text(yaml.safe_dump(
+        {"period": period, "origin": origin,
+         "templates": [{k: r[k] for k in ("template", "stream", "type", "levtype",
+                                          "expected", "present")} for r in results],
+         "missing": items}, sort_keys=False))
+    return items
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--period", required=True, help="YYYYMM")
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--period", help="YYYYMM")
+    g.add_argument("--year", help="YYYY: one MARS list per template for the whole "
+                                  "year; writes OUTDIR/gaps_<origin>_<YYYYMM>.yml")
     ap.add_argument("--origin", required=True)
     ap.add_argument("--templates", type=Path, required=True)
-    ap.add_argument("--out", type=Path, default=Path("gaps.yml"))
+    ap.add_argument("--out", type=Path, default=Path("gaps.yml"),
+                    help="report file (--period)")
+    ap.add_argument("--outdir", type=Path, default=Path("."),
+                    help="report directory (--year)")
+    ap.add_argument("--first", default=FIRST, help="first month of the record")
+    ap.add_argument("--last", default=LAST, help="last month of the record")
     args = ap.parse_args()
 
     tmpls = sorted(args.templates.glob("mars_request_*"))
     if not tmpls:
         sys.exit(f"no mars_request_* templates in {args.templates}")
-    results = [check_template(t, args.period, args.origin) for t in tmpls]
-    items = summarise(results)
 
+    if args.year:
+        periods = [f"{args.year}{m:02d}" for m in range(1, 13)
+                   if args.first <= f"{args.year}{m:02d}" <= args.last]
+        if not periods:
+            sys.exit(f"{args.year} is outside {args.first}..{args.last}")
+        per_tmpl = [check_template_periods(t, periods, args.origin) for t in tmpls]
+        args.outdir.mkdir(parents=True, exist_ok=True)
+        for per in periods:
+            results = [pt[per] for pt in per_tmpl]
+            items = write_report(args.outdir / f"gaps_{args.origin}_{per}.yml",
+                                 per, args.origin, results)
+            fill = [i for i in items if i["status"] == "fill"]
+            nf = sum(len(i["dates"]) * len(i["levels"] or [None]) for i in fill)
+            short = sorted({r["template"].replace("mars_request_", "")
+                            for r in results if r["present"] < r["expected"]})
+            print(f"{args.origin} {per}: to fill {nf:6} fields"
+                  + (f"  [{', '.join(short)}]" if short else ""), flush=True)
+        return 0
+
+    results = [check_template(t, args.period, args.origin) for t in tmpls]
+    items = write_report(args.out, args.period, args.origin, results)
     print(f"gaps for {args.period} {args.origin}")
     print(f"  {'stream':6} {'type':4} {'levtype':7} {'present':>9} / {'expected':<9} template")
     for r in results:
@@ -186,11 +245,6 @@ def main() -> int:
         print(f"  not filled, {i['status']}: {i['stream']} {i['type']} "
               f"{i['levtype']} {i['param']}")
 
-    args.out.write_text(yaml.safe_dump(
-        {"period": args.period, "origin": args.origin,
-         "templates": [{k: r[k] for k in ("template", "stream", "type", "levtype",
-                                          "expected", "present")} for r in results],
-         "missing": items}, sort_keys=False))
     print(f"report: {args.out}")
     return 0
 

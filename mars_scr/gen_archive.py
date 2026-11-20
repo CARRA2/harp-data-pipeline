@@ -55,6 +55,16 @@ def product(item: dict, period: str):
     return None          # daily AN, daily FC insta/ptype, min/max: not built yet
 
 
+def ids_in(src: Path) -> set[str]:
+    """paramIds present in a product file (as this eccodes reads them)."""
+    ids = set()
+    with src.open("rb") as fh:
+        while (g := codes_grib_new_from_file(fh)) is not None:
+            ids.add(str(codes_get(g, "paramId")))
+            codes_release(g)
+    return ids
+
+
 def select(src: Path, want, out_fh) -> int:
     """Copy messages of src for which want(gid) is true. Returns the count."""
     n = 0
@@ -102,6 +112,8 @@ def plan(items: list[dict], period: str, origin: str, means: Path,
     for (stream, typ, lev, d, time, step), u in sorted(units.items()):
         src = srcdir / f"{stream}_{typ}_{lev}_{d}_{time}.grib2"
         n = 0
+        params_in: list[str] = []
+        levels_in: set[str] = set()
         with src.open("wb") as fo:
             for f, param, levels, day in u["parts"]:
                 lvset = {int(x) for x in levels} if levels else None
@@ -123,14 +135,29 @@ def plan(items: list[dict], period: str, origin: str, means: Path,
                     return True
                 got = select(f, want, fo)
                 exp = len(lvset) if lvset else 1
+                if got == 0:            # e.g. a day whose source data was missing
+                    other = ids_in(f) - {param}
+                    why = (f"{f.name} encodes paramId {'/'.join(sorted(other))}, "
+                           f"not {param}: NOT archived, check eccodes version"
+                           if other and param not in ids_in(f)
+                           else f"not computed for {day}")
+                    unavailable.append(({"stream": stream, "type": typ,
+                                         "levtype": lev, "param": param}, why))
+                    continue
                 if got != exp:
                     raise SystemExit(f"{f.name}: expected {exp} field(s) for "
                                      f"{param} {day}, found {got}")
                 n += got
+                params_in.append(param)
+                if levels:
+                    levels_in.update(levels)
+        if n == 0:
+            src.unlink(missing_ok=True)
+            continue
         src.chmod(0o640)
         reqs.append({"stream": stream, "type": typ, "levtype": lev, "date": d,
-                     "time": time, "step": step, "params": sorted(set(u["params"]), key=int),
-                     "levels": sorted(u["levels"], key=int), "source": src, "expect": n})
+                     "time": time, "step": step, "params": sorted(set(params_in), key=int),
+                     "levels": sorted(levels_in, key=int), "source": src, "expect": n})
     return reqs, unavailable
 
 
@@ -225,8 +252,11 @@ def main() -> int:
                              work / "archive_src")
 
     path = work / f"archive_{a.period}_{a.origin}_as_nhx.sh"
-    path.write_text(script(reqs, a.period, a.origin))
-    path.chmod(0o750)
+    if reqs:
+        path.write_text(script(reqs, a.period, a.origin))
+        path.chmod(0o750)
+    else:                       # nothing to archive: leave no script for nhx
+        path.unlink(missing_ok=True)
     print(f"{len(reqs)} archive requests, {sum(r['expect'] for r in reqs)} fields -> {path}")
     for r in reqs[:3]:
         print(f"  e.g. {r['stream']} {r['type']} {r['levtype']} {r['date']} "

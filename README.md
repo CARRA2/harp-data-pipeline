@@ -22,6 +22,11 @@ Branched from `nhx-repair` of `dmidk/carra_means`.
 Filled so far: **199501 no-ar-cw** (713 daily sums, archived and read back
 identical).
 
+Census (whole record, both origins): 492,190 missing fields can be produced
+now, mostly daily FC sums (about 695 months). These are filled by the
+surface-FC run (runbook section 8); daily AN means, min/max and daily FC
+instantaneous come later.
+
 ## How it works
 
 The unit of work is **one month**. A month is filled in three steps:
@@ -109,7 +114,13 @@ existing.
 ## Layout
 
 ```
-bin/        fill_period.sh            driver
+bin/        fill_period.sh            driver (one month, all groups)
+            run_surface_fc.sh         surface-FC run over many months (lanes, batches)
+            fc_month.sbatch           per month: compute, archive script, cleanup, status
+            worklist.py               months for the surface-FC run, from the census
+            runner_status.sh          state of each month; --verify, --cleanup
+            nhx_submit_ready.sh       nhx: submit ready archive scripts
+            census.sbatch, census_summary.py   gap census over the whole record
             means_calc.sbatch         AN means + stamp (SLURM)
             fc_means.sbatch           FC monthly means + daily sums (SLURM)
             validate_fc.sh            FC monthly means vs archive

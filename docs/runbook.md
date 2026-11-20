@@ -218,3 +218,65 @@ differs (named), `DIFF` a real difference. Known: 147 monthly for 201807 shows
   "nothing archived"; the message shows the MARS error.
 - **gen fails with "lists have drifted from the product matrix".** Fix
   `mars_scr/arxiv_fields.yml`, or update the matrix if the archive changed.
+
+---
+
+## 8. Many months: the surface-FC run
+
+Fills, for every month in the census, the gaps one surface fetch can cover:
+daily FC sums (23), monthly FC sums (23) and monthly FC instantaneous means (4).
+Per month: one broad SFC stage, a narrow retrieve of the FC inputs only (5440
+fields, about 16 GB for a 31-day month), local compute, nhx archive script,
+inputs deleted.
+
+**Before the first batch, once:** check that this eccodes reads the monthly
+instantaneous means under the archived paramId (newer eccodes versions may
+read a time mean of 78 as 235087):
+
+```bash
+grib_ls -p paramId,shortName $WORK/means/mon_mean.fc.78.sfc.$PERIOD.grib2   # from a validated month
+```
+
+Must print 78. If not, `gen_archive.py` refuses those fields
+("encodes paramId ..., NOT archived") and the month's status says
+`paramId_mismatch=N`; ask the MARS team before going on.
+
+```bash
+# 1. work list from the census (one line per month: origin period fields)
+python3 bin/worklist.py $FILLROOT/census --out $FILLROOT/worklist.txt
+
+# 2. submit a batch: N lanes in parallel, each month waits for the previous one in its lane
+bin/run_surface_fc.sh $FILLROOT/worklist.txt --lanes 2 --limit 20 --dry-run
+bin/run_surface_fc.sh $FILLROOT/worklist.txt --lanes 2 --limit 20
+#    run again later for the next batch: done months are skipped, new jobs
+#    queue behind the running lanes ($FILLROOT/runner.lanes)
+
+# 3. watch
+bin/runner_status.sh
+```
+
+States (`$FILLROOT/<origin>/<period>/fc_month.status`):
+
+| State | Meaning |
+|-------|---------|
+| `submitted` | jobs queued or running (shows which); "no job in queue" means a job died: read the logs in that folder |
+| `ready_for_nhx requests=R fields=F` | archive script written, inputs deleted |
+| `ready_for_nhx ... partial(...)` | some products could not be computed (missing input days); the rest is ready. Inputs kept |
+| `nothing_to_archive` | the gaps were filled meanwhile |
+| `failed ...` | see the reason; resubmit with `--retry-failed` |
+| `verified` | MARS has no surface-FC gaps left for the month |
+
+```bash
+# 4. nhx: submit every ready archive script not submitted before
+#    (records in ~nhx/carra_archive_submitted.txt, logs in ~nhx/carra_archive_logs/)
+bin/nhx_submit_ready.sh /ec/res4/scratch/dnk8688/mars-pull/carra1 --dry-run
+bin/nhx_submit_ready.sh /ec/res4/scratch/dnk8688/mars-pull/carra1 --limit 20
+
+# 5. after nhx's jobs: confirm against MARS, then free the space
+bin/runner_status.sh --verify            # ready_for_nhx -> verified when nothing is left
+bin/runner_status.sh --verify --cleanup  # deletes archive sources and daily-sum files of verified months
+```
+
+Failures stay visible: a failed stage cancels the month's retrieve and compute
+(`--kill-on-invalid-dep`) without stopping the lane, and any month whose jobs
+vanished shows "no job in queue".

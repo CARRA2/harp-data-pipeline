@@ -301,11 +301,21 @@ def _block_specs(levtypes, cyc, period):
             target=f"FC_INSTA_SFC_{period}.grb")
 
 
+# Retrieve only these block keys (e.g. fc_sfc_acc,fc_sfc_insta); None = all.
+ONLY_BLOCKS: set[str] | None = None
+
+
+def _selected(specs):
+    for key, kw in specs:
+        if ONLY_BLOCKS is None or key in ONLY_BLOCKS:
+            yield key, kw
+
+
 def retrieve_script(gid, levtypes, cyc, d1, d2, origin, period):
     """One retrieve .sh: all blocks in a single `mars << EOF`."""
     body = SBATCH.format(job=f"mars_ret_{gid}", time="08:00:00") + "mars << EOF\n"
     expects: dict[str, dict] = {}
-    for key, kw in _block_specs(levtypes, cyc, period):
+    for key, kw in _selected(_block_specs(levtypes, cyc, period)):
         txt, exp = _retrieve_block(d1=d1, d2=d2, origin=origin, **kw)
         body += txt
         expects[key] = exp
@@ -317,7 +327,7 @@ def cost_script(gid, levtypes, cyc, d1, d2, origin, period):
     """One cost-precheck .sh: each block is its OWN `mars` call (list verbs
     cannot be stacked), so tape/field counts come back per block cleanly."""
     out = [SBATCH.format(job=f"mars_cost_{gid}", time="01:00:00").rstrip() + "\n"]
-    for key, kw in _block_specs(levtypes, cyc, period):
+    for key, kw in _selected(_block_specs(levtypes, cyc, period)):
         txt, _ = _retrieve_block(d1=d1, d2=d2, origin=origin, cost=True, **kw)
         out.append(f'echo "===== {key} ====="')
         out.append("mars << EOF" + txt + "EOF\n")
@@ -339,6 +349,9 @@ def main() -> int:
                          "given, assert the config's an fetch lists match the "
                          "archived an product set (drift guard). Strongly "
                          "recommended.")
+    ap.add_argument("--only-blocks", default=None,
+                    help="comma list of retrieve blocks to keep, e.g. "
+                         "fc_sfc_acc,fc_sfc_insta (stages stay broad)")
     ap.add_argument("--cost", action="store_true",
                     help="also write cost1-3.sh: cheap `list, output=cost` "
                          "prechecks (no tape, no data) to validate requests and "
@@ -349,6 +362,9 @@ def main() -> int:
         raise SystemExit("--period must be YYYYMM")
 
     cyc = load_cycle(args.config, args.cycle)
+    global ONLY_BLOCKS
+    if args.only_blocks:
+        ONLY_BLOCKS = {b.strip() for b in args.only_blocks.split(",") if b.strip()}
 
     if args.products is not None:
         if not args.products.exists():

@@ -186,7 +186,9 @@ def accum_param(param, split, days, d0, period, outdir, tmp,
             raw.unlink(missing_ok=True)
             day_files.append(stamped)
     ok = not missing
-    if ok and daily:
+    # daily sums are independent per day: write every complete day even if
+    # others are missing (the monthly mean below still needs all days)
+    if daily and day_files:
         out = outdir / f"day_sum.fc.{param}.sfc.{period}.grib2"
         with out.open("wb") as fo:
             for df in day_files:
