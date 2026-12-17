@@ -65,7 +65,7 @@ for param in ${PARAMS[@]}; do
    counts_files+=($(grib_count $IN))
  done
  OUT=$DATADIR/monthly_mean_${origin}_${type}_${param}_${levtype}_$period.grib2
- $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
+ $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY || { rm -f "$OUT"; echo " WARNING: Failed to calculate monthly mean for $OUT"; continue; }
  chmod 755 $OUT
  #check number of fields:
  final_count=$(grib_count $OUT)
@@ -84,14 +84,25 @@ echo $LEVTYPE
 # also merge the daily means in one file afterwards
 
 month_means=() # to concatenate monthly means in one file at the end
+missing_month_mean=false
 for param in ${PARAMS[@]}; do
  OUT=$DATADIR/monthly_mean_${origin}_${type}_${param}_${levtype}_$period.grib2
+ [ -f "$OUT" ] || missing_month_mean=true
  month_means+=($OUT) # saving to concatenate at the end
 done
 MONTHLY_MEAN=$WDIR/monthly_mean_${origin}_${type}_${levtype}_${period}.grib2
-echo "Merging the monthly means in one file for $LEVTYPE levels: $MONTHLY_MEAN"
-cat ${month_means[@]} > $MONTHLY_MEAN
-FCOUNT=$(grib_count $MONTHLY_MEAN)
+if $missing_month_mean; then
+ rm -f "$MONTHLY_MEAN"
+ echo " WARNING: Skipping incomplete monthly mean merge for $MONTHLY_MEAN"
+else
+ echo "Merging the monthly means in one file for $LEVTYPE levels: $MONTHLY_MEAN"
+ if cat ${month_means[@]} > "$MONTHLY_MEAN"; then
+  FCOUNT=$(grib_count $MONTHLY_MEAN)
+ else
+  rm -f "$MONTHLY_MEAN"
+  echo " WARNING: Failed to merge monthly means for $MONTHLY_MEAN"
+ fi
+fi
 #echo "Final count of fields: $FCOUNT (expected: $NF_EXP)"
 
 echo "Now merging the daily means"
@@ -131,7 +142,8 @@ echo "Doing monthly means for analysis instantaneous parameters of type $levtype
    input_files+=("-i $IN") # this creates the whole string for all the input files
  done
  OUT=$WDIR/monthly_mean_${origin}_${type}_${levtype}_$period.grib2
- $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
+ $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY || { rm -f "$OUT"; echo " WARNING: Failed to calculate monthly mean for $OUT"; }
+ grib_set -s date=$YYYY$MM"01" "$OUT" "$OUT.tmp" && mv "$OUT.tmp" "$OUT"
  # move the daily means to the main directory?
  # mv $DATADIR/daily_mean_${origin}_${type}_${levtype}_* $WDIR
  # rmdir $DATADIR

@@ -100,16 +100,39 @@ if [[ $levtype == mm ]] && [[ $type == fc ]]; then
 fi
 }
 
-if [[ -z $1 ]]; then
-  echo "Please provide period, domain, file type and level type"
-  echo "Example: 202106 no-ar-cw an pl"
+fail() {
+  echo "ERROR: $*" >&2
   exit 1
-else
-  period=$1
-  origin=$2
-  type=$3
-  levtype=$4
-fi
+}
 
-source ${ECFPROJ_LIB}/bin/env.sh #set some environment variables below
+if [ "$#" -lt 4 ]; then
+  fail "Usage: $0 YYYYMM ORIGIN TYPE LEVEL --output-dir DIR --means-tools-dir DIR"
+fi
+period=$1
+origin=$2
+type=$3
+levtype=$4
+shift 4
+explicit_output=""
+explicit_tools=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --output-dir|--means-tools-dir)
+      option=$1
+      [ "$#" -ge 2 ] && [ -n "$2" ] && [[ "$2" != --* ]] || fail "$option requires a value"
+      case "$option" in
+        --output-dir) explicit_output=$2 ;;
+        --means-tools-dir) explicit_tools=$2 ;;
+      esac
+      shift 2
+      ;;
+    *) fail "Unknown option: $1" ;;
+  esac
+done
+[[ "$explicit_output" = /* ]] || fail "--output-dir must be an absolute directory"
+[[ "$explicit_tools" = /* ]] || fail "--means-tools-dir must be an absolute directory"
+[ -f "$explicit_tools/utils.sh" ] || fail "Missing $explicit_tools/utils.sh"
+module load ecmwf-toolbox eclib || fail "Could not load runtime modules"
+source "$explicit_tools/utils.sh" || fail "Could not load utilities"
+MEANS_OUTPUT=$explicit_output
 count_all_daily

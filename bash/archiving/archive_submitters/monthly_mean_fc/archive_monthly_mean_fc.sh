@@ -1,13 +1,14 @@
 #!/bin/bash
 
-source ./env.sh
-source ./load_eccodes.sh
+ECFPROJ_LIB="${ECFPROJ_LIB:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../ecf_submitters" && pwd)}"
+if [ -f ./env.sh ]; then source ./env.sh; else source "$ECFPROJ_LIB/share/config/config.aa" || exit 1; fi
+if [ -f ./load_eccodes.sh ]; then source ./load_eccodes.sh; else source "$ECFPROJ_LIB/../load_eccodes.sh"; fi
+. "$(dirname "${BASH_SOURCE[0]}")/../../config/apply_mars_overrides.sh"
 
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
 #SBATCH --account=$SBU_CARRA_MEANS
 
-DBASE=marser
 ml eclib
 
 extract_param()
@@ -37,7 +38,7 @@ mars   << EOF
     ORIGIN     = $ORIGIN,
     LEVELIST   = $LEVELS,
     PARAM      = $PARAM,
-    EXPVER     = prod,
+    EXPVER     = ${CARRA_MARS_EXPVER:-prod},
     LEVTYPE    = $LEVTYPE,
     DATABASE   = $DBASE,
     EXPECT     = $EXPECT

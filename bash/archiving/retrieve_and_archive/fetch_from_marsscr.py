@@ -1,5 +1,6 @@
 import os
 import yaml
+import argparse
 from datetime import datetime, timedelta
 from pathlib import Path
 import sys
@@ -81,7 +82,7 @@ def create_directory_extra(type_val,stream, levtype, extra, tmp_path_fetch):
     Path(dir_name).mkdir(parents=True, exist_ok=True)
     return dir_name
 
-def process_mars_statements(start_date, end_date, tmp_path_fetch, config_file="mars_config.yaml"):
+def process_mars_statements(start_date, end_date, tmp_path_fetch, config_file="mars_config.yaml", expver=None):
     """Process MARS statements for given date range."""
     mm_params = ['201','202','228029']
     fc_params = ['260648'] # the only one instantaneous and in fc fields. FOG
@@ -109,6 +110,8 @@ def process_mars_statements(start_date, end_date, tmp_path_fetch, config_file="m
         for param in params:
             # Create a copy of the config for this parameter
             param_config = config.copy()
+            if expver is not None:
+                param_config["expver"] = expver
             param_config["param"] = param
             if config["stream"] == "dame":
                 param_config["date"] = f'{start_date}/to/{end_date}'
@@ -163,10 +166,15 @@ def process_mars_statements(start_date, end_date, tmp_path_fetch, config_file="m
 
 
 def main():
-    # Example usage
-    period = sys.argv[1]
-    tmp_path_fetch = sys.argv[2]
-    selected_config = sys.argv[3]
+    parser = argparse.ArgumentParser(description="Fetch data from MARS scratch.")
+    parser.add_argument("period", help="Month to process, in YYYYMM format")
+    parser.add_argument("tmp_path_fetch", help="Directory for fetched data")
+    parser.add_argument("config", help="Retrieval YAML configuration")
+    parser.add_argument("--expver", help="Override the expver in the retrieval configuration")
+    args = parser.parse_args()
+    period = args.period
+    tmp_path_fetch = args.tmp_path_fetch
+    selected_config = args.config
     
     start_date, end_date = get_dates(period)
     print(f"Doing {period}")
@@ -177,7 +185,7 @@ def main():
         os.makedirs(os.path.join(tmp_path_fetch,"scr"))
 
     print("Processing MARS statements...")
-    created_files = process_mars_statements(start_date, end_date, tmp_path_fetch,selected_config)
+    created_files = process_mars_statements(start_date, end_date, tmp_path_fetch, selected_config, args.expver)
 
     #print("\nCreated files and directories:")
     # Print created directories

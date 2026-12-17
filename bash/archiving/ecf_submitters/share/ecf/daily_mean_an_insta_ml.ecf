@@ -1,6 +1,5 @@
 %include <sbatch.means_ml.h>
 %include <head.h>
-%include <ecfprojhead.h>
 
 %manual
 daily_mean_an_ml.ecf:
@@ -22,7 +21,9 @@ DESCRIPTION:
 
 ORIGIN=%ECFPROJ_STREAM%
 MEANS_SCR=%MEANS_SCR%
-${MEANS_SCR}/daily_mean_an_insta_ml.sh $CARRA_PERIOD $ORIGIN || exit 1
+"${MEANS_SCR}/daily_mean_an_insta_ml.sh" "$CARRA_PERIOD" "$ORIGIN" \
+  --params "%CARRA_PIPE_AN_ML:__unset__%" --expver "%CARRA_MARS_EXPVER:prod%" \
+  --output-dir "%MEANS_OUTPUT:__unset__%" --means-tools-dir "%MEANS_TOOLS_DIR:__unset__%" || exit 1
 #Not running the confirm part, since the merge is done in the monthly means for ML type
 %include <tail.h>
 

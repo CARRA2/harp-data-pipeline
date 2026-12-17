@@ -155,7 +155,7 @@ fi
 
 # source system settings
 #. ${ECFPROJ_LIB}/share/config/config.${ECFPROJ_CONFIG}
-. ${ECFPROJ_LIB}/share/config/config.aa #${ECFPROJ_CONFIG}
+. "${ECFPROJ_LIB}/share/config/config.aa" || exit 1
 #echo "WARNING: Using this automatic value for START_DTG: $START_DTG"
 #echo "Please set it up as argument if another value is needed"
 
@@ -163,8 +163,8 @@ fi
 
 if [[ -z $USE_TIMED ]] && [[ -z $USE_EXTERNAL ]]; then
     echo "Using standard suite to submit to ecflow"
-    python3 ${ECFPROJ_LIB}/bin/create_suite.py
-    exit 0
+    python3 "${ECFPROJ_SUITE_SCRIPT:-${ECFPROJ_LIB}/bin/create_suite.py}"
+    exit $?
 fi
 
 if [[ -n $USE_TIMED ]] && [[ $USE_TIMED == 1 ]]; then

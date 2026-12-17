@@ -14,6 +14,8 @@ if [ -f ./env.sh ]; then
 else
   source $ECFPROJ_LIB/share/config/config.aa
 fi
+. "$(dirname "${BASH_SOURCE[0]}")/../../config/apply_mars_overrides.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../../config/check_daily_mean_limits.sh"
 
 
 #SBATCH --mem-per-cpu=16GB
@@ -26,7 +28,7 @@ ml eclib # includes scripts like newdata to get correct dates, including leap ye
 
 #gmean=${ECFPROJ_LIB}/bin/grib_mean.x
 
-expver=prod
+expver=${CARRA_MARS_EXPVER:-prod}
 class=rr
 stream=oper
 type=fc
@@ -87,10 +89,17 @@ eof
     gfile=$WDIR/${origin}_${type}_${levtype}_${date}.grib2
     base=$(basename $gfile)
     mfile=$WDIR/daily_mean_${base}
+    if check_daily_mean_limits "$gfile" "$mfile"; then
+      :
+    else
+      status=$?
+      [ "$status" -eq 3 ] && continue
+      exit "$status"
+    fi
 
     #with gribmean
     #$gmean -k time,step -i $gfile -o $mfile -n 24
-    $gmean -k date,time -i $gfile -o $mfile -n 8
+    $gmean -k date,time -i $gfile -o $mfile -n 8 || { rm -f "$mfile"; echo " WARNING: Failed to calculate daily mean for $gfile"; }
     chmod 755 $mfile
 done
 #remove the temporary input files

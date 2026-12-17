@@ -7,6 +7,7 @@ if [ -f ./env.sh ]; then
 else
   source $ECFPROJ_LIB/share/config/config.aa
 fi
+. "$(dirname "${BASH_SOURCE[0]}")/../../config/apply_mars_overrides.sh"
 
 #SBATCH --mem-per-cpu=64GB
 #SBATCH --time=48:00:00
@@ -42,6 +43,9 @@ ml eclib # includes scripts like newdata to get correct dates, including leap ye
 max_param=(49 201 260646 260647)
 all_permitted=(49 201 202 260646 260647)
 all_permitted=(201 202) #for CARRA2
+if [ "${CARRA_SELECTED_FC_SFC:-__unset__}" != "__unset__" ]; then
+  IFS='/' read -ra all_permitted <<< "$CARRA_SELECTED_FC_SFC"
+fi
 type=fc
 levtype=sfc
 declare -A levtype_int

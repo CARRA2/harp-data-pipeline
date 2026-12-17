@@ -1,6 +1,5 @@
 %include <%SUB_H%>
 %include <head.h>
-%include <ecfprojhead.h>
 
 %manual
 monthly_mean_an_hl.ecf:
@@ -21,7 +20,15 @@ DESCRIPTION:
 
 ORIGIN=%ECFPROJ_STREAM%
 MEANS_SCR=%MEANS_SCR%
-${MEANS_SCR}/monthly_means_an_insta_SFC.sh $CARRA_PERIOD $ORIGIN || exit 1
+CARRA_PERIOD=%CARRA_PERIOD%
+if [ "%MAXDAY_MMEANS:__unset__%" = "__unset__" ]; then
+%include <ecfprojhead.h>
+  "${MEANS_SCR}/monthly_means_an_insta_SFC.sh" "$CARRA_PERIOD" "$ORIGIN" || exit 1
+else
+  "${MEANS_SCR}/monthly_means_an_insta_SFC.sh" "$CARRA_PERIOD" "$ORIGIN" \
+    --output-dir "%MEANS_OUTPUT:__unset__%" --means-tools-dir "%MEANS_TOOLS_DIR:__unset__%" \
+    --min-days "%MAXDAY_MMEANS:__unset__%" || exit 1
+fi
 %include <tail.h>
 
 %comment
