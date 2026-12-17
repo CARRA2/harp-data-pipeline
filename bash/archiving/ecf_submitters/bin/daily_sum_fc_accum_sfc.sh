@@ -10,6 +10,7 @@ if [ -f ./env.sh ]; then
 else
   source $ECFPROJ_LIB/share/config/config.aa
 fi
+. "$(dirname "${BASH_SOURCE[0]}")/../../config/apply_mars_overrides.sh"
 
 
 
@@ -23,7 +24,7 @@ ml eclib # includes scripts like newdata to get correct dates, including leap ye
 #source $HOME/bin/utils.sh #a few other functions I need below
 #gmean=/home/nhd/scripts/carra/carra_means/src/grib_mean.x
 
-expver=prod
+expver=${CARRA_MARS_EXPVER:-prod}
 class=rr
 stream=oper
 type=fc

@@ -1,0 +1,47 @@
+%include <%SUB_H%>
+%include <head.h>
+if [ "%CARRA_PIPE_AN_SFC:__unset__%" = "__unset__" ] \
+    || [ "%SELECTED_DAILY_MINMAX%" = true ] || [ "%SELECTED_DAILY_SUMS%" = true ] \
+    || [ "%SELECTED_DAILY_MEANS_FC%" = true ] || [ "%SELECTED_MONTHLY_MEANS_AN%" = true ] \
+    || [ "%SELECTED_MONTHLY_MINMAX%" = true ] || [ "%SELECTED_MONTHLY_SUMS%" = true ]; then
+%include <ecfprojhead.h>
+fi
+
+ORIGIN=%ECFPROJ_STREAM%
+MEANS_SCR=%MEANS_SCR%
+CARRA_PERIOD=%CARRA_PERIOD%
+export CARRA_SELECTED_LEVELS="%CARRA_SELECTED_LEVELS%"
+cd "${MEANS_SCR}/../../archive_submitters"
+
+if [ "%SELECTED_DAILY_MEANS_AN%" = true ]; then
+    if [ "%CARRA_PIPE_AN_SFC:__unset__%" = "__unset__" ]; then
+        (cd daily_mean_an && ./archive_daily_mean_an.sh "$CARRA_PERIOD" "$ORIGIN") || exit 1
+    else
+        (cd daily_mean_an && ./archive_daily_mean_an.sh "$CARRA_PERIOD" "$ORIGIN" \
+            --data-dir "%MEANS_OUTPUT:__unset__%" --means-tools-dir "%MEANS_TOOLS_DIR%" \
+            --dbase "%DBASE:marser%" --expver "%CARRA_MARS_EXPVER:prod%" \
+            --levels "%CARRA_SELECTED_LEVELS%" --params-sfc "%CARRA_PIPE_AN_SFC:__unset__%" \
+            --params-hl "%CARRA_PIPE_AN_HL:__unset__%" --params-ml "%CARRA_PIPE_AN_ML:__unset__%" \
+            --params-pl "%CARRA_PIPE_AN_PL:__unset__%") || exit 1
+    fi
+fi
+if [ "%SELECTED_DAILY_MINMAX%" = true ]; then
+    (cd daily_minmax_fc && ./archive_daily_minmax_fc.sh "$CARRA_PERIOD" "$ORIGIN") || exit 1
+fi
+if [ "%SELECTED_DAILY_SUMS%" = true ]; then
+    (cd daily_sum_fc && ./archive_daily_sums_fc.sh "$CARRA_PERIOD" "$ORIGIN") || exit 1
+fi
+if [ "%SELECTED_DAILY_MEANS_FC%" = true ]; then
+    (cd daily_mean_fc && ./archive_daily_mean_fc.sh "$CARRA_PERIOD" "$ORIGIN") || exit 1
+fi
+if [ "%SELECTED_MONTHLY_MEANS_AN%" = true ]; then
+    (cd monthly_mean_an && ./archive_monthly_mean_an.sh "$CARRA_PERIOD" "$ORIGIN") || exit 1
+fi
+if [ "%SELECTED_MONTHLY_MINMAX%" = true ]; then
+    (cd monthly_minmax_fc && ./archive_monthly_minmax_fc.sh "$CARRA_PERIOD" "$ORIGIN") || exit 1
+fi
+if [ "%SELECTED_MONTHLY_SUMS%" = true ]; then
+    (cd monthly_daysum_fc && ./archive_monthly_daysum_fc.sh "$CARRA_PERIOD" "$ORIGIN") || exit 1
+fi
+
+%include <tail.h>

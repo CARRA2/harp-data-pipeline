@@ -68,6 +68,12 @@ suite.add_variable("SUB_H",             "sbatch." + ECFPROJ_CONFIG + ".h")
 suite.add_variable("TASK",           "")
 suite.add_variable("CARRA_PERIOD",CARRA_PERIOD)
 suite.add_variable("MEANS_SCR", MEANS_SCR)
+suite.add_variable("MEANS_TOOLS_DIR", os.environ["MEANS_TOOLS_DIR"])
+suite.add_variable("MEANS_OUTPUT", os.environ["MEANS_OUTPUT"])
+suite.add_variable("CARRA_MARS_EXPVER", os.getenv("CARRA_MARS_EXPVER") or "prod")
+suite.add_variable("DBASE", os.getenv("DBASE") or "marser")
+for level in ("HL", "ML", "PL", "SFC", "SOL"):
+    suite.add_variable(f"CARRA_PIPE_AN_{level}", os.environ[f"CARRA_PAR_AN_{level}"])
 
 # Add common "par" limit to jobs
 suite.add_limit("par", 10)
@@ -133,7 +139,7 @@ def create_daily_monthly_means(stream:str):
     #then do fc files minmax
     t1 = run.add_task(f"daily_minmax_fc_sfc")
 
-    #then do fc files 
+    #then do fc files
     t1 = run.add_task(f"daily_mean_fc_sfc")
     #t1 = run.add_task(f"daily_sum_fc_sfc")
     for i in range(0,NBATCH):
@@ -211,7 +217,7 @@ for ecfproj_stream in ecfproj_streams:
 if __name__=="__main__":
     # Define a client object with the target ecFlow server
     client = ec.Client(ECF_HOST, ECF_PORT)
-    
+
     # Save the definition to a .def file
     print("Saving definition to file '%s.def'"%EXP)
     defs.save_as_defs("%s.def"%EXP)
@@ -227,15 +233,15 @@ if __name__=="__main__":
             print("Use the force option to replace an existing suite:")
             print("    ./ecfproj_start -f")
             exit(1)
-    
+
     print("loading on %s@%s" %(ECF_HOST,ECF_PORT))
-    
+
     # Suspend the suite to allow cycles to be forced complete
     client.suspend("/%s" %suite.name())
     # Begin the suite
     client.begin_suite("/%s" % suite.name(), True)
-    
+
     # Resume the suite
     client.resume("/%s" %suite.name())
-    
+
     exit(0)

@@ -14,6 +14,7 @@ if [ -f ./env.sh ]; then
 else
   source $ECFPROJ_LIB/share/config/config.aa
 fi
+. "$(dirname "${BASH_SOURCE[0]}")/../../config/apply_mars_overrides.sh"
 
 
 #SBATCH --mem-per-cpu=16GB
@@ -25,7 +26,7 @@ ml eclib # includes scripts like newdata to get correct dates, including leap ye
 #source $HOME/bin/utils.sh #a few other functions I need below
 #gmean=/home/nhd/scripts/carra/carra_means/src/grib_mean.x
 
-expver=prod
+expver=${CARRA_MARS_EXPVER:-prod}
 class=rr
 stream=oper
 type=fc
@@ -40,7 +41,10 @@ levelist=off
 #Maximum 2m temperature since previous post-processing  CODE: 201 
 #Minimum 2m temperature since previous post-processing  CODE: 202
 
-param=$CARRA_PAR_FC_SFC #This is only used in the mars "staging" part. The retrievals are done separately
+param=$CARRA_PAR_FC_SFC
+if [ "${CARRA_SELECTED_FC_SFC:-__unset__}" != "__unset__" ]; then
+  param=$CARRA_SELECTED_FC_SFC
+fi
 
 
 if [[ -z $1 ]]; then
@@ -86,7 +90,8 @@ for date in $(seq -w $date_beg $date_end); do
     #merging everything in one file at the end, since I do not want to re-write the variables
     # (maybe there is a way to do that)
 
-    #tmax
+    minmax_files=()
+    if [ "${CARRA_SELECTED_FC_SFC:-__unset__}" = "__unset__" ] || [[ "/$CARRA_SELECTED_FC_SFC/" == */201/* ]]; then
     g_tmax=$WDIR/201_${origin}_${type}_${levtype}_${date}.grib2
     com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=201,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
      mars << eof
@@ -94,8 +99,11 @@ for date in $(seq -w $date_beg $date_end); do
      compute, formula="max(max2t)",
      target="$g_tmax"
 eof
+    minmax_files+=("$g_tmax")
+    fi
 
     #tmin
+    if [ "${CARRA_SELECTED_FC_SFC:-__unset__}" = "__unset__" ] || [[ "/$CARRA_SELECTED_FC_SFC/" == */202/* ]]; then
     g_tmin=$WDIR/202_${origin}_${type}_${levtype}_${date}.grib2
     com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=202,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
      mars << eof
@@ -103,8 +111,11 @@ eof
      compute, formula="min(min2t)",
      target="$g_tmin"
 eof
+    minmax_files+=("$g_tmin")
+    fi
 
     #10m wind gust
+    if [ "${CARRA_SELECTED_FC_SFC:-__unset__}" = "__unset__" ] || [[ "/$CARRA_SELECTED_FC_SFC/" == */228029/* ]]; then
     g_wg=$WDIR/228029_${origin}_${type}_${levtype}_${date}.grib2
     com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=228029,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
     #com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=228029,time=0000/0300/0600/0900/1200/1500/1800/2100,step=3/4/5"
@@ -113,6 +124,8 @@ eof
      compute, formula="max(10fg)",
      target="$g_wg"
 eof
+    minmax_files+=("$g_wg")
+    fi
 #
 #    #10m eastward wind gust
 #    g_wge=$WDIR/260646_${origin}_${type}_${levtype}_${date}.grib2
@@ -134,7 +147,7 @@ eof
     gfile=$WDIR/${origin}_${type}_${levtype}_${date}.grib2
     base=$(basename $gfile)
     mfile=$WDIR/daily_minmax_${base}
-    cat $g_tmin $g_tmax $g_wg  > $mfile
+    cat "${minmax_files[@]}" > "$mfile"
   chmod 755 $mfile
 
 done

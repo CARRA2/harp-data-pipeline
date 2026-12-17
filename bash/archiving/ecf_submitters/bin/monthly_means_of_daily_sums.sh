@@ -8,6 +8,7 @@ if [ -f ./env.sh ]; then
 else
   source $ECFPROJ_LIB/share/config/config.aa
 fi
+. "$(dirname "${BASH_SOURCE[0]}")/../../config/apply_mars_overrides.sh"
 
 
 
@@ -89,7 +90,8 @@ echo "Doing monthly means for accumulated $type $param"
    input_files+=("-i $IN") # this creates the whole string for all the input files
  done #date
  OUT=$WDIR/monthly_mean_accum_${origin}_${type}_${levtype}_${period}_${param}.grib2
- $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
+ $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY || { rm -f "$OUT"; echo " WARNING: Failed to calculate monthly mean for $OUT"; }
+ grib_set -s date=$YYYY$MM"01" "$OUT" "$OUT.tmp" && mv "$OUT.tmp" "$OUT"
 done #param
 }
 

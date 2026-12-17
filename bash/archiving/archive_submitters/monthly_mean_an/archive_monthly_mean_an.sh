@@ -3,14 +3,14 @@
 ## script for amending CARRA GRIB headers for monthly mean, analyses and then archive the data
 
 #set -evx
-source ./env.sh
-source ./load_eccodes.sh
+ECFPROJ_LIB="${ECFPROJ_LIB:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../ecf_submitters" && pwd)}"
+if [ -f ./env.sh ]; then source ./env.sh; else source "$ECFPROJ_LIB/share/config/config.aa" || exit 1; fi
+if [ -f ./load_eccodes.sh ]; then source ./load_eccodes.sh; else source "$ECFPROJ_LIB/../load_eccodes.sh"; fi
+. "$(dirname "${BASH_SOURCE[0]}")/../../config/apply_mars_overrides.sh"
 
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
 #SBATCH --account=$SBU_CARRA_MEANS
-
-DBASE=marser
 
 extract_param()
 {
@@ -43,7 +43,7 @@ mars   << EOF
     TYPE       = AN,
     STREAM     = MODA,
     ORIGIN     = $ORIGIN,
-    EXPVER     = prod,
+    EXPVER     = ${CARRA_MARS_EXPVER:-prod},
     LEVTYPE    = $LEVTYPE,
     LEVELIST  = $LEVELS,
     PARAM      = $LOCAL_PARAM,
@@ -119,6 +119,8 @@ WRK=$MEANS_OUTPUT_FAC2/$ORIGIN/$ENDYEAR/$ENDMONTH/archive_monthly
 echo "Processing of monthly means of type an for $PERIOD of $ORIGIN in $PATH_DATA"
 
 cp $RULES $RULED
+sed -i "s/YYYY/$YYYY/" $RULED
+sed -i "s/MM/$MM/" $RULED
 sed -i "s/DDATE/$DDATE/" $RULED
 sed -i "s/DTIME/$DTIME/" $RULED
 sed -i "s/ENDYEAR/$ENDYEAR/" $RULED
@@ -128,11 +130,20 @@ sed -i "s/ENDHOUR/$ENDHOUR/" $RULED
 sed -i "s/LTR/$LTR/" $RULED
 
 DATE=$DDATE #only one date here, needs to be set for the FFILT file and the archivin part
-for LEVTYPE in sfc ml pl hl; do
+for LEVTYPE in ${CARRA_SELECTED_LEVELS:-sfc ml pl hl}; do
+case "$LEVTYPE" in
+  sfc) SELECTED_PARAMS=$CARRA_PAR_AN_SFC ;;
+  hl) SELECTED_PARAMS=$CARRA_PAR_AN_HL ;;
+  ml) SELECTED_PARAMS=$CARRA_PAR_AN_ML ;;
+  pl) SELECTED_PARAMS=$CARRA_PAR_AN_PL ;;
+esac
 for FILE in $(ls $PATH_DATA/monthly_mean_${ORIGIN}_an_${LEVTYPE}_${PERIOD}.grib2) ;do
      PARAMS=$(grib_ls -p param $FILE | sort -u | grep -v messages | grep -v grib2 | grep -v para | sort -n)
 
     for PARAM in ${PARAMS}; do
+      if [ -n "${CARRA_SELECTED_LEVELS:-}" ] && [[ "/$SELECTED_PARAMS/" != *"/$PARAM/"* ]]; then
+        continue
+      fi
       extract_param
       echo "Extracting $PARAM from $FILE to $FILT_FILE"
       FILB=$(echo $FILT_FILE|sed -e "1s/.grib2/_new.grib2/")

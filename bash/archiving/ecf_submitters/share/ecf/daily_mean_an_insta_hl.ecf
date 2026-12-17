@@ -1,6 +1,5 @@
 %include <%SUB_H%>
 %include <head.h>
-%include <ecfprojhead.h>
 
 %manual
 daile_mean.ecf:
@@ -21,7 +20,9 @@ DESCRIPTION:
 
 ORIGIN=%ECFPROJ_STREAM%
 MEANS_SCR=%MEANS_SCR%
-${MEANS_SCR}/daily_mean_an_insta_hl.sh $CARRA_PERIOD $ORIGIN || exit 1
+"${MEANS_SCR}/daily_mean_an_insta_hl.sh" "$CARRA_PERIOD" "$ORIGIN" \
+  --params "%CARRA_PIPE_AN_HL:__unset__%" --expver "%CARRA_MARS_EXPVER:prod%" \
+  --output-dir "%MEANS_OUTPUT:__unset__%" --means-tools-dir "%MEANS_TOOLS_DIR:__unset__%" || exit 1
 #${MEANS_SCR}/confirm_daily_means.sh $CARRA_PERIOD $ORIGIN an hl || exit 1
 
 #/home/nhd/scripts/carra/carra_means/bashscripts/ecf_conf/bin/daily_mean_an_insta_hl.sh $CARRA_PERIOD $ORIGIN || exit 1

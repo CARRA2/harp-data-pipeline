@@ -1,5 +1,6 @@
 import os
 import yaml
+import argparse
 from datetime import datetime, timedelta
 from pathlib import Path
 import sys
@@ -131,7 +132,7 @@ def get_files_in_directory(directory_path):
 
 
 
-def process_mars_statements(start_date, end_date, tmp_path_fetch, config_file="mars_config_archive.yaml"):
+def process_mars_statements(start_date, end_date, tmp_path_fetch, config_file="mars_config_archive.yaml", expver=None):
     """Process MARS statements for given date range.
     The files are to be found in the path
     starting with tmp_path_fetch and under these directories
@@ -176,6 +177,8 @@ def process_mars_statements(start_date, end_date, tmp_path_fetch, config_file="m
             # Create a copy of the config for this parameter
             param_config = config.copy()
             del param_config["data_path"]
+            if expver is not None:
+                param_config["expver"] = expver
             if config["stream"] == "dame":
                 param_config["date"] = f'{start_date}/to/{end_date}'
             elif config["stream"] == "moda":
@@ -258,9 +261,15 @@ def create_slurm_script(script_list, output_slurm_file="run_mars_jobs_from_fac2.
 
 
 def main():
-    period = sys.argv[1]
-    tmp_path_fetch = sys.argv[2]
-    selected_config = sys.argv[3]
+    parser = argparse.ArgumentParser(description="Create MARS archival requests.")
+    parser.add_argument("period", help="Month to process, in YYYYMM format")
+    parser.add_argument("tmp_path_fetch", help="Directory containing fetched data")
+    parser.add_argument("config", help="Archival YAML configuration")
+    parser.add_argument("--expver", help="Override the expver in the archival configuration")
+    args = parser.parse_args()
+    period = args.period
+    tmp_path_fetch = args.tmp_path_fetch
+    selected_config = args.config
     start_date, end_date = get_dates(period)
 
     #tmp_path_fetch = "/ec/res4/scratch/nhd/mars-pull/carra2/fetch_to_archive"
@@ -278,7 +287,7 @@ def main():
     #for test
     #created_files = process_mars_statements(start_date, end_date, tmp_path_fetch,"mars_config_test.yaml")
 
-    created_files = process_mars_statements(start_date, end_date, tmp_path_fetch,selected_config)
+    created_files = process_mars_statements(start_date, end_date, tmp_path_fetch, selected_config, args.expver)
 
     # Print created files
     print("\nCreated files:")

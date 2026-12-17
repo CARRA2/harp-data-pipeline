@@ -99,7 +99,8 @@ echo "Doing monthly means for analysis instantaneous parameters of type $levtype
    input_files+=("-i $IN") # this creates the whole string for all the input files
  done
  OUT=$WDIR/monthly_mean_${origin}_${type}_${levtype}_$period.grib2
- $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
+ $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY || { rm -f "$OUT"; echo " WARNING: Failed to calculate monthly mean for $OUT"; }
+ grib_set -s date=$YYYY$MM"01" "$OUT" "$OUT.tmp" && mv "$OUT.tmp" "$OUT"
 }
 
 # instantaneous variables found in the fc files only
@@ -121,7 +122,8 @@ echo "Doing monthly means for $type instantaneous parameters of type ${levtype}"
 
  done
  OUT=$WDIR/monthly_mean_${origin}_${type}_${levtype}_$period.grib2
- $gmean -k date ${input_files[@]} -o $OUT -n $MAXDAY
+ $gmean -k date ${input_files[@]} -o $OUT -n $MAXDAY || { rm -f "$OUT"; echo " WARNING: Failed to calculate monthly mean for $OUT"; }
+ grib_set -s date=$YYYY$MM"01" "$OUT" "$OUT.tmp" && mv "$OUT.tmp" "$OUT"
 }
 
 
@@ -140,7 +142,8 @@ echo "Doing monthly means for accumulated $type parameters of type $levtype"
    input_files+=("-i $IN") # this creates the whole string for all the input files
  done
  OUT=$WDIR/monthly_mean_accum_${origin}_${type}_${levtype}_$period.grib2
- $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
+ $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY || { rm -f "$OUT"; echo " WARNING: Failed to calculate monthly mean for $OUT"; }
+ grib_set -s date=$YYYY$MM"01" "$OUT" "$OUT.tmp" && mv "$OUT.tmp" "$OUT"
 }
 
 
