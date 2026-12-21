@@ -54,9 +54,9 @@ CFG="${CFG:-$REPO/mars_scr/arxiv_fields.yml}"
 PRODUCTS="${PRODUCTS-$REPO/config/moda_products_carra1.tsv}"   # drift guard; PRODUCTS= disables
 LEVTYPES="${LEVTYPES:-sfc,sol,pl,hl,ml}"
 : "${CENSUS:=$FILLROOT/census}"
-SB="sbatch --parsable --kill-on-invalid-dep=yes --export=ALL,FILLROOT=$FILLROOT${PRODUCTS:+,PRODUCTS=$PRODUCTS}"
+. "$REPO/bin/ledger.sh"          # sets LEDGER (the team's file, or $FILLROOT/ledger.csv)
+SB="sbatch --parsable --kill-on-invalid-dep=yes --export=ALL,FILLROOT=$FILLROOT,LEDGER=$LEDGER${PRODUCTS:+,PRODUCTS=$PRODUCTS}"
 LANEFILE="$FILLROOT/runner.lanes"
-. "$REPO/bin/ledger.sh"
 mkdir -p "$FILLROOT"
 
 alive() { [ -n "$1" ] && [ -n "$(squeue -h -j "$1" -o %i 2>/dev/null)" ]; }
@@ -81,9 +81,8 @@ while read -r ORIGIN PERIOD _; do
   [ -n "${ORIGIN:-}" ] || continue
   case "$ORIGIN" in \#*) continue;; esac
   W="$FILLROOT/$ORIGIN/$PERIOD"
-  if [ "$DRY" -eq 0 ] && grep -q "^$PERIOD,$ORIGIN,running," "$FILLROOT/ledger.csv" 2>/dev/null \
-     && [ ! -e "$W/runner.jobs" ]; then
-    echo "skip $ORIGIN $PERIOD (running under fill_period.sh per ledger.csv)"; continue
+  if ledger_taken_by_other "$PERIOD" "$ORIGIN"; then
+    echo "skip $ORIGIN $PERIOD (held by $(ledger_row "$PERIOD" "$ORIGIN" | awk '{print $2" ("$1")"}') in $LEDGER)"; continue
   fi
   if [ -e "$W/runner.jobs" ]; then
     if [ "$RETRY" -eq 1 ] && grep -q '^failed' "$W/month.status" 2>/dev/null; then

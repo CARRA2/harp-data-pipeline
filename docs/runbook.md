@@ -326,3 +326,32 @@ producible fields filled, and with `--years` a table per year and origin.
 The census is a snapshot. Rerun `bin/census.sbatch` (MARS `list` only, no tape)
 after every few production batches, then `progress.py` again: that measures
 progress against MARS itself, not only against our own state files.
+
+### Several fillers: the shared ledger
+
+When more than one person runs batches, the team keeps one ledger, on a folder
+everyone can write (group or ACL), and every filler points `LEDGER` at it:
+
+```bash
+# once, by whoever sets it up (here dnk8688)
+S=/perm/dnk8688/CARRA1/shared; mkdir -p $S && chmod 2770 $S
+mv $SCRATCH/mars-pull/carra1/ledger.csv $S/ledger.csv            # keep the history so far
+ln -s $S/ledger.csv $SCRATCH/mars-pull/carra1/ledger.csv         # jobs already queued still find it
+# team members in another unix group: setfacl -m u:<user>:rwX $S $S/ledger.csv
+
+# every filler, every session (e.g. in ~/.bashrc)
+export LEDGER=/perm/dnk8688/CARRA1/shared/ledger.csv
+```
+
+Then plan by claiming, run what you claimed:
+
+```bash
+python3 bin/worklist.py $C --origin no-ar-cw --out $FILLROOT/worklist.txt
+bin/claim_months.sh $FILLROOT/worklist.txt --limit 100      # writes $FILLROOT/claimed.txt
+bin/run_months.sh $FILLROOT/claimed.txt --census $C --lanes 1 --limit 100
+python3 bin/progress.py --census $C                          # whole team, per person
+```
+
+A claimed month is `planned` under your name; the runner skips any month another
+person holds (unless they marked it `failed`), so two fillers never run the same
+month. `fill_period.sh` reads the same `LEDGER`.

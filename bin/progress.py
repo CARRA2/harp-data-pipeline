@@ -36,7 +36,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from worklist import producible  # noqa: E402  (same product rules as the runner)
 
-ORDER = ["complete", "not_started", "running", "failed", "ready", "archived"]
+ORDER = ["complete", "not_started", "planned", "running", "failed", "ready", "archived"]
 DONE = {"complete", "archived"}
 
 
@@ -53,8 +53,8 @@ def month_state(w: Path, ledger: dict, key: tuple) -> tuple[str, str]:
             return state, text
     row = ledger.get(key)
     if row:
-        state = {"running": "running", "failed": "failed", "verified": "archived",
-                 "done": "ready"}.get(row["status"], "running")
+        state = {"planned": "planned", "running": "running", "failed": "failed",
+                 "verified": "archived", "done": "ready"}.get(row["status"], "running")
         return state, f"ledger: {row['status']} {row['stage']} {row['updated']}"
     return "not_started", ""
 
@@ -67,12 +67,14 @@ def main() -> int:
     ap.add_argument("--census", type=Path, default=None)
     ap.add_argument("--csv", type=Path, default=None)
     ap.add_argument("--years", action="store_true", help="also print a table per year")
+    ap.add_argument("--ledger", type=Path, default=None,
+                    help="the team's ledger (default $LEDGER, else FILLROOT/ledger.csv)")
     a = ap.parse_args()
     census = a.census or a.fillroot / "census"
     out = a.csv or a.fillroot / "progress.csv"
 
     ledger = {}
-    lf = a.fillroot / "ledger.csv"
+    lf = a.ledger or Path(os.environ.get("LEDGER") or a.fillroot / "ledger.csv")
     if lf.exists():
         with lf.open() as fh:
             for r in csv.DictReader(fh):
@@ -92,8 +94,9 @@ def main() -> int:
             state, detail = "complete", ""
         else:
             state, detail = month_state(a.fillroot / o / p, ledger, (o, p))
-        rows.append({"origin": o, "period": p, "state": state, "to_fill": to_fill,
-                     "not_built": not_built, "detail": detail})
+        owner = ledger.get((o, p), {}).get("owner", "")
+        rows.append({"origin": o, "period": p, "state": state, "owner": owner,
+                     "to_fill": to_fill, "not_built": not_built, "detail": detail})
 
     with out.open("w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
@@ -117,6 +120,15 @@ def main() -> int:
     print(f"\nfilled: {done:,} of {total:,} producible fields "
           f"({100 * done / total if total else 100:.1f}%); "
           f"{sum(r['not_built'] for r in rows):,} more need products not built yet")
+
+    owners = defaultdict(lambda: defaultdict(int))
+    for r in rows:
+        if r["owner"] and r["state"] != "complete":
+            owners[r["owner"]][r["state"]] += 1
+    if owners:
+        print(f"\nby person (months, from {lf}):")
+        for ow, st in sorted(owners.items()):
+            print(f"  {ow:10} " + ", ".join(f"{s} {st[s]}" for s in ORDER if st[s]))
 
     if a.years:
         by = defaultdict(lambda: [0, 0, 0, 0])      # months, done months, fields, done fields
