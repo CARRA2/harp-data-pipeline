@@ -14,6 +14,12 @@ python bin/submit_ecf.py --period-start 200701 --period-end 200712 \
   --dry-run --output-def selected.def
 ```
 
+Use `--all` to select all seven supported processing types, for example
+`python bin/submit_ecf.py --period 200701 --all --dry-run`. It overrides
+processing selections in submission YAML. Monthly forecast means and SOL
+analysis are not supported by this submitter. Analysis level and parameter
+selection options still apply.
+
 Omit `--dry-run` to save a definition and load, suspend, begin and resume the
 suite on the server. `--force` replaces an existing suite. Configure the
 server with `--ecf-host` and `--ecf-port`, or `ECF_HOST` and `ECF_PORT`.
@@ -64,7 +70,14 @@ Set `--means-output` or `means_output` in submission YAML or `suite_defaults`
 to choose the shared processing output and daily-analysis archive input directory.
 Otherwise it is captured at submission
 as `$SCRATCH/mars-pull/carra2`; without either setting submission fails for
-an analysis daily or monthly task, or a selected daily-analysis archive task.
+daily analysis, forecast, min/max or sums tasks, monthly analysis, min/max or
+sums tasks, or a selected daily-analysis archive task.
+Daily forecast mean, min/max and accumulated-sum tasks also receive their
+parameters, experiment version, output directory and tools directory explicitly
+from ecFlow. Their scripts no longer source `env.sh` or project configuration.
+Direct calls must supply `--params`, `--expver`, `--output-dir` and
+`--means-tools-dir`; the sum script retains its optional positional parameter
+and day range. Replace existing suites to supply the new variables.
 Other processing and archive tasks still use their old shell configuration, so keep
 their output paths consistent if running them together. Existing suites must be
 replaced to receive the new explicit arguments. Direct daily-mean calls with
@@ -78,6 +91,22 @@ submission YAML or `suite_defaults` to control the minimum available days
 (default: 27). Legacy calls without flags retain shell configuration.
 The monthly task averages the existing combined daily SFC files; it does not
 select parameters or query MARS. Parameter selection happens in the daily task.
+
+The monthly HL, ML and PL analysis tasks receive their level-specific parameter
+list, output directory and tools directory explicitly from ecFlow. They load
+runtime modules and source only `utils.sh`, without `env.sh` or the legacy
+project header. Direct calls require `--params`, `--output-dir` and
+`--means-tools-dir`. These tasks do not query MARS and continue to require all
+days of the month. Replace existing suites to receive these arguments.
+
+Monthly forecast means, forecast min/max and accumulated-sum tasks also receive
+their output and tools directories explicitly. Min/max and sums additionally
+receive their parameter lists; monthly min/max defaults to `201/202` unless
+forecast surface parameters were explicitly selected. The forecast mean retains
+its existing filter for `78`, `79` and `260648`. Direct calls to these scripts
+must supply the same options as their ecFlow templates. The sums task also
+passes the explicit output directory to its precipitation-correction step.
+Existing suites need replacing to receive the new task arguments.
 
 The daily-analysis archive script also accepts explicit inputs and sources only
 `utils.sh`. The selected archive task passes database, experiment version,

@@ -34,6 +34,334 @@ mock_gmean() {
 
 
 class MarsExpverTests(unittest.TestCase):
+    def test_daily_analysis_templates_use_ecflow_period(self):
+        for level in ("hl", "ml", "pl", "sfc"):
+            for inherited_period in (None, "199901"):
+                with self.subTest(level=level, inherited_period=inherited_period), tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    script = root / f"daily_mean_an_insta_{level}.sh"
+                    script.write_text('#!/bin/bash\nprintf "%s\\n" "$@" > "$TEST_ROOT/args"\n', encoding="utf-8")
+                    script.chmod(0o755)
+                    template = (BIN.parent / "share/ecf" / f"daily_mean_an_insta_{level}.ecf").read_text(
+                        encoding="utf-8"
+                    )
+                    invocation = "ORIGIN=" + template.split("ORIGIN=", 1)[1].split("%include <tail.h>", 1)[0]
+                    substitutions = {
+                        "ECFPROJ_STREAM": "no-ar-pa", "MEANS_SCR": tmp, "CARRA_PERIOD": "202001",
+                        f"CARRA_PIPE_AN_{level.upper()}:__unset__": "130",
+                        "CARRA_MARS_EXPVER:prod": "0002", "MEANS_OUTPUT:__unset__": "/tmp/output",
+                        "MEANS_TOOLS_DIR:__unset__": "/tmp/tools",
+                    }
+                    for name, value in substitutions.items():
+                        invocation = invocation.replace(f"%{name}%", value)
+                    env = os.environ.copy()
+                    env.pop("CARRA_PERIOD", None)
+                    env["TEST_ROOT"] = tmp
+                    if inherited_period is not None:
+                        env["CARRA_PERIOD"] = inherited_period
+                    result = subprocess.run(
+                        ["bash", "-u", "-c", invocation], cwd=root, env=env, capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual((root / "args").read_text().splitlines()[:2], ["202001", "no-ar-pa"])
+
+    def test_monthly_analysis_level_templates_use_explicit_settings(self):
+        for level in ("HL", "ML", "PL"):
+            with self.subTest(level=level), tempfile.TemporaryDirectory(prefix="monthly levels ") as tmp:
+                root = Path(tmp)
+                tools = root / "selected tools"
+                tools.mkdir()
+                (root / "env.sh").write_text("echo unexpected-env >&2; exit 99\n", encoding="utf-8")
+                (tools / "utils.sh").write_text("""
+MEANS_OUTPUT="$TEST_ROOT/wrong output"
+gmean="$TEST_ROOT/wrong executable"
+CARRA_PAR_AN_HL=999 CARRA_PAR_AN_ML=999 CARRA_PAR_AN_PL=999
+substring() { echo "${1:$(($2 - 1)):$(($3 - $2 + 1))}"; }
+maxday_month() { MAXDAY=01; }
+grib_count() { echo 1; }
+""", encoding="utf-8")
+                executable = tools / "grib_mean.x"
+                executable.write_text(
+                    '#!/bin/bash\n'
+                    'printf "%s\\n" "$@" >> "$TEST_ROOT/gmean-args"\n'
+                    'while [ "$#" -gt 0 ]; do\n'
+                    '  if [ "$1" = "-o" ]; then echo result > "$2"; break; fi\n'
+                    '  shift\n'
+                    'done\n',
+                    encoding="utf-8",
+                )
+                executable.chmod(0o755)
+                startup = root / "startup.sh"
+                startup.write_text('module() { printf "%s\\n" "$*" >> "$MODULE_LOG"; }\n', encoding="utf-8")
+                output = root / "selected output/no-ar-pa/2020/01"
+                level_dir = output / level
+                level_dir.mkdir(parents=True)
+                for param in ("130", "131", "999"):
+                    (level_dir / f"daily_mean_no-ar-pa_an_{level.lower()}_20200101_{param}.grib2").write_text(param)
+                template = (BIN.parent / "share/ecf" / f"monthly_means_an_insta_{level}.ecf").read_text(
+                    encoding="utf-8"
+                )
+                self.assertNotIn("%include <ecfprojhead.h>", template)
+                invocation = "ORIGIN=" + template.split("ORIGIN=", 1)[1].split("%include <tail.h>", 1)[0]
+                substitutions = {
+                    "ECFPROJ_STREAM": "no-ar-pa", "MEANS_SCR": str(BIN), "CARRA_PERIOD": "202001",
+                    f"CARRA_PIPE_AN_{level}": "130,131", "MEANS_OUTPUT": str(root / "selected output"),
+                    "MEANS_TOOLS_DIR": str(tools),
+                }
+                for name, value in substitutions.items():
+                    for suffix in ("", ":__unset__"):
+                        invocation = invocation.replace(f"%{name}{suffix}%", value)
+                env = os.environ.copy()
+                env.update({
+                    "TEST_ROOT": tmp, "BASH_ENV": str(startup), "MODULE_LOG": str(root / "modules.log"),
+                    "MEANS_OUTPUT": str(root / "wrong output"),
+                    f"CARRA_PAR_AN_{level}": "999",
+                })
+                result = subprocess.run(
+                    ["bash", "-c", invocation], cwd=root, env=env, capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual((root / "modules.log").read_text().splitlines(), ["load ecmwf-toolbox eclib"])
+                self.assertIn("params=130/131", result.stdout)
+                self.assertIn(f"mean_executable={executable}", result.stdout)
+                self.assertFalse((root / "wrong output").exists())
+                monthly = output / f"monthly_mean_no-ar-pa_an_{level.lower()}_202001.grib2"
+                daily = output / f"daily_mean_no-ar-pa_an_{level.lower()}_20200101.grib2"
+                self.assertEqual(monthly.read_text(), "result\nresult\n")
+                self.assertEqual(daily.read_text(), "130131")
+                args = (root / "gmean-args").read_text().splitlines()
+                self.assertEqual(args.count("-i"), 2)
+                self.assertFalse(any("_999" in arg for arg in args))
+
+    def test_monthly_analysis_level_rejects_invalid_explicit_settings(self):
+        cases = (
+            [],
+            ["--params", "130//131", "--output-dir", "/tmp/data", "--means-tools-dir", "/tmp/tools"],
+            ["--params", "130", "--output-dir", "relative", "--means-tools-dir", "/tmp/tools"],
+            ["--params", "130", "--output-dir", "/tmp/data", "--means-tools-dir"],
+        )
+        for level in ("HL", "ML", "PL"):
+            for args in cases:
+                with self.subTest(level=level, args=args), tempfile.TemporaryDirectory() as tmp:
+                    startup = Path(tmp) / "startup.sh"
+                    startup.write_text('module() { echo called > "$MODULE_MARKER"; }\n', encoding="utf-8")
+                    env = os.environ.copy()
+                    env.update({"BASH_ENV": str(startup), "MODULE_MARKER": str(Path(tmp) / "module-called")})
+                    result = subprocess.run(
+                        ["bash", str(BIN / f"monthly_means_an_insta_{level}.sh"), "202001", "no-ar-pa", *args],
+                        cwd=tmp, env=env, capture_output=True, text=True,
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("ERROR:", result.stderr)
+                    self.assertFalse((Path(tmp) / "module-called").exists())
+
+    def test_monthly_forecast_templates_use_explicit_settings(self):
+        cases = (
+            ("monthly_mean_fc_sfc.ecf", None, "forecast"),
+            ("monthly_minmax.ecf", "202", "minmax"),
+            ("monthly_minmax.ecf", "__unset__", "minmax-default"),
+            ("monthly_means_of_daily_sums.ecf", "47/146", "sums"),
+            ("monthly_means_of_daily_sums.ecf", "228228", "precipitation"),
+        )
+        for template_name, params, kind in cases:
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory(prefix="monthly forecast ") as tmp:
+                root = Path(tmp)
+                tools = root / "tools"
+                tools.mkdir()
+                (root / "env.sh").write_text("echo unexpected-env >&2; exit 99\n", encoding="utf-8")
+                (tools / "utils.sh").write_text(ENV_SCRIPT + """
+maxday_month() { MAXDAY=01; }
+grib_filter() { echo filtered > "$WDIR/tmp_fc_sfc_daily_${date}.grib2"; }
+grib_set() { cp "$3" "$4"; }
+""", encoding="utf-8")
+                executable = tools / "grib_mean.x"
+                executable.write_text(
+                    '#!/bin/bash\n'
+                    'printf "%s\\n" "$@" >> "$TEST_ROOT/gmean-args"\n'
+                    'while [ "$#" -gt 0 ]; do\n'
+                    '  if [ "$1" = "-o" ]; then echo result > "$2"; break; fi\n'
+                    '  shift\n'
+                    'done\n',
+                    encoding="utf-8",
+                )
+                executable.chmod(0o755)
+                startup = root / "startup.sh"
+                startup.write_text("""
+module() { :; }
+conda() { :; }
+grib_get() { :; }
+python() {
+    case "$1" in
+      */calc_monthly_minmax.py) echo "$4" >> "$TEST_ROOT/params"; echo result > "$3" ;;
+      */set_tp_to_zero.py) echo corrected >> "$TEST_ROOT/correction"; cp "$2" "$3" ;;
+      *) return 1 ;;
+    esac
+}
+""", encoding="utf-8")
+                output = root / "selected output/no-ar-pa/2020/01"
+                sums = output / "SUMS"
+                sums.mkdir(parents=True)
+                (output / "daily_mean_no-ar-pa_fc_sfc_20200101.grib2").write_text("daily")
+                (output / "daily_minmax_no-ar-pa_fc_sfc_20200101.grib2").write_text("daily")
+                for param in ("47", "146", "228228"):
+                    (sums / f"daily_sum_no-ar-pa_fc_sfc_20200101_{param}.grib2").write_text("daily")
+                template = (BIN.parent / "share/ecf" / template_name).read_text(encoding="utf-8")
+                self.assertNotIn("%include <ecfprojhead.h>", template)
+                invocation = "ORIGIN=" + template.split("ORIGIN=", 1)[1].split("%include <tail.h>", 1)[0]
+                substitutions = {
+                    "ECFPROJ_STREAM": "no-ar-pa", "MEANS_SCR": str(BIN),
+                    "CARRA_PERIOD": "202001", "MEANS_OUTPUT": str(root / "selected output"),
+                    "MEANS_TOOLS_DIR": str(tools), "CARRA_SELECTED_FC_SFC": params or "__unset__",
+                    "CARRA_PIPE_FC_ACC": params or "__unset__",
+                }
+                for name, value in substitutions.items():
+                    for suffix in ("", ":__unset__"):
+                        invocation = invocation.replace(f"%{name}{suffix}%", value)
+                env = os.environ.copy()
+                env.update({
+                    "TEST_ROOT": tmp, "BASH_ENV": str(startup),
+                    "MEANS_OUTPUT": str(root / "wrong-output"),
+                    "CARRA_SELECTED_FC_SFC": "201", "CARRA_PAR_FC_ACC": "999",
+                })
+                result = subprocess.run(
+                    ["bash", "-c", invocation], cwd=root, env=env, capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertFalse((root / "wrong-output").exists())
+                if kind == "forecast":
+                    self.assertTrue((output / "monthly_mean_no-ar-pa_fc_sfc_202001.grib2").is_file())
+                    self.assertIn(str(output / "tmp_fc_sfc_daily_20200101.grib2"),
+                                  (root / "gmean-args").read_text())
+                elif kind.startswith("minmax"):
+                    expected = ["201", "202"] if kind == "minmax-default" else ["202"]
+                    self.assertEqual((root / "params").read_text().splitlines(), expected)
+                    self.assertTrue((output / "monthly_minmax_no-ar-pa_fc_sfc_202001.grib2").is_file())
+                else:
+                    for param in params.split("/"):
+                        self.assertTrue((sums / f"monthly_mean_accum_no-ar-pa_fc_sfc_202001_{param}.grib2").is_file())
+                    self.assertEqual((root / "correction").exists(), kind == "precipitation")
+
+    def test_monthly_forecast_rejects_invalid_explicit_settings(self):
+        cases = (
+            ("monthly_means_fc_sfc.sh", ["fc", "sfc"], []),
+            ("monthly_minmax.sh", [], ["--params", "201/228029"]),
+            ("monthly_means_of_daily_sums.sh", [], ["--params", "47//146"]),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            for script, positional, options in cases:
+                with self.subTest(script=script):
+                    result = subprocess.run(
+                        ["bash", str(BIN / script), "202001", "no-ar-pa", *positional, *options,
+                         "--output-dir", tmp, "--means-tools-dir", tmp],
+                        cwd=tmp, capture_output=True, text=True,
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("ERROR:", result.stderr)
+
+    def test_forecast_explicit_settings_from_ecflow_templates(self):
+        cases = (
+            ("daily_mean_fc_sfc.ecf", "CARRA_PIPE_FC_SFC_IN", "260648"),
+            ("daily_minmax_fc_sfc.ecf", "CARRA_PIPE_FC_SFC_MM", "201/202"),
+            ("daily_sum_fc_sfc.ecf", "CARRA_PIPE_FC_ACC", "47/146"),
+            ("daily_sum_fc_sfc_batch1.ecf", "CARRA_PIPE_FC_ACC", "47/146"),
+        )
+        for template_name, param_name, params in cases:
+            with self.subTest(template=template_name), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                tools = root / "tools"
+                tools.mkdir()
+                (root / "env.sh").write_text("exit 99\n", encoding="utf-8")
+                (tools / "grib_mean.x").write_text("#!/bin/bash\n", encoding="utf-8")
+                (tools / "grib_mean.x").chmod(0o755)
+                (tools / "utils.sh").write_text(ENV_SCRIPT + """
+export CARRA_MARS_EXPVER=prod CARRA_PAR_FC_ACC=999 CARRA_PAR_FC_SFC_IN=999
+mars() { cat >> "$MARS_LOG"; exit 0; }
+""", encoding="utf-8")
+                startup = root / "startup.sh"
+                startup.write_text("module() { :; }\n", encoding="utf-8")
+                template = (BIN.parent / "share/ecf" / template_name).read_text(encoding="utf-8")
+                self.assertNotIn("%include <ecfprojhead.h>", template)
+                invocation = "ORIGIN=" + template.split("ORIGIN=", 1)[1].split("%include <tail.h>", 1)[0]
+                substitutions = {
+                    "ECFPROJ_STREAM": "no-ar-pa", "MEANS_SCR": str(BIN),
+                    "CARRA_PERIOD": "202001", "MEANS_OUTPUT": str(root / "output"),
+                    "MEANS_TOOLS_DIR": str(tools), "CARRA_MARS_EXPVER": "0002",
+                    param_name: params, "CARRA_PAR_FC_ACC_batch1": "47 146",
+                }
+                for name, value in substitutions.items():
+                    for suffix in ("", ":__unset__", ":prod"):
+                        invocation = invocation.replace(f"%{name}{suffix}%", value)
+                env = os.environ.copy()
+                env.update({
+                    "TEST_ROOT": tmp, "MARS_LOG": str(root / "mars.log"),
+                    "BASH_ENV": str(startup), "CARRA_MARS_EXPVER": "prod",
+                    "MEANS_OUTPUT": str(root / "wrong-output"),
+                })
+                result = subprocess.run(
+                    ["bash", "-c", invocation], cwd=root, env=env, capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                request = (root / "mars.log").read_text(encoding="utf-8")
+                self.assertIn(f"param={params}", request)
+                self.assertIn("expver=0002", request)
+                self.assertNotIn("expver=prod", request)
+                self.assertTrue((root / "output/no-ar-pa/2020/01").is_dir())
+                self.assertFalse((root / "wrong-output").exists())
+
+    def test_forecast_invalid_explicit_settings_fail_before_mars(self):
+        cases = (
+            ("daily_mean_fc_sfc.sh", "260648", "bad,version"),
+            ("daily_minmax_fc_sfc.sh", "201/999", "0002"),
+            ("daily_sum_fc_accum_sfc.sh", "47//146", "0002"),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for script, params, expver in cases:
+                with self.subTest(script=script):
+                    result = subprocess.run(
+                        ["bash", str(BIN / script), "202001", "no-ar-pa",
+                         "--params", params, "--expver", expver,
+                         "--output-dir", str(root), "--means-tools-dir", str(root)],
+                        cwd=root, capture_output=True, text=True,
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("ERROR:", result.stderr)
+                    self.assertFalse((root / "mars.log").exists())
+
+    def test_daily_minmax_retrieves_only_explicit_parameters(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tools = root / "tools"
+            tools.mkdir()
+            (root / "env.sh").write_text("exit 99\n", encoding="utf-8")
+            (tools / "utils.sh").write_text(ENV_SCRIPT + """
+mars() {
+    request=$(cat)
+    printf '%s\\n' "$request" >> "$MARS_LOG"
+    target=$(printf '%s\\n' "$request" | sed -n 's/.*target="\\([^"]*\\)".*/\\1/p')
+    if [ -n "$target" ]; then echo data > "$target"; fi
+}
+""", encoding="utf-8")
+            startup = root / "startup.sh"
+            startup.write_text("module() { :; }\n", encoding="utf-8")
+            env = os.environ.copy()
+            env.update({
+                "TEST_ROOT": tmp, "MARS_LOG": str(root / "mars.log"),
+                "BASH_ENV": str(startup), "CARRA_SELECTED_FC_SFC": "201",
+            })
+            result = subprocess.run(
+                ["bash", str(BIN / "daily_minmax_fc_sfc.sh"), "202001", "no-ar-pa", "01", "01",
+                 "--params", "202", "--expver", "0002", "--output-dir", str(root / "output"),
+                 "--means-tools-dir", str(tools)],
+                cwd=root, env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            requests = (root / "mars.log").read_text(encoding="utf-8")
+            self.assertIn("param=202", requests)
+            self.assertNotIn("param=201", requests)
+            self.assertNotIn("param=228029", requests)
+            self.assertTrue((root / "output/no-ar-pa/2020/01/daily_minmax_no-ar-pa_fc_sfc_20200101.grib2").is_file())
+
     def test_daily_analysis_archive_explicit_settings_and_mars_failure(self):
         from submit_ecf import build_argument_parser, resolve_settings
 
@@ -471,8 +799,32 @@ mock_gmean() {
                         "TEST_ROOT": tmp,
                         "FAIL_MATCH": f"_130_{failed_level}_202001.grib2" if fail else "",
                     })
+                    args = ["bash", str(BIN / script), "202001", "no-ar-pa"]
+                    if len(levels) == 1:
+                        tools = root / "tools"
+                        tools.mkdir()
+                        (tools / "utils.sh").write_text((root / "env.sh").read_text(), encoding="utf-8")
+                        executable = tools / "grib_mean.x"
+                        executable.write_text(
+                            '#!/bin/bash\n'
+                            'while [ "$#" -gt 0 ]; do\n'
+                            '  if [ "$1" = "-o" ]; then output=$2; break; fi\n'
+                            '  shift\n'
+                            'done\n'
+                            'echo result > "$output"\n'
+                            'if [ -n "$FAIL_MATCH" ] && [[ "$output" == *"$FAIL_MATCH"* ]]; then exit 1; fi\n',
+                            encoding="utf-8",
+                        )
+                        executable.chmod(0o755)
+                        startup = root / "startup.sh"
+                        startup.write_text("module() { :; }\n", encoding="utf-8")
+                        env["BASH_ENV"] = str(startup)
+                        args.extend((
+                            "--params", "130/131", "--output-dir", str(root / "data"),
+                            "--means-tools-dir", str(tools),
+                        ))
                     result = subprocess.run(
-                        ["bash", str(BIN / script), "202001", "no-ar-pa"],
+                        args,
                         cwd=root, env=env, check=True, capture_output=True, text=True,
                     )
                     level_dir = output_dir / failed_level.upper()
@@ -527,10 +879,32 @@ mock_gmean() {
                     fail_match = failed.name
                 env = {key: value for key, value in os.environ.items() if not key.startswith("CARRA_PIPE_")}
                 env.update({"TEST_ROOT": tmp, "FAIL_MATCH": fail_match})
+                tools = root / "tools"
+                tools.mkdir()
+                (tools / "utils.sh").write_text((root / "env.sh").read_text(), encoding="utf-8")
+                executable = tools / "grib_mean.x"
+                executable.write_text(
+                    '#!/bin/bash\n'
+                    'while [ "$#" -gt 0 ]; do\n'
+                    '  if [ "$1" = "-o" ]; then output=$2; break; fi\n'
+                    '  shift\n'
+                    'done\n'
+                    'echo result > "$output"\n'
+                    'if [[ "$output" == *"$FAIL_MATCH"* ]]; then exit 1; fi\n',
+                    encoding="utf-8",
+                )
+                executable.chmod(0o755)
+                startup = root / "startup.sh"
+                startup.write_text('module() { :; }\ngrib_set() { cp "$3" "$4"; }\n', encoding="utf-8")
+                env["BASH_ENV"] = str(startup)
                 args = ["bash", str(BIN / script), "202001", "no-ar-pa"]
                 if script == "monthly_means_fc_sfc.sh":
                     args.extend(("fc", "sfc"))
-                result = subprocess.run(args, cwd=root, env=env, check=True, capture_output=True, text=True)
+                else:
+                    args.extend(("--params", "130/131"))
+                args.extend(("--output-dir", str(root / "data"), "--means-tools-dir", str(tools)))
+                result = subprocess.run(args, cwd=root, env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1 if not accumulated else 0, result.stderr)
                 self.assertIn("WARNING: Failed to calculate monthly mean", result.stdout)
                 self.assertFalse(failed.exists())
                 if accumulated:
@@ -615,8 +989,35 @@ mock_gmean() {
 """)
                 env = os.environ.copy()
                 env.update({"TEST_ROOT": tmp, "MARS_LOG": str(root / "mars.log")})
+                args = ["bash", str(BIN / script), "202001", "no-ar-pa", "01", "02"]
+                if script == "daily_mean_fc_sfc.sh":
+                    tools = root / "tools"
+                    tools.mkdir()
+                    (tools / "utils.sh").write_text(
+                        (root / "env.sh").read_text() + "\npython3() { return 0; }\n",
+                        encoding="utf-8",
+                    )
+                    executable = tools / "grib_mean.x"
+                    executable.write_text(
+                        '#!/bin/bash\n'
+                        'while [ "$#" -gt 0 ]; do\n'
+                        '  if [ "$1" = "-o" ]; then output=$2; break; fi\n'
+                        '  shift\n'
+                        'done\n'
+                        'echo partial > "$output"\n'
+                        'case "$output" in *20200101*) exit 1;; esac\n',
+                        encoding="utf-8",
+                    )
+                    executable.chmod(0o755)
+                    startup = root / "startup.sh"
+                    startup.write_text("module() { :; }\n", encoding="utf-8")
+                    env["BASH_ENV"] = str(startup)
+                    args.extend((
+                        "--params", "130", "--expver", "prod",
+                        "--output-dir", str(root / "data"), "--means-tools-dir", str(tools),
+                    ))
                 result = subprocess.run(
-                    ["bash", str(BIN / script), "202001", "no-ar-pa", "01", "02"],
+                    args,
                     cwd=root, env=env, check=True, capture_output=True, text=True,
                 )
                 output_dir = root / "data" / "no-ar-pa" / "2020" / "01" / subdir
@@ -677,6 +1078,7 @@ mock_gmean() {
             "CARRA_PERIOD": "202001",
             "MEANS_SCR": str(BIN),
             "MEANS_TOOLS_DIR": "/tmp/tools",
+            "MEANS_OUTPUT": "/tmp/output",
             "CARRA_PAR_FC_ACC": "47",
             "ECFPROJ_STREAMS": "no-ar-pa",
             "NBATCH": "4",
@@ -686,7 +1088,7 @@ mock_gmean() {
             "CARRA_MARS_EXPVER": "0001",
             "DBASE": "marsscratch",
         }
-        for name in ("AN_HL", "AN_ML", "AN_PL", "AN_SFC", "FC_SFC", "FC_SFC_MM", "FC_SFC_IN"):
+        for name in ("AN_HL", "AN_ML", "AN_PL", "AN_SFC", "AN_SOL", "FC_SFC", "FC_SFC_MM", "FC_SFC_IN"):
             env[f"CARRA_PAR_{name}"] = "54/130" if name == "AN_HL" else "1"
         namespace = {"__name__": "suite_test"}
         ecflow = SimpleNamespace(Defs=Defs, Family=Node, InLimit=lambda *args: args)

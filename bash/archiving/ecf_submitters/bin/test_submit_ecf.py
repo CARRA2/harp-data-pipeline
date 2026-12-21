@@ -83,6 +83,34 @@ def test_reference_selection_and_periods():
         )
 
 
+def test_all_selects_supported_tasks():
+    config = settings("-p", "202001", "--all")
+    defs, batch_count = submit_ecf.build_suite(config, FAKE_EC)
+    stream = defs.children["carra2_selected_202001"].children["202001"].children["pan_arctic"]
+    assert set(config["processing"]) == {
+        "daily-sums", "monthly-sums", "daily-means-analysis", "daily-means-forecast",
+        "monthly-means-analysis", "daily-minmax", "monthly-minmax",
+    }
+    assert set(stream.children) == {
+        "daily_mean_an_insta_hl", "daily_mean_an_insta_pl",
+        "daily_mean_an_insta_sfc", "daily_mean_an_insta_ml",
+        "monthly_means_an_insta_HL", "monthly_means_an_insta_PL",
+        "monthly_means_an_insta_SFC", "monthly_means_an_insta_ML",
+        "daily_mean_fc_sfc", "daily_minmax_fc_sfc", "monthly_minmax",
+        "monthly_means_of_daily_sums", "archive_selected",
+        *(f"daily_sum_fc_sfc_batch{i}" for i in range(1, batch_count + 1)),
+    }
+    assert batch_count > 0
+
+
+def test_all_overrides_yaml_and_combines_with_explicit_selections(tmp_path):
+    path = tmp_path / "settings.yaml"
+    path.write_text("period: '202001'\nprocessing: [monthly-sums]\n", encoding="utf-8")
+    config = settings("--from-yaml", str(path), "--all", "--daily-sums", "--processing", "daily-minmax")
+    assert config["processing"] == list(submit_ecf.PROCESSING)
+    assert settings("-p", "202001", "--all", "--params-sfc", "167")["levels"] == ["sfc"]
+
+
 def test_selected_definition_with_ecflow(monkeypatch, tmp_path):
     ec = pytest.importorskip("ecflow")
     monkeypatch.setenv("ECFPROJ_STREAMS", "no-ar-pa")

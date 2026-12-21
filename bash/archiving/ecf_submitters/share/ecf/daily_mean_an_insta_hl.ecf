@@ -20,6 +20,7 @@ DESCRIPTION:
 
 ORIGIN=%ECFPROJ_STREAM%
 MEANS_SCR=%MEANS_SCR%
+CARRA_PERIOD=%CARRA_PERIOD%
 "${MEANS_SCR}/daily_mean_an_insta_hl.sh" "$CARRA_PERIOD" "$ORIGIN" \
   --params "%CARRA_PIPE_AN_HL:__unset__%" --expver "%CARRA_MARS_EXPVER:prod%" \
   --output-dir "%MEANS_OUTPUT:__unset__%" --means-tools-dir "%MEANS_TOOLS_DIR:__unset__%" || exit 1

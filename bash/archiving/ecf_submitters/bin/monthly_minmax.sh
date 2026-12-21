@@ -1,20 +1,59 @@
 #!/usr/bin/env bash
-#source ${ECFPROJ_LIB}/bin/env.sh #set some environment variables below
-#source env.sh #set some environment variables below
-#source $ECFPROJ_LIB/share/config/config.aa
-if [ -f ./env.sh ]; then
-  source ./env.sh
-else
-  source $ECFPROJ_LIB/share/config/config.aa
+fail() {
+  echo "ERROR: $*" >&2
+  exit 1
+}
+
+if [ "$#" -lt 2 ]; then
+  fail "Usage: $0 YYYYMM ORIGIN --params PARAMS --output-dir DIR --means-tools-dir DIR"
 fi
-. "$(dirname "${BASH_SOURCE[0]}")/../../config/apply_mars_overrides.sh"
+period=$1
+origin=$2
+shift 2
+explicit_params=""
+explicit_output=""
+explicit_tools=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --params|--output-dir|--means-tools-dir)
+      option=$1
+      [ "$#" -ge 2 ] && [ -n "$2" ] && [[ "$2" != --* ]] || fail "$option requires a value"
+      case "$option" in
+        --params) explicit_params=$2 ;;
+        --output-dir) explicit_output=$2 ;;
+        --means-tools-dir) explicit_tools=$2 ;;
+      esac
+      shift 2
+      ;;
+    *) fail "Unknown argument: $1" ;;
+  esac
+done
+explicit_params=${explicit_params//,/\/}
+[[ "$explicit_params" =~ ^[0-9]+(/[0-9]+)*$ ]] || fail "--params must contain numeric codes separated by commas or slashes"
+[[ "$explicit_output" = /* ]] || fail "--output-dir must be an absolute directory"
+[[ "$explicit_tools" = /* ]] || fail "--means-tools-dir must be an absolute directory"
+IFS='/' read -ra all_permitted <<< "$explicit_params"
+for param in "${all_permitted[@]}"; do
+  case "$param" in
+    201|202) ;;
+    *) fail "Unsupported monthly min/max parameter: $param" ;;
+  esac
+done
+readonly explicit_params explicit_output explicit_tools
+
+module load ecmwf-toolbox eclib python3 || fail "Could not load runtime modules"
+#conda activate glat || fail "Could not activate glat environment"
+[ -f "$explicit_tools/utils.sh" ] || fail "Missing $explicit_tools/utils.sh"
+source "$explicit_tools/utils.sh" || fail "Could not load utilities"
+MEANS_OUTPUT=$explicit_output
+minmax_script="$(dirname "${BASH_SOURCE[0]}")/calc_monthly_minmax.py"
+IFS='/' read -ra all_permitted <<< "$explicit_params"
+printf 'Effective settings: period=%s origin=%s params=%s output=%s\n' \
+  "$period" "$origin" "$explicit_params" "$MEANS_OUTPUT"
 
 #SBATCH --mem-per-cpu=64GB
 #SBATCH --time=48:00:00
 #SBATCH --account=$SBU_CARRA_MEANS
-
-ml ecmwf-toolbox #eccodes and the like
-ml eclib # includes scripts like newdata to get correct dates, including leap years
 
 # BACKLOG for the monthly means
 # This script calculates the min or max monthly value over
@@ -41,11 +80,6 @@ ml eclib # includes scripts like newdata to get correct dates, including leap ye
 # These parameters require taking the max. The remaining parameter, 202, uses the min
 # This list is used below to decide if using min or max in the calculation
 max_param=(49 201 260646 260647)
-all_permitted=(49 201 202 260646 260647)
-all_permitted=(201 202) #for CARRA2
-if [ "${CARRA_SELECTED_FC_SFC:-__unset__}" != "__unset__" ]; then
-  IFS='/' read -ra all_permitted <<< "$CARRA_SELECTED_FC_SFC"
-fi
 type=fc
 levtype=sfc
 declare -A levtype_int
@@ -53,21 +87,11 @@ levtype_int[sfc]=103
 
 
 
-if [[ -z $1 ]]; then
-  echo "Please provide period and domain to process" #, as well as the parameter code (only 49,201,202,260646,260647)"
-  echo "Example: 202106 no-ar-cw" #201
-  exit 1
-else
-  period=$1
-  origin=$2
-  #param=$3
-fi
-
 YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
 MM=$(substring $period 5 6)
 WDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM
 
-if [ ! -d $WDIR ]; then
+if [ ! -d "$WDIR" ]; then
  echo "ERROR: data path $WDIR does not exist!"
  exit 1
 fi
@@ -128,8 +152,6 @@ grib_ls -p name,shortName,param $OUT
 
 calc_with_python()
 {
-ml conda
-conda activate glat #py38
 # calculate min or max per month using python
 # First combine all grib files for the month in one, then use
 # python to calculate monthly min or max
@@ -138,7 +160,7 @@ input_files=()
 for date in $(seq -w $date_beg $date_end); do
   #echo "Doing $date"
   IN=$WDIR/daily_minmax_${origin}_${type}_${levtype}_${date}.grib2
-   if [ ! -f $IN ]; then
+   if [ ! -f "$IN" ]; then
      echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      exit 1
    fi
@@ -146,23 +168,24 @@ for date in $(seq -w $date_beg $date_end); do
 done
 #this file contains all the min/max params for the whole month
 tmpfile=$WDIR/tmp_daily_cat_${origin}_${type}_${levtype}.grib2
-if [ ! -f $tmpfile ]; then
-    cat ${input_files[@]} > $tmpfile
+if [ ! -f "$tmpfile" ]; then
+    cat "${input_files[@]}" > "$tmpfile" || fail "Could not combine daily min/max files"
 else 
     echo "$tmpfile already created"
 fi
 
 input_files=()
-for param in ${all_permitted[@]}; do
+for param in "${all_permitted[@]}"; do
   OUT=$WDIR/monthly_${param}_${origin}_${type}_${levtype}_$period.grib2
   echo "Doing $param"
-  python ${ECFPROJ_LIB}/bin/calc_monthly_minmax.py $tmpfile $OUT $param $origin $period
+  python3 "$minmax_script" "$tmpfile" "$OUT" "$param" "$origin" "$period" \
+    || fail "Could not calculate monthly min/max for parameter $param"
   input_files+=("$OUT") # this creates the whole string for all the input files
 done
-rm $tmpfile
+rm "$tmpfile"
 OUT=$WDIR/monthly_minmax_${origin}_${type}_${levtype}_$period.grib2
-cat ${input_files[@]} > $OUT
-rm ${input_files[@]}
+cat "${input_files[@]}" > "$OUT" || fail "Could not combine monthly min/max files"
+rm "${input_files[@]}"
 }
 
 # run with either, compare later

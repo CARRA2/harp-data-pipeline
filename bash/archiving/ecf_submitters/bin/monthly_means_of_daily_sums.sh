@@ -1,16 +1,56 @@
 #!/bin/bash
 
-#source env.sh #set some environment variables below
-#source $ECFPROJ_LIB/share/config/config.aa
+fail() {
+  echo "ERROR: $*" >&2
+  exit 1
+}
 
-if [ -f ./env.sh ]; then
-  source ./env.sh
-else
-  source $ECFPROJ_LIB/share/config/config.aa
+if [ "$#" -lt 2 ]; then
+  fail "Usage: $0 YYYYMM ORIGIN [PARAM] --params PARAMS --output-dir DIR --means-tools-dir DIR"
 fi
-. "$(dirname "${BASH_SOURCE[0]}")/../../config/apply_mars_overrides.sh"
+period=$1
+origin=$2
+shift 2
+selected_param=""
+explicit_params=""
+explicit_output=""
+explicit_tools=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --params|--output-dir|--means-tools-dir)
+      option=$1
+      [ "$#" -ge 2 ] && [ -n "$2" ] && [[ "$2" != --* ]] || fail "$option requires a value"
+      case "$option" in
+        --params) explicit_params=$2 ;;
+        --output-dir) explicit_output=$2 ;;
+        --means-tools-dir) explicit_tools=$2 ;;
+      esac
+      shift 2
+      ;;
+    --*) fail "Unknown option: $1" ;;
+    *)
+      [ -z "$selected_param" ] || fail "Expected at most one parameter"
+      selected_param=$1
+      shift
+      ;;
+  esac
+done
+explicit_params=${explicit_params//,/\/}
+[[ "$explicit_params" =~ ^[0-9]+(/[0-9]+)*$ ]] || fail "--params must contain numeric codes separated by commas or slashes"
+[[ "$explicit_output" = /* ]] || fail "--output-dir must be an absolute directory"
+[[ "$explicit_tools" = /* ]] || fail "--means-tools-dir must be an absolute directory"
+if [ -n "$selected_param" ]; then
+  [[ "$selected_param" =~ ^[0-9]+$ ]] || fail "PARAM must be a numeric code"
+  [[ "/$explicit_params/" == *"/$selected_param/"* ]] || fail "PARAM must be included in --params"
+fi
+readonly explicit_params explicit_output explicit_tools selected_param
 
-
+module load ecmwf-toolbox eclib || fail "Could not load runtime modules"
+[ -f "$explicit_tools/utils.sh" ] || fail "Missing $explicit_tools/utils.sh"
+[ -x "$explicit_tools/grib_mean.x" ] || fail "Missing executable $explicit_tools/grib_mean.x"
+source "$explicit_tools/utils.sh" || fail "Could not load utilities"
+MEANS_OUTPUT=$explicit_output
+gmean="$explicit_tools/grib_mean.x"
 
 #SBATCH --mem-per-cpu=64GB
 #SBATCH --time=48:00:00
@@ -18,23 +58,13 @@ fi
 
 # monthly means for fc type accumulated
 
-ml ecmwf-toolbox #eccodes and the like
-ml eclib # includes scripts like newdata to get correct dates, including leap years
-
-
-if [[ -z $1 ]]; then
-  echo "Please provide period and domain to process"
-  echo "Example: 202106 no-ar-pa"
-  exit 1
-else
-  period=$1
-  origin=$2
-  param=$3
-fi
+printf 'Effective settings: period=%s origin=%s params=%s output=%s mean_executable=%s\n' \
+  "$period" "$origin" "$explicit_params" "$MEANS_OUTPUT" "$gmean"
 
 YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
 MM=$(substring $period 5 6)
-WDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM/SUMS ; [[ ! -d $WDIR ]] && mkdir -p $WDIR #final results
+WDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM/SUMS
+mkdir -p -- "$WDIR" || fail "Could not create output directory $WDIR"
 
 maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
 date_end=${period}$MAXDAY
@@ -49,7 +79,7 @@ echo "Merging the monthly means of daily sums"
 # merge monthly means for all parameters in one file
 # also merge the daily means in one file afterwards
 month_means=() # to concatenate monthly means in one file at the end
-for param in ${PARAMS[@]}; do
+for param in "${PARAMS[@]}"; do
  OUT=$WDIR/monthly_mean_accum_${origin}_${type}_${levtype}_${period}_${param}.grib2
  month_means+=($OUT) # saving to concatenate at the end
 done
@@ -78,35 +108,29 @@ echo "Merging the daily sums"
 
 do_monthly_fc_accum()
 {
-for param in ${PARAMS[@]}; do
+for param in "${PARAMS[@]}"; do
 echo "Doing monthly means for accumulated $type $param"
  input_files=()
  for date in $(seq -w $date_beg $date_end); do
    IN=$WDIR/daily_sum_${origin}_${type}_${levtype}_${date}_${param}.grib2
-   if [ ! -f $IN ]; then
+   if [ ! -f "$IN" ]; then
      echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      exit 1
    fi
-   input_files+=("-i $IN") # this creates the whole string for all the input files
+   input_files+=(-i "$IN")
  done #date
  OUT=$WDIR/monthly_mean_accum_${origin}_${type}_${levtype}_${period}_${param}.grib2
- $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY || { rm -f "$OUT"; echo " WARNING: Failed to calculate monthly mean for $OUT"; }
+ "$gmean" -k date "${input_files[@]}" -o "$OUT" -n "$MAXDAY" || { rm -f "$OUT"; echo " WARNING: Failed to calculate monthly mean for $OUT"; }
  grib_set -s date=$YYYY$MM"01" "$OUT" "$OUT.tmp" && mv "$OUT.tmp" "$OUT"
 done #param
 }
 
-if [ -z $3 ]; then
-echo "Doing all parameters in $CARRA_PAR_FC_ACC"
-# Get the parameters
-# Set the Internal Field Separator to "/"
-IFS='/'
-# Read the string into an array
-read -ra PARAMS <<< "$CARRA_PAR_FC_ACC"
-# Reset IFS to default (whitespace)
-unset IFS
+if [ -z "$selected_param" ]; then
+echo "Doing all parameters in $explicit_params"
+IFS='/' read -ra PARAMS <<< "$explicit_params"
 else
-PARAMS=($param)
-echo "Doing only $param"
+PARAMS=("$selected_param")
+echo "Doing only $selected_param"
 fi
 
 

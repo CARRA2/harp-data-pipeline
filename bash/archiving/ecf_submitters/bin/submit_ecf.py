@@ -41,6 +41,7 @@ def build_argument_parser():
     parser.add_argument("--period-end")
     parser.add_argument("--period-range", help="Inclusive YYYYMM:YYYYMM range")
     parser.add_argument("--processing", nargs="+", choices=PROCESSING)
+    parser.add_argument("--all", action="store_true", help="Select all supported processing types")
     for option, name in (
         ("daily-sums", "daily-sums"), ("monthly-sums", "monthly-sums"),
         ("daily-means-an", "daily-means-analysis"),
@@ -65,7 +66,7 @@ def build_argument_parser():
     parser.add_argument("--ecfproj-lib", help="Project directory accessible to the ecFlow server and jobs")
     parser.add_argument("--workdir")
     parser.add_argument("--means-tools-dir")
-    parser.add_argument("--means-output", help="Shared data directory for analysis means and daily-analysis archiving")
+    parser.add_argument("--means-output", help="Shared data directory for processing and daily-analysis archiving")
     parser.add_argument("--min-monthly-days", type=int, help="Minimum available days for monthly SFC means")
     parser.add_argument("--dbase")
     parser.add_argument("--expver")
@@ -145,9 +146,12 @@ def resolve_settings(args):
         raise ValueError("both period-start and period-end are required")
     selected_periods = periods(start, end)
 
-    processing = args.processing or args.selected or settings.get("processing", [])
-    if args.processing and args.selected:
-        processing = args.processing + args.selected
+    if args.all:
+        processing = list(PROCESSING)
+    else:
+        processing = args.processing or args.selected or settings.get("processing", [])
+        if args.processing and args.selected:
+            processing = args.processing + args.selected
     if not isinstance(processing, list) or not processing:
         raise ValueError("select at least one processing type")
     if any(item not in PROCESSING for item in processing):
@@ -283,7 +287,10 @@ def resolve_settings(args):
         if not isinstance(output_dir, str) or not output_dir or not Path(output_dir).expanduser().is_absolute():
             raise ValueError("means_output must be an absolute output directory")
         output_dir = str(Path(output_dir).expanduser())
-    elif any(name in processing for name in ("daily-means-analysis", "monthly-means-analysis")):
+    elif any(name in processing for name in (
+        "daily-means-analysis", "monthly-means-analysis",
+        "daily-means-forecast", "daily-minmax", "daily-sums", "monthly-sums", "monthly-minmax",
+    )):
         raise ValueError("set --means-output or means_output in YAML, or provide SCRATCH")
     min_monthly_days = value("min_monthly_days", suite_defaults.get("min_monthly_days", 27))
     if isinstance(min_monthly_days, bool) or not isinstance(min_monthly_days, int) or min_monthly_days < 1:

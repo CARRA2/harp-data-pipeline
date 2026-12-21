@@ -1,6 +1,5 @@
 %include <%SUB_H%>
 %include <head.h>
-%include <ecfprojhead.h>
 
 %manual
 monthly_minmax.ecf:
@@ -21,7 +20,12 @@ DESCRIPTION:
 
 ORIGIN=%ECFPROJ_STREAM%
 MEANS_SCR=%MEANS_SCR%
-${MEANS_SCR}/monthly_minmax.sh $CARRA_PERIOD $ORIGIN || exit 1
+CARRA_PERIOD=%CARRA_PERIOD%
+PARAMS="%CARRA_SELECTED_FC_SFC:__unset__%"
+if [ "$PARAMS" = "__unset__" ]; then PARAMS="201/202"; fi
+"${MEANS_SCR}/monthly_minmax.sh" "$CARRA_PERIOD" "$ORIGIN" \
+  --params "$PARAMS" --output-dir "%MEANS_OUTPUT:__unset__%" \
+  --means-tools-dir "%MEANS_TOOLS_DIR:__unset__%" || exit 1
 %include <tail.h>
 
 %comment
