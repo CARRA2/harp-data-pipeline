@@ -348,10 +348,13 @@ Then plan by claiming, run what you claimed:
 ```bash
 python3 bin/worklist.py $C --origin no-ar-cw --out $FILLROOT/worklist.txt
 bin/claim_months.sh $FILLROOT/worklist.txt --limit 100      # writes $FILLROOT/claimed.txt
+bin/claim_months.sh no-ar-ce 199602 199605-199612            # or name the months yourself
 bin/run_months.sh $FILLROOT/claimed.txt --census $C --lanes 1 --limit 100
 python3 bin/progress.py --census $C                          # whole team, per person
 ```
 
+`claimed.txt` always lists every month you hold as `planned`, so claiming
+more adds to it; submitted months become `running` and drop out of it.
 A claimed month is `planned` under your name; the runner skips any month another
 person holds (unless they marked it `failed`), so two fillers never run the same
 month. `fill_period.sh` reads the same `LEDGER`.

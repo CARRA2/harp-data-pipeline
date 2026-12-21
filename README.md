@@ -30,6 +30,126 @@ identical).
 Production: `bin/run_months.sh` fills whole months, all products, one pass
 per month (runbook section 8).
 
+## Running production
+
+Three roles: a **filler** is any team member running a batch on their own
+account; **SLURM** runs each month by itself; **nhx** is the only account
+allowed to write to MARS.
+
+### Setup (every session)
+
+```bash
+module load ecmwf-toolbox python3
+export FILLROOT=$SCRATCH/mars-pull/carra1
+export LEDGER=/perm/dnk8688/CARRA1/shared/ledger.csv     # the team's ledger
+C=/perm/dnk8688/CARRA1/census_202611                     # the team's census copy
+cd <your checkout of carra_means>
+```
+
+### The flow
+
+```mermaid
+flowchart TB
+  subgraph S1["1. Plan and submit (filler)"]
+    direction LR
+    setup["Set up session<br/>FILLROOT, LEDGER, C"] --> claim["Pick and claim months<br/>worklist.py, claim_months.sh"]
+    claim --> submit["Submit batch<br/>run_months.sh claimed.txt"]
+  end
+  subgraph S2["2. Each month in SLURM"]
+    direction LR
+    fetch["Fetch<br/>only blocks in needs.txt"] --> verify["Verify<br/>counts vs manifest"]
+    verify --> compute["Compute<br/>AN means, FC sums/means"]
+    compute --> finish["Finish<br/>archive script, inputs deleted"]
+  end
+  subgraph S3["3. Check, archive, confirm"]
+    direction LR
+    watch["Watch and spot-check<br/>runner_status.sh, validate_fc.sh"] --> archive["Archive (nhx)<br/>nhx_submit_ready.sh"]
+    archive --> confirm["Confirm and clean up<br/>runner_status.sh --verify --cleanup"]
+  end
+  submit -- "jobs queued in lanes" --> fetch
+  fetch -. "failed" .-> retry["Retry failed<br/>run_months.sh --retry-failed"]
+  retry -.-> fetch
+  finish -- "ready_for_nhx" --> watch
+  ledger[("Shared ledger<br/>planned, running, done, verified")]
+  claim -.-> ledger
+  finish -.-> ledger
+  confirm -.-> ledger
+
+  classDef filler fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+  classDef slurm fill:#f3f4f6,stroke:#6b7280,color:#111827
+  classDef nhx fill:#ffedd5,stroke:#ea580c,color:#7c2d12
+  classDef shared fill:#dcfce7,stroke:#16a34a,color:#14532d
+  class setup,claim,submit,watch,confirm,retry filler
+  class fetch,verify,compute,finish slurm
+  class archive nhx
+  class ledger shared
+```
+
+Blue: filler. Gray: SLURM, by itself. Orange: nhx. Green: shared by the team.
+
+1. **Plan** (filler): `bin/worklist.py` lists months with gaps;
+   `bin/claim_months.sh` claims them in the shared ledger, either from that
+   list or named directly (`claim_months.sh no-ar-ce 199605-199612`), and
+   writes `$FILLROOT/claimed.txt`: every month you hold as planned.
+2. **Submit** (filler): `bin/run_months.sh` queues each month's jobs, in lanes.
+3. **Each month in SLURM**: fetch only the blocks the month lacks (see
+   `needs.txt` below) → verify field counts against the manifest → compute AN
+   means per level type and FC sums/means → finish: write the archive script,
+   delete the inputs, set `month.status` to `ready_for_nhx`.
+   Logs are in `$FILLROOT/<origin>/<period>`.
+4. **Check** (filler): `bin/runner_status.sh`, spot-check with `validate_fc.sh`;
+   resubmit failures with `--retry-failed` (MARS or scratch incidents; nothing
+   is lost).
+5. **Archive** (nhx): `bin/nhx_submit_ready.sh` on the filler's `FILLROOT`.
+   One request per month, MARS checked before and after.
+6. **Confirm** (filler): `bin/runner_status.sh --verify --cleanup` marks the
+   month `verified` in the ledger and deletes the products.
+
+Archive within about 30 days: `$SCRATCH` files are purged after 30 days
+without access.
+
+Each month folder has a `needs.txt` the runner writes from the census, e.g.
+for a month missing only FC daily sums:
+
+```
+blocks=fc_sfc_acc,fc_sfc_insta     # fetch blocks to stage and retrieve
+levtypes=                          # AN level types to compute means for
+fc=1                               # compute FC sums and means
+```
+
+### Several team accounts at once
+
+| Step | In parallel? | How |
+|------|--------------|-----|
+| Fetch (MARS) | Yes, one shared MARS budget | MARS limits by request size, not by user: agree a team total of lanes (now 2) and split it, e.g. 1 lane each |
+| Compute (SLURM) | Yes, freely | No MARS load; each filler's own account and scratch |
+| Which months | Claimed in the shared ledger | `claim_months.sh` marks months `planned` under your name; the runner skips months someone else holds (unless `failed`) |
+| Archive (nhx) | No, one account | nhx runs `nhx_submit_ready.sh` once per filler folder; at most 3 archive jobs in total |
+| Census, code, ledger | Shared | Same repo version (tag); ledger folder writable by the team (group or ACL) |
+
+Setting up the shared ledger once: runbook, "Several fillers: the shared
+ledger".
+
+### Commands to remember
+
+| What | Command |
+|------|---------|
+| Plan | `python3 bin/worklist.py $C --origin no-ar-cw --first 199601 --last 199912 --out $FILLROOT/worklist.txt` |
+| Claim | `bin/claim_months.sh $FILLROOT/worklist.txt --limit 100 --dry-run` (drop `--dry-run` to claim) |
+| Claim specific months | `bin/claim_months.sh no-ar-ce 199602 199605-199612 --dry-run` (single periods or FIRST-LAST ranges) |
+| Submit | `bin/run_months.sh $FILLROOT/claimed.txt --census $C --lanes 1 --limit 100 --dry-run` (drop `--dry-run` to submit) |
+| Retry failed | `bin/run_months.sh $FILLROOT/claimed.txt --census $C --retry-failed` |
+| Runner status | `bin/runner_status.sh` |
+| Team progress | `python3 bin/progress.py --census $C --years` (per year and per person) |
+| My jobs | `squeue -u $USER -o "%.10i %.32j %.8T %.10M %R"` |
+| Who holds what | `grep ",no-ar-ce," $LEDGER \| column -s, -t \| tail` |
+| One month | `cd $FILLROOT/<origin>/<period>; cat needs.txt month.status fetch_counts.txt` |
+| Its logs | `ls -t $FILLROOT/<origin>/<period> \| head` |
+| Spot check | `bash bin/validate_fc.sh <period> <origin>` |
+| Disk | `du -sh $FILLROOT/*/* \| sort -h \| tail` (scratch quota 50 TB) |
+| Archive (nhx) | `bash <repo>/bin/nhx_submit_ready.sh <filler's FILLROOT> --dry-run`, then `--parallel 2` |
+| Confirm | `bin/runner_status.sh --verify --cleanup` |
+
 ## How it works
 
 The unit of work is **one month**. A month is filled in three steps:
