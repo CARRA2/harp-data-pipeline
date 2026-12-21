@@ -65,6 +65,15 @@ from pathlib import Path
 # lists these as an products.
 WIND_DIR = {"260260", "3031"}
 
+# Renamed-from-source products: archived under a paramId that differs from the
+# OPER source param, so a plain fetch of the archived id finds nothing. DEFERRED
+# pending confirmation of the exact sourcing (see moda_products_carra1.NOTES.md):
+#   235244 <- source 173     (time-mean surface roughness)
+#   263006 <- source 260649  (sea ice surface temperature)
+# Listed in the matrix (the archive set is authoritative) but skipped here with a
+# note rather than a gap warning, so genuine gaps stay visible.
+RENAMED_SOURCE = {"235244", "263006"}
+
 # Accumulated params (precip / flux / radiation / min-max family). Every CARRA1
 # fc product is one of these; none of the an products are. Kept as a defensive
 # guard: if an accumulated param ever appears in the an-processing loop, skip it
@@ -138,7 +147,14 @@ def daily_mean(workdir: Path, period: str, lev: str, want_params: list[str],
         return []
 
     present = grib_params(src)
-    want = [p for p in want_params if p not in WIND_DIR]
+    # drop wind-dir (excluded) and renamed-from-source (deferred) from the set we
+    # expect to find and mean here.
+    want = [p for p in want_params if p not in WIND_DIR and p not in RENAMED_SOURCE]
+
+    deferred = sorted((set(want_params) & RENAMED_SOURCE))
+    if deferred:
+        print(f"  note {lev}/an: deferred renamed-from-source products "
+              f"(not fetched/produced yet): {' '.join(deferred)}")
 
     # --- reconcile: matrix vs what is actually in the file ---------------
     want_set = set(want)
@@ -184,11 +200,13 @@ def daily_mean(workdir: Path, period: str, lev: str, want_params: list[str],
                     out.write(p.read_bytes())
             day_mean = split_dir / f"_dm.{param}.{day}.grb"
             try:
-                run([gmbin, "-i", day_in.as_posix(),
-                     "-o", day_mean.as_posix(), "-k", "time,step"])
+                # -n: a daily mean only from all 8 analyses (per level)
+                run([gmbin, "-i", day_in.as_posix(), "-o", day_mean.as_posix(),
+                     "-k", "time,step", "-n", str(STEPS_PER_DAY)])
             except subprocess.CalledProcessError as e:
-                print(f"    an {param} {day}: grib_mean failed: "
-                      f"{(e.stderr or '')[:200]}")
+                print(f"    an {param} {day}: no daily mean (not all {STEPS_PER_DAY} "
+                      f"analyses present): {' '.join(((e.stdout or '') + (e.stderr or '')).split())[-150:]}")
+                day_mean.unlink(missing_ok=True)
                 day_in.unlink(missing_ok=True)
                 continue
             day_in.unlink(missing_ok=True)
@@ -210,28 +228,52 @@ def daily_mean(workdir: Path, period: str, lev: str, want_params: list[str],
     return written
 
 
+STEPS_PER_DAY = 8      # 3-hourly analyses, 00 to 21 UTC
+MIN_DAYS = 27          # agreed minimum number of days for a monthly mean
+
+
 def monthly_mean(daily_files: list[Path], gmbin: str, out_dir: Path,
-                 period: str) -> list[Path]:
+                 period: str, min_days: int = MIN_DAYS) -> tuple[list[Path], list[Path]]:
     """One monthly mean per (param, levtype) from the stacked daily means.
-    Uses -k date -n <ndays> so grib_mean asserts the expected day count."""
+    Uses -k date -n <days> so grib_mean asserts the day count per level.
+    A stack holds days x levels fields; grib_mean groups by everything but the
+    date (so per level) and -n is checked per group: it must be the number of
+    days, not the stack size (that aborted every multi-level param before)."""
     y, m = int(period[:4]), int(period[4:6])
     ndays = calendar.monthrange(y, m)[1]
     out: list[Path] = []
+    skipped: list[Path] = []
     for df in daily_files:
         # name: daymeans.an.<param>.<lev>.<period>.grib2
         _, typ, param, lev, _ = df.name.split(".", 4)[:5]
-        n_in = int(run(["grib_count", df.as_posix()]).stdout.strip() or 0)
+        n_fields = int(run(["grib_count", df.as_posix()]).stdout.strip() or 0)
+        levels = run(["grib_get", "-p", "level", df.as_posix()]).stdout.split()
+        nlev = len(set(levels)) or 1
         mon = out_dir / f"mon_mean.{typ}.{param}.{lev}.{period}.grib2"
+        if n_fields % nlev:
+            print(f"    monthly {typ} {param} {lev}: failed: {n_fields} fields is not "
+                  f"days x {nlev} levels (a level lacks some days)")
+            mon.unlink(missing_ok=True)
+            continue
+        n_in = n_fields // nlev
+        if n_in < min_days:
+            print(f"    monthly {typ} {param} {lev}: skipped, only {n_in} of {ndays} days "
+                  f"(minimum {min_days})", flush=True)
+            mon.unlink(missing_ok=True)
+            skipped.append(df)
+            continue
         try:
             run([gmbin, "-i", df.as_posix(), "-o", mon.as_posix(),
                  "-k", "date", "-n", str(n_in)])
         except subprocess.CalledProcessError as e:
-            print(f"    monthly {typ} {param} {lev}: failed: {(e.stderr or '')[:200]}")
+            print(f"    monthly {typ} {param} {lev}: failed: "
+                  f"{((e.stdout or '') + (e.stderr or ''))[:200]}")
+            mon.unlink(missing_ok=True)       # no half-written output
             continue
         out.append(mon)
         tag = "" if n_in == ndays else f"  (from {n_in}/{ndays} days)"
-        print(f"    {typ} {param} {lev}: monthly mean{tag}")
-    return out
+        print(f"    {typ} {param} {lev}: monthly mean, {nlev} level(s){tag}", flush=True)
+    return out, skipped
 
 
 def main() -> int:
@@ -248,6 +290,11 @@ def main() -> int:
                     help="comma list of level types to process")
     ap.add_argument("--daily-only", action="store_true",
                     help="stop after daily means (skip monthly)")
+    ap.add_argument("--min-days", type=int, default=MIN_DAYS,
+                    help=f"fewest days a monthly mean may be built from (default {MIN_DAYS})")
+    ap.add_argument("--monthly-only", action="store_true",
+                    help="skip the daily means and build the monthly means from "
+                         "the daymeans stacks already in WORKDIR/means")
     args = ap.parse_args()
 
     if len(args.period) != 6 or not args.period.isdigit():
@@ -262,8 +309,18 @@ def main() -> int:
     levtypes = [s.strip() for s in args.levtypes.split(",") if s.strip()]
 
     all_daily: list[Path] = []
-    print(f"daily means (an only): {args.period} {args.origin}")
-    for lev in levtypes:
+    if args.monthly_only:
+        for lev in levtypes:
+            for param in products.get((lev, "an"), []):
+                f = out_dir / f"daymeans.an.{param}.{lev}.{args.period}.grib2"
+                if f.exists() and f.stat().st_size:
+                    all_daily.append(f)
+                else:
+                    print(f"  {lev} {param}: no daily stack {f.name}")
+        print(f"monthly-only: {len(all_daily)} existing daily stacks")
+    else:
+        print(f"daily means (an only): {args.period} {args.origin}")
+    for lev in ([] if args.monthly_only else levtypes):
         want = products.get((lev, "an"), [])
         if not want:
             print(f"  {lev}/an: no an products in the matrix -- skipping")
@@ -280,9 +337,14 @@ def main() -> int:
         return 0
 
     print("monthly means:")
-    mons = monthly_mean(all_daily, args.gmbin, out_dir, args.period)
-    print(f"done: {len(all_daily)} daily stacks, {len(mons)} monthly means "
-          f"in {out_dir}")
+    mons, skipped = monthly_mean(all_daily, args.gmbin, out_dir, args.period,
+                                 args.min_days)
+    print(f"done: {len(all_daily)} daily stacks, {len(mons)} monthly means, "
+          f"{len(skipped)} skipped (fewer than {args.min_days} days) in {out_dir}")
+    failed = len(all_daily) - len(mons) - len(skipped)
+    if failed:
+        print(f"FAILED: {failed} monthly mean(s) not written")
+        return 1
     return 0
 
 

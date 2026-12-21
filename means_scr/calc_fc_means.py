@@ -139,17 +139,35 @@ def gm_mean(fields: list[np.ndarray]) -> np.ndarray:
     return x
 
 
+MIN_DAYS = 27   # agreed minimum number of days for a monthly mean
+
+
+def template_for(gids: dict, tkey: tuple, ref_date: int):
+    """Header template of the monthly mean: day 1's field (as the old chain).
+    If that one is missing, a clone of another day's field of the same kind,
+    re-dated to day 1's reference date (the stamps assert that date)."""
+    if tkey in gids:
+        return gids[tkey], False
+    if not gids:
+        return None, False
+    g = codes_clone(next(iter(gids.values())))
+    codes_set(g, "dataDate", ref_date)
+    return g, True
+
+
 # Params whose archived DAILY sums have negatives set to 0. Unknown until the
 # daily sums are validated against the archive (202307); start with none.
 DAILY_CLIP_PARAMS: set[str] = set()
 
 
 def accum_param(param, split, days, d0, period, outdir, tmp,
-                daily: bool = False, monthly: bool = True) -> bool:
+                daily: bool = False, monthly: bool = True,
+                min_days: int = MIN_DAYS) -> str:
+    """Returns "ok", "skipped" (monthly: fewer than min_days days) or "failed"."""
     f = split / f"acc.{param}.grb"
     if not f.exists():
         print(f"  {param}: no input fields")
-        return False
+        return "failed"
     key = lambda g: (codes_get(g, "dataDate"), codes_get(g, "dataTime"),
                      codes_get(g, "endStep"))
     # each day's sum carries the header of its first operand (D-1 12Z step 18),
@@ -157,12 +175,10 @@ def accum_param(param, split, days, d0, period, outdir, tmp,
     tkeys = {(ymd(d - dt.timedelta(days=1)), 1200, 18) for d in days}
     tkey = (ymd(d0), 1200, 18)
     vals, gids = load(f, key, tkeys)
-    if tkey not in gids:
-        print(f"  {param}: missing template field {tkey}")
-        for g_ in gids.values():
-            codes_release(g_)
-        return False
-    tmpl = gids[tkey]
+    tmpl, cloned = template_for(gids, tkey, ymd(d0))
+    if tmpl is None:
+        print(f"  {param}: no usable input fields")
+        return "failed"
     dailies, missing, day_files = [], [], []
     for d in days:
         yd, td = ymd(d - dt.timedelta(days=1)), ymd(d)
@@ -181,13 +197,14 @@ def accum_param(param, split, days, d0, period, outdir, tmp,
             raw = tmp / f"raw.day.{param}.{td}.grib2"
             stamped = tmp / f"day.{param}.{td}.grib2"
             write(dtmpl, v, raw, ACC_PACKING)
-            if not stamp_daily_sum_fc(raw, d, stamped):
+            if stamp_daily_sum_fc(raw, d, stamped):
+                day_files.append(stamped)
+            else:
                 missing.append(td)
             raw.unlink(missing_ok=True)
-            day_files.append(stamped)
-    ok = not missing
+    result = "ok"
     # daily sums are independent per day: write every complete day even if
-    # others are missing (the monthly mean below still needs all days)
+    # others are missing (their source data is not in MARS)
     if daily and day_files:
         out = outdir / f"day_sum.fc.{param}.sfc.{period}.grib2"
         with out.open("wb") as fo:
@@ -195,34 +212,45 @@ def accum_param(param, split, days, d0, period, outdir, tmp,
                 fo.write(df.read_bytes())
     for df in day_files:
         df.unlink(missing_ok=True)
-    if ok and monthly:
+    if monthly and len(dailies) < min_days:
+        result = "skipped"
+    elif monthly:
         m = pack(tmpl, gm_mean(dailies), ACC_PACKING)
         if param in CLIP_PARAMS:
             m = np.where(m < 0, 0.0, m)          # NaN stays NaN
         raw = tmp / f"raw.fc.{param}.{period}.grib2"
         write(tmpl, m, raw, ACC_PACKING)
         out = outdir / f"mon_mean.fc.{param}.sfc.{period}.grib2"
-        ok = stamp_monthly_daysum_fc(raw, period, out)
+        result = "ok" if stamp_monthly_daysum_fc(raw, period, out) else "failed"
         raw.unlink(missing_ok=True)
     for g_ in gids.values():
         codes_release(g_)
-    print(f"  {param}: {'ok' if ok else 'FAILED'}"
-          + (f"  missing days {missing}" if missing else ""), flush=True)
-    return ok
+    if cloned:
+        codes_release(tmpl)
+    note = (f"monthly mean from {len(dailies)}/{len(days)} days" if monthly and result == "ok"
+            and missing else f"monthly skipped, {len(dailies)}/{len(days)} days "
+            f"(minimum {min_days})" if result == "skipped" else "")
+    print(f"  {param}: {result.upper() if result == 'failed' else result}"
+          + (f"  missing days {missing}" if missing else "")
+          + (f"  [{note}]" if note else ""), flush=True)
+    return result
 
 
-def insta_param(param, split, days, d0, period, outdir, tmp) -> bool:
+def insta_param(param, split, days, d0, period, outdir, tmp,
+                min_days: int = MIN_DAYS) -> str:
+    """Returns "ok", "skipped" (fewer than min_days days) or "failed"."""
     f = split / f"insta.{param}.grb"
     if not f.exists():
         print(f"  {param}: no input fields")
-        return False
+        return "failed"
     key = lambda g: (codes_get(g, "dataDate"), codes_get(g, "dataTime"))
     tkey = (ymd(d0), 2100)                # header the old chain inherited
-    vals, gids = load(f, key, {tkey})
-    if tkey not in gids:
-        print(f"  {param}: missing template field {tkey}")
-        return False
-    tmpl = gids[tkey]
+    tkeys = {(ymd(d - dt.timedelta(days=1)), 2100) for d in days}
+    vals, gids = load(f, key, tkeys)
+    tmpl, cloned = template_for(gids, tkey, ymd(d0))
+    if tmpl is None:
+        print(f"  {param}: no usable input fields")
+        return "failed"
     dailies, missing = [], []
     for d in days:
         yd, td = ymd(d - dt.timedelta(days=1)), ymd(d)
@@ -231,18 +259,26 @@ def insta_param(param, split, days, d0, period, outdir, tmp) -> bool:
             missing.append(td)
             continue
         dailies.append(pack(tmpl, gm_mean([vals[k] for k in need])))
-    ok = not missing
-    if ok:
+    if len(dailies) < min_days:
+        result = "skipped"
+    else:
         m = pack(tmpl, gm_mean(dailies))
         raw = tmp / f"raw.fc.{param}.{period}.grib2"
         write(tmpl, m, raw)
         out = outdir / f"mon_mean.fc.{param}.sfc.{period}.grib2"
-        ok = stamp_monthly_mean_fc(raw, period, out)
+        result = "ok" if stamp_monthly_mean_fc(raw, period, out) else "failed"
         raw.unlink(missing_ok=True)
-    codes_release(tmpl)
-    print(f"  {param}: {'ok' if ok else 'FAILED'}"
-          + (f"  missing days {missing}" if missing else ""), flush=True)
-    return ok
+    for g_ in gids.values():
+        codes_release(g_)
+    if cloned:
+        codes_release(tmpl)
+    note = (f"from {len(dailies)}/{len(days)} days" if result == "ok" and missing
+            else f"skipped, {len(dailies)}/{len(days)} days (minimum {min_days})"
+            if result == "skipped" else "")
+    print(f"  {param}: {result.upper() if result == 'failed' else result}"
+          + (f"  missing days {missing}" if missing else "")
+          + (f"  [{note}]" if note else ""), flush=True)
+    return result
 
 
 def main() -> int:
@@ -259,6 +295,8 @@ def main() -> int:
                          "params: OUTDIR/day_sum.fc.<param>.sfc.<period>.grib2")
     ap.add_argument("--no-monthly", action="store_true",
                     help="skip the monthly means")
+    ap.add_argument("--min-days", type=int, default=MIN_DAYS,
+                    help=f"fewest days a monthly mean may be built from (default {MIN_DAYS})")
     args = ap.parse_args()
 
     p = args.period
@@ -275,25 +313,24 @@ def main() -> int:
     acc = [q for q in ACCUM_PARAMS if not want or q in want]
     ins = [q for q in INSTA_PARAMS if not want or q in want]
 
-    failed = []
+    res: dict[str, str] = {}
     if acc:
         src = args.workdir / f"FC_ACC_SFC_{p}.grb"
         if not src.exists():
             sys.exit(f"missing input {src}")
         print(f"accumulated: {len(acc)} params x {ndays} days", flush=True)
         split_by_param(src, split, "acc")
-        failed += [q for q in acc
-                   if not accum_param(q, split, days, d0, p, outdir, tmp,
-                                      daily=args.daily,
-                                      monthly=not args.no_monthly)]
+        for q in acc:
+            res[q] = accum_param(q, split, days, d0, p, outdir, tmp, daily=args.daily,
+                                 monthly=not args.no_monthly, min_days=args.min_days)
     if ins and not args.no_monthly:
         src = args.workdir / f"FC_INSTA_SFC_{p}.grb"
         if not src.exists():
             sys.exit(f"missing input {src}")
         print(f"instantaneous: {len(ins)} params x {ndays} days", flush=True)
         split_by_param(src, split, "insta")
-        failed += [q for q in ins
-                   if not insta_param(q, split, days, d0, p, outdir, tmp)]
+        for q in ins:
+            res[q] = insta_param(q, split, days, d0, p, outdir, tmp, args.min_days)
 
     for f in split.glob("*.grb"):
         f.unlink()
@@ -302,8 +339,12 @@ def main() -> int:
             d.rmdir()
         except OSError:
             pass
-    done = len(acc) + len(ins) - len(failed)
-    print(f"done: {done}/{len(acc) + len(ins)} FC monthly means in {outdir}")
+    failed = [q for q, r in res.items() if r == "failed"]
+    skipped = [q for q, r in res.items() if r == "skipped"]
+    print(f"done: {len(res) - len(failed) - len(skipped)}/{len(res)} FC params ok, "
+          f"{len(skipped)} monthly skipped (fewer than {args.min_days} days) in {outdir}")
+    if skipped:
+        print(f"SKIPPED: {' '.join(skipped)}")
     if failed:
         print(f"FAILED: {' '.join(failed)}")
         return 1

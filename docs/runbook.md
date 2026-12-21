@@ -221,62 +221,108 @@ differs (named), `DIFF` a real difference. Known: 147 monthly for 201807 shows
 
 ---
 
-## 8. Many months: the surface-FC run
+## 8. Production: many months, all products
 
-Fills, for every month in the census, the gaps one surface fetch can cover:
-daily FC sums (23), monthly FC sums (23) and monthly FC instantaneous means (4).
-Per month: one broad SFC stage, a narrow retrieve of the FC inputs only (5440
-fields, about 16 GB for a 31-day month), local compute, nhx archive script,
-inputs deleted.
+`bin/run_months.sh` fills whole months in one pass: it fetches and computes
+what the month lacks, then writes an archive script for nhx. What a month lacks
+comes from its census report (`--census DIR`, default `$FILLROOT/census`;
+keep a copy off scratch, e.g. `$PERM/CARRA1/census_202611`, since scratch is
+purged after 30 days without access):
 
-**Before the first batch, once:** check that this eccodes reads the monthly
-instantaneous means under the archived paramId (newer eccodes versions may
-read a time mean of 78 as 235087):
+| Month lacks | Fetched | Inputs |
+|---|---|---|
+| FC products only (most of 1995–2018) | surface FC inputs | ~15 GB |
+| + surface AN | surface group | ~35 GB |
+| + upper-air AN (about 20 months) | + that level type's group | up to ~750 GB |
+| nothing we produce | skipped | – |
 
-```bash
-grib_ls -p paramId,shortName $WORK/means/mon_mean.fc.78.sfc.$PERIOD.grib2   # from a validated month
+An AN level type with any gap is fetched for the whole month (monthly means
+need every day). `--full` fetches every group as before; a month without a
+census report is fetched in full. `$W/needs.txt` records the choice. Measured on
+199501, full month: fetch 3 h, means 23 min (surface) to several hours
+(model levels).
+
+```
+lane 0:  fetch m1 ─ verify ─┬─ means sfc,sol,pl,hl,ml + fc ─ finish m1
+                            └─ fetch m3 ─ verify ─┬─ compute ─ finish m3
+lane 1:  fetch m2 ─ ...                           └─ fetch m5 (waits for finish m1)
 ```
 
-Must print 78. If not, `gen_archive.py` refuses those fields
-("encodes paramId ..., NOT archived") and the month's status says
-`paramId_mismatch=N`; ask the MARS team before going on.
+- **Lanes** (`--lanes`, default 2) bound the load on MARS: within a lane, a
+  month's fetch starts when the previous fetch is verified.
+- **Compute runs outside the lanes**, one job per level type plus one for FC,
+  so the next fetch does not wait for it.
+- **Disk:** a fetch also waits until the month `--ahead`+1 places back in its
+  lane has finished (default `--ahead 1`: at most 2 months of inputs per lane).
+  Check a month's size with `du -sh $W` and the scratch quota before raising it.
+- The three groups of a month are fetched in parallel; `--serial-groups` runs
+  them one after another if the MARS team prefers.
 
 ```bash
-# 1. work list from the census (one line per month: origin period fields)
-python3 bin/worklist.py $FILLROOT/census --out $FILLROOT/worklist.txt
+# 1. work list from the census: months that lack anything we produce
+python3 bin/worklist.py $PERM/CARRA1/census_202611 --out $FILLROOT/worklist.txt   # --interleave: both origins month by month
 
-# 2. submit a batch: N lanes in parallel, each month waits for the previous one in its lane
-bin/run_surface_fc.sh $FILLROOT/worklist.txt --lanes 2 --limit 20 --dry-run
-bin/run_surface_fc.sh $FILLROOT/worklist.txt --lanes 2 --limit 20
-#    run again later for the next batch: done months are skipped, new jobs
+# 2. submit a batch
+C=$PERM/CARRA1/census_202611
+bin/run_months.sh $FILLROOT/worklist.txt --census $C --lanes 2 --limit 10 --dry-run   # shows what each month fetches
+bin/run_months.sh $FILLROOT/worklist.txt --census $C --lanes 2 --limit 10
+#    run again for the next batch: submitted months are skipped and new jobs
 #    queue behind the running lanes ($FILLROOT/runner.lanes)
 
 # 3. watch
 bin/runner_status.sh
 ```
 
-States (`$FILLROOT/<origin>/<period>/fc_month.status`):
+States (`$FILLROOT/<origin>/<period>/month.status`):
 
 | State | Meaning |
 |-------|---------|
 | `submitted` | jobs queued or running (shows which); "no job in queue" means a job died: read the logs in that folder |
+| `fetched ... short=N` | retrieves done; N files have fewer fields than expected (source data missing in MARS) |
 | `ready_for_nhx requests=R fields=F` | archive script written, inputs deleted |
-| `ready_for_nhx ... partial(...)` | some products could not be computed (missing input days); the rest is ready. Inputs kept |
+| `... short_input` | some input was missing; products follow the 8-analyses and 27-day rules |
+| `... compute_failed=an_ml inputs_kept` | a compute job failed; the rest is ready, inputs kept for a rerun |
 | `nothing_to_archive` | the gaps were filled meanwhile |
 | `failed ...` | see the reason; resubmit with `--retry-failed` |
-| `verified` | MARS has no surface-FC gaps left for the month |
+| `verified` | MARS has everything we computed for the month |
 
 ```bash
-# 4. nhx: submit every ready archive script not submitted before
-#    (records in ~nhx/carra_archive_submitted.txt, logs in ~nhx/carra_archive_logs/)
+# 4. nhx: submit every ready archive script not submitted before; at most
+#    --parallel (default 3) run at once, the rest wait in SLURM
 bin/nhx_submit_ready.sh /ec/res4/scratch/dnk8688/mars-pull/carra1 --dry-run
-bin/nhx_submit_ready.sh /ec/res4/scratch/dnk8688/mars-pull/carra1 --limit 20
+bin/nhx_submit_ready.sh /ec/res4/scratch/dnk8688/mars-pull/carra1 --parallel 3
 
 # 5. after nhx's jobs: confirm against MARS, then free the space
-bin/runner_status.sh --verify            # ready_for_nhx -> verified when nothing is left
-bin/runner_status.sh --verify --cleanup  # deletes archive sources and daily-sum files of verified months
+bin/runner_status.sh --verify            # ready_for_nhx -> verified when nothing of ours is left
+bin/runner_status.sh --verify --cleanup  # deletes archive sources, daily files and inputs of verified months
 ```
 
-Failures stay visible: a failed stage cancels the month's retrieve and compute
-(`--kill-on-invalid-dep`) without stopping the lane, and any month whose jobs
-vanished shows "no job in queue".
+Archive requests: days with the same block of missing fields (params ×
+levels) go into one request, `DATE = d1/TO/dN`, split only above 3,000 fields
+(`gen_archive.py --max-fields`). A month of FC daily sums is one request instead
+of 31; this follows the MARS team's advice (archive and list slots are scarce).
+
+A month whose compute failed can be rerun without fetching again, as long as
+its inputs are kept: `cd $W && sbatch $R/bin/means_calc.sbatch $P $O <levtype>`,
+then `sbatch $R/bin/month_finish.sbatch $P $O`.
+
+### Bookkeeping: how far are we?
+
+```bash
+python3 bin/progress.py --years        # writes $FILLROOT/progress.csv
+```
+
+Joins the census (what MARS lacked when it ran: the baseline) with each
+month's state (`month.status`, else `ledger.csv`). Prints months and fields per
+state (complete, not_started, running, failed, ready, archived), the share of
+producible fields filled, and with `--years` a table per year and origin.
+`progress.csv` has one row per month for sharing or plotting.
+
+`ledger.csv` is now written by both drivers: `run_months.sh` marks a month
+`running`, the finish job `done` or `failed`, `runner_status.sh --verify`
+`verified`. `fill_period.sh` refuses a month someone else has running, and
+`run_months.sh` skips a month that `fill_period.sh` is running.
+
+The census is a snapshot. Rerun `bin/census.sbatch` (MARS `list` only, no tape)
+after every few production batches, then `progress.py` again: that measures
+progress against MARS itself, not only against our own state files.

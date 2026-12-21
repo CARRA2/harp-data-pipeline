@@ -136,6 +136,9 @@ def main() -> int:
     ap.add_argument("--in-place", action="store_true",
                     help="overwrite inputs (keeps a .bak)")
     ap.add_argument("--grib-set", default="grib_set")
+    ap.add_argument("--levtypes", default=None,
+                    help="comma list: only these level types (lets one job per "
+                         "level type run in parallel without touching the others)")
     ap.add_argument("--grib-get", default="grib_get")
     ap.add_argument("--products", type=Path, default=None,
                     help="product matrix TSV; if given, stamp only matrix an "
@@ -151,6 +154,9 @@ def main() -> int:
     files = sorted(args.means_dir.glob(f"mon_mean.an.*.{args.period}.grib2"))
     # never touch fc here, nor the .bak temporaries
     files = [f for f in files if ".fc." not in f.name and not f.name.endswith(".bak")]
+    if args.levtypes:
+        keep = {s.strip() for s in args.levtypes.split(",")}
+        files = [f for f in files if f.name.split(".")[3] in keep]
     if product_params is not None:
         kept = []
         for f in files:
@@ -161,6 +167,9 @@ def main() -> int:
                 print(f"  skip non-product {f.name} (not in matrix)")
         files = kept
     if not files:
+        if args.levtypes:   # e.g. every monthly mean skipped (fewer than 27 days)
+            print(f"no mon_mean.an.*.{args.period}.grib2 for {args.levtypes}: nothing to stamp")
+            return 0
         sys.exit(f"no mon_mean.an.*.{args.period}.grib2 in {args.means_dir}")
 
     print(f"stamping {len(files)} AN monthly means for {args.period} "

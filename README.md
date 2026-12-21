@@ -8,24 +8,27 @@ Branched from `nhx-repair` of `dmidk/carra_means`.
 
 | Product | Stream | State |
 |---------|--------|-------|
-| AN monthly means, all levels | `moda an` | Built and validated (values and headers identical to the archive, surface params tested on 201807) |
-| FC monthly means: 23 accumulated + 4 instantaneous | `moda fc` | Built and validated (26 identical or within rounding on 201807; 147 differs at 2 grid points) |
-| FC daily sums, 23 accumulated | `dame fc` | Built and validated (16 identical, 7 within rounding on 202307). **In production: 199501 filled.** |
-| AN daily means, all levels | `dame an` | Computed internally, not yet stamped/validated/archived |
+| AN monthly means, all levels | `moda an` | Validated (201807 surface; 199501 all level types: identical) |
+| AN daily means, all levels | `dame an` | Validated (199501, all level types: identical) |
+| FC monthly means: 23 accumulated + 4 instantaneous | `moda fc` | Validated (201807, 199501: identical or within rounding; 147 differs at 2 grid points, 260430 by up to 4 packing steps) |
+| FC daily sums, 23 accumulated | `dame fc` | Validated (202307, 199501). **In production: 199501 filled.** |
 | FC daily instantaneous, precipitation type | `dame fc` | Not built |
 | FC min/max (49, 201, 202, 260646, 260647), daily and monthly | both | Not built |
+| `260650` | both | Not built |
 | Wind direction (`260260` sfc, `3031` hl) | both | Excluded: earlier means averaged linearly, wrong near 0/360° |
 | `235244`, `263006` | both | Deferred: archived under another paramId than the source (173, 260649); to confirm with Carlos/Mats |
 | Monthly precipitation type (`260015`) | `moda` | Not filled by decision: a monthly average of a category is not meaningful |
 | CARRA2 | | Not started |
 
+Rules: a daily AN mean needs all 8 analyses (00–21 UTC); a monthly mean (AN
+and FC) needs at least 27 days. Headers keep
+`numberOfMissingInStatisticalProcess = 0`, as in the archive.
+
 Filled so far: **199501 no-ar-cw** (713 daily sums, archived and read back
 identical).
 
-Census (whole record, both origins): 492,190 missing fields can be produced
-now, mostly daily FC sums (about 695 months). These are filled by the
-surface-FC run (runbook section 8); daily AN means, min/max and daily FC
-instantaneous come later.
+Production: `bin/run_months.sh` fills whole months, all products, one pass
+per month (runbook section 8).
 
 ## How it works
 
@@ -115,10 +118,12 @@ existing.
 
 ```
 bin/        fill_period.sh            driver (one month, all groups)
-            run_surface_fc.sh         surface-FC run over many months (lanes, batches)
-            fc_month.sbatch           per month: compute, archive script, cleanup, status
-            worklist.py               months for the surface-FC run, from the census
+            run_months.sh             production: whole months in lanes (fetch, compute, archive script)
+            month_verify.sbatch       per month: field counts after the fetch
+            month_finish.sbatch       per month: archive script, input cleanup, status
+            worklist.py               months with gaps we can fill, from the census
             runner_status.sh          state of each month; --verify, --cleanup
+            run_surface_fc.sh, fc_month.sbatch   superseded surface-FC-only runner
             nhx_submit_ready.sh       nhx: submit ready archive scripts
             census.sbatch, census_summary.py   gap census over the whole record
             means_calc.sbatch         AN means + stamp (SLURM)

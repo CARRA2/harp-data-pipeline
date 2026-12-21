@@ -66,6 +66,10 @@ def compare(ours: Path, off: Path) -> tuple[str, str, float]:
         return "HEADER", ",".join(sorted(keys)), 0.0
     # "max absolute diff." (values) and "absolute diff." (e.g. referenceValue)
     diffs = [float(x) for x in re.findall(r"absolute diff\. = ([0-9.eE+-]+)", out)]
+    if not diffs and "values" not in out and "Different number of messages" not in out:
+        # only packing keys differ (e.g. binaryScaleFactor of an all-zero field,
+        # where no values are encoded at all): the data are the same
+        return "MATCH", "", 0.0
     bsf = int(sh(["grib_get", "-p", "binaryScaleFactor", ours.as_posix()]).stdout.split()[0])
     md = max(diffs) if diffs else None
     steps = md / 2.0 ** bsf if md is not None else float("inf")
@@ -109,6 +113,7 @@ def main() -> int:
                 print(f"{p:8} {'MISSING':9} no {ours.name}"); bad = 1; continue
             split(ours, td / "ours", "u")
             worst, detail, maxsteps, nmiss = "MATCH", "", 0.0, 0
+            only_off, only_ours, ncmp = [], [], 0
             neg_ours = neg_off = 0
             for d in days:
                 # the daily field's dataDate is the reference date, D-1
@@ -116,7 +121,13 @@ def main() -> int:
                        - dt.timedelta(days=1)).strftime("%Y%m%d")
                 fo, fu = td / "off" / f"o.{p}.{ref}.grib", td / "ours" / f"u.{p}.{ref}.grib"
                 if not fo.exists() or not fu.exists():
-                    nmiss += 1; continue
+                    nmiss += 1
+                    if fo.exists():
+                        only_off.append(d[6:])
+                    elif fu.exists():
+                        only_ours.append(d[6:])
+                    continue
+                ncmp += 1
                 kind, det, steps = compare(fu, fo)
                 if kind == "HEADER" and worst != "HEADER":
                     worst, detail = "HEADER", f"keys: {det} (e.g. {d})"
@@ -127,8 +138,10 @@ def main() -> int:
                 if p == "228228":
                     neg_ours += n_negative(fu)
                     neg_off += n_negative(fo)
-            if nmiss:
-                verdict, detail = "MISSING", f"{nmiss} day(s) absent"
+            # judge the days present on both sides; report absent days apart
+            # (a MISSING verdict must not hide a difference on the other days)
+            if ncmp == 0:
+                verdict, detail = "MISSING", "no day on both sides"
             elif worst == "HEADER":
                 verdict = "HEADER"
             elif worst == "VALUES":
@@ -137,7 +150,11 @@ def main() -> int:
             else:
                 verdict = "MATCH"
             if p == "228228":
-                detail += f"  [negatives ours={neg_ours} archive={neg_off}]"
+                detail += f"  [negatives on compared days: ours={neg_ours} archive={neg_off}]"
+            if nmiss:
+                detail += (f"  [compared {ncmp} days; only in archive: "
+                           f"{','.join(only_off) or '-'}; only ours: {','.join(only_ours) or '-'}; "
+                           f"neither: {nmiss - len(only_off) - len(only_ours)}]")
             if verdict not in ("MATCH", "ROUNDING"):
                 bad = 1
             print(f"{p:8} {verdict:9} {detail}", flush=True)

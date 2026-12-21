@@ -36,10 +36,15 @@ for f in FC_ACC_SFC_$PERIOD.grb FC_INSTA_SFC_$PERIOD.grb; do
   [ -s "$WORK/$f" ] || { echo "ERROR: missing input $WORK/$f (run the fetch stage first)" >&2; exit 2; }
 done
 mkdir -p "$WORK/means"
+rm -f "$WORK/means/.done_fc"                       # set again only on success
 
 # local compute from the fetched inputs: no MARS requests
+LOGF="$WORK/fc_means.$PERIOD.log"
 python3 -u "$REPO/means_scr/calc_fc_means.py" --period "$PERIOD" --workdir "$WORK" --daily \
-    || { echo "FC means failed"; exit 1; }
+    2>&1 | tee "$LOGF"
+[ "${PIPESTATUS[0]}" -eq 0 ] || { echo "FC means failed"; exit 1; }
+# monthly means skipped because fewer than 27 days exist are expected, not errors
+nskip=$(sed -n 's/^SKIPPED: //p' "$LOGF" | wc -w)
 
 ACC="228228 235015 260645 174008 260430 260259 235072 146 147 235019 235071 47 260264 176 169 210 177 175 211 178 179 235017 235018"
 n=0; nd=0
@@ -49,6 +54,7 @@ done
 for P in $ACC; do
   [ -s "$WORK/means/day_sum.fc.$P.sfc.$PERIOD.grib2" ] && nd=$((nd+1))
 done
-echo "[$(date -Is)] fc_means: $n/27 FC monthly means, $nd/23 daily-sum files"
-[ "$n" -eq 27 ] && [ "$nd" -eq 23 ] || { echo "ERROR: incomplete FC output"; exit 1; }
+echo "[$(date -Is)] fc_means: $n/27 FC monthly means ($nskip skipped, under 27 days), $nd/23 daily-sum files"
+[ "$((n + nskip))" -eq 27 ] && [ "$nd" -eq 23 ] || { echo "ERROR: incomplete FC output"; exit 1; }
+touch "$WORK/means/.done_fc"        # success marker for the finish job
 echo "[$(date -Is)] fc_means finished rc=0"

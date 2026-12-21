@@ -8,4 +8,8 @@ __pycache__
 *.json
 mars_scr/fetch_*/
 *.grb
-expect_manifest.yml
+expect_manifest.yml*.out
+*.err
+__pycache__/
+*.tgz
+ecsbatch.log*

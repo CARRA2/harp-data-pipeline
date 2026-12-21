@@ -11,8 +11,11 @@
        EXPECT = number of fields in the source file,
      - lists again and reports if the count is not what was archived.
 
-Missing fields we have no product for yet (e.g. daily AN means) are reported,
-not scheduled. Wind direction and deferred params are never scheduled.
+Requests are exact: every request is params x levels x one date, all of them
+missing, so the existence check before archiving can never block a field that
+is really missing (a day with 130 missing at all levels and 131 at one level
+becomes two requests). Missing fields we have no product for yet (min/max,
+daily FC instantaneous) are reported, not scheduled. Wind direction and deferred params are never scheduled.
 
 Usage:
     gen_archive.py --period 199501 --origin no-ar-cw --workdir $WORK \
@@ -22,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import io
 import sys
 from pathlib import Path
 
@@ -52,7 +56,18 @@ def product(item: dict, period: str):
         return "moda_fc_insta", "mon_mean.fc.{param}.sfc." + period + ".grib2", "2100", "3"
     if s == "dame" and t == "fc" and p in ACCUM:
         return "dame_fc_acc", "day_sum.fc.{param}.sfc." + period + ".grib2", "1200", "18"
-    return None          # daily AN, daily FC insta/ptype, min/max: not built yet
+    if s == "dame" and t == "an":
+        return "dame_an", "day_mean.an.{param}.{lev}." + period + ".grib2", "0000", "0"
+    return None          # daily FC insta/ptype, min/max: not built yet
+
+
+def status_of(stream: str, param: str) -> str:
+    """Same rules as find_gaps.summarise."""
+    if param in find_gaps.WIND_DIR:
+        return "excluded (wind direction)"
+    if param in find_gaps.DEFERRED:
+        return "deferred"
+    return find_gaps.NOT_FILLED.get((stream, param), "fill")
 
 
 def ids_in(src: Path) -> set[str]:
@@ -80,84 +95,127 @@ def select(src: Path, want, out_fh) -> int:
     return n
 
 
-def plan(items: list[dict], period: str, origin: str, means: Path,
-         srcdir: Path):
-    """Group missing fields into archive requests and write their sources.
-    Returns (requests, unavailable)."""
-    units: dict[tuple, dict] = {}
+MAX_FIELDS = 3000   # per archive request (a month of model levels is ~22,000)
+
+
+def date_list(dates: list[str]) -> str:
+    """MARS DATE value: d1/TO/dN for a run of consecutive days, else a list."""
+    ds = sorted(dates)
+    if len(ds) > 2:
+        f = "%Y%m%d"
+        d0 = dt.datetime.strptime(ds[0], f)
+        if all(dt.datetime.strptime(d, f) == d0 + dt.timedelta(days=i) for i, d in enumerate(ds)):
+            return f"{ds[0]}/TO/{ds[-1]}"
+    return "/".join(ds)
+
+
+def plan(results: list[dict], period: str, origin: str, means: Path,
+         srcdir: Path, max_fields: int = MAX_FIELDS):
+    """Group the exact missing fields into archive requests and write their
+    sources. results: find_gaps.check_template results. Returns
+    (requests, unavailable)."""
+    # (stream, type, levtype, param) -> {date: {level or None}}
+    miss: dict[tuple, dict[str, set]] = {}
+    for r in results:
+        for x in r["missing"]:
+            k = (r["stream"], r["type"], r["levtype"], x["param"])
+            for d in x["dates"]:
+                miss.setdefault(k, {}).setdefault(d, set()).add(x["level"])
+
+    units: dict[tuple, list] = {}
     unavailable = []
-    for it in items:
-        if it["status"] != "fill":
+    for (stream, typ, lev, param), bydate in sorted(miss.items()):
+        it = {"stream": stream, "type": typ, "levtype": lev, "param": param}
+        if status_of(stream, param) != "fill":
             continue
         pr = product(it, period)
         if pr is None:
             unavailable.append((it, "no product built yet"))
             continue
-        fam, pat, time, step = pr
-        f = means / pat.format(param=it["param"], lev=it["levtype"])
+        _, pat, time, step = pr
+        f = means / pat.format(param=param, lev=lev)
         if not f.exists():
             unavailable.append((it, f"not computed ({f.name})"))
             continue
-        dates = it["dates"] if it["stream"] == "dame" else [f"{period}01"]
-        for d in dates:
-            key = (it["stream"], it["type"], it["levtype"], d, time, step)
-            u = units.setdefault(key, {"parts": [], "params": [], "levels": set()})
-            u["parts"].append((f, it["param"], it["levels"], d))
-            u["params"].append(it["param"])
-            if it["levels"]:
-                u["levels"].update(it["levels"])
+        for d, lvs in bydate.items():
+            levels = tuple(sorted((x for x in lvs if x is not None), key=int))
+            units.setdefault((stream, typ, lev, d, time, step, levels), []).append((f, param))
 
-    reqs = []
-    srcdir.mkdir(parents=True, exist_ok=True)
-    for (stream, typ, lev, d, time, step), u in sorted(units.items()):
-        src = srcdir / f"{stream}_{typ}_{lev}_{d}_{time}.grib2"
-        n = 0
+    # 1. per date: the exact block of fields we have (params x levels, all missing)
+    blocks: dict[tuple, list] = {}       # (.., levels, params) -> [(date, bytes)]
+    for (stream, typ, lev, d, time, step, levels), parts in sorted(units.items()):
+        lvset = {int(x) for x in levels} or None
+        exp = len(levels) or 1                 # fields per param in this request
+        if stream == "dame" and typ == "fc" and time == "1200":
+            # daily fc sums carry their reference date, D-1
+            dsel = int((dt.datetime.strptime(d, "%Y%m%d")
+                        - dt.timedelta(days=1)).strftime("%Y%m%d"))
+        elif stream == "dame":
+            dsel = int(d)
+        else:
+            dsel = None                        # monthly files hold one month
+        buf = io.BytesIO()
         params_in: list[str] = []
-        levels_in: set[str] = set()
-        with src.open("wb") as fo:
-            for f, param, levels, day in u["parts"]:
-                lvset = {int(x) for x in levels} if levels else None
-                # daily fields carry their reference date (D-1) for fc sums
-                if stream == "dame" and typ == "fc" and time == "1200":
-                    ref = (dt.datetime.strptime(day, "%Y%m%d")
-                           - dt.timedelta(days=1)).strftime("%Y%m%d")
-                    dsel = int(ref)
-                else:
-                    dsel = None
-
-                def want(g, param=param, lvset=lvset, dsel=dsel):
-                    if str(codes_get(g, "paramId")) != param:
-                        return False
-                    if lvset is not None and codes_get(g, "level") not in lvset:
-                        return False
-                    if dsel is not None and codes_get(g, "dataDate") != dsel:
-                        return False
-                    return True
-                got = select(f, want, fo)
-                exp = len(lvset) if lvset else 1
-                if got == 0:            # e.g. a day whose source data was missing
-                    other = ids_in(f) - {param}
-                    why = (f"{f.name} encodes paramId {'/'.join(sorted(other))}, "
-                           f"not {param}: NOT archived, check eccodes version"
-                           if other and param not in ids_in(f)
-                           else f"not computed for {day}")
-                    unavailable.append(({"stream": stream, "type": typ,
-                                         "levtype": lev, "param": param}, why))
-                    continue
-                if got != exp:
-                    raise SystemExit(f"{f.name}: expected {exp} field(s) for "
-                                     f"{param} {day}, found {got}")
-                n += got
-                params_in.append(param)
-                if levels:
-                    levels_in.update(levels)
-        if n == 0:
-            src.unlink(missing_ok=True)
+        for f, param in parts:
+            def want(g, param=param, lvset=lvset, dsel=dsel):
+                if str(codes_get(g, "paramId")) != param:
+                    return False
+                if lvset is not None and codes_get(g, "level") not in lvset:
+                    return False
+                if dsel is not None and codes_get(g, "dataDate") != dsel:
+                    return False
+                return True
+            one = io.BytesIO()
+            got = select(f, want, one)
+            if got == 0:
+                other = ids_in(f) - {param}
+                why = (f"{f.name} encodes paramId {'/'.join(sorted(other))}, "
+                       f"not {param}: NOT archived, check eccodes version"
+                       if other and param not in ids_in(f)
+                       else f"not computed for {d}")
+                unavailable.append(({"stream": stream, "type": typ,
+                                     "levtype": lev, "param": param}, why))
+                continue
+            if got != exp:      # keep every request a full params x levels block
+                unavailable.append(({"stream": stream, "type": typ, "levtype": lev,
+                                     "param": param},
+                                    f"only {got} of {exp} levels computed for {d}"))
+                continue
+            buf.write(one.getvalue())
+            params_in.append(param)
+        if not params_in:
             continue
-        src.chmod(0o640)
-        reqs.append({"stream": stream, "type": typ, "levtype": lev, "date": d,
-                     "time": time, "step": step, "params": sorted(set(params_in), key=int),
-                     "levels": sorted(levels_in, key=int), "source": src, "expect": n})
+        key = (stream, typ, lev, time, step, levels, tuple(sorted(params_in, key=int)))
+        blocks.setdefault(key, []).append((d, buf.getvalue()))
+
+    # 2. days with the same block form one hypercube (params x levels x dates):
+    #    one archive request for all of them, split only to stay under max_fields
+    #    (MARS team: few, larger requests; ARCHIVE and LIST slots are scarce)
+    reqs = []
+    if srcdir is not None:                 # None: --check, plan only, write nothing
+        srcdir.mkdir(parents=True, exist_ok=True)
+    seq: dict[tuple, int] = {}
+    for (stream, typ, lev, time, step, levels, params), days in sorted(blocks.items()):
+        per_day = len(params) * (len(levels) or 1)
+        chunk = max(1, max_fields // per_day)
+        days = sorted(days)
+        for i in range(0, len(days), chunk):
+            part = days[i:i + chunk]
+            dates = [d for d, _ in part]
+            base = (stream, typ, lev, time)
+            seq[base] = seq.get(base, 0) + 1
+            src = None
+            if srcdir is not None:
+                src = srcdir / f"{stream}_{typ}_{lev}_{time}_{seq[base]:02d}_{dates[0]}.grib2"
+                with src.open("wb") as fo:
+                    for _, data in part:
+                        fo.write(data)
+                src.chmod(0o640)
+            reqs.append({"stream": stream, "type": typ, "levtype": lev,
+                         "date": date_list(dates), "ndates": len(dates),
+                         "time": time, "step": step, "params": list(params),
+                         "levels": list(levels), "source": src,
+                         "expect": per_day * len(dates)})
     return reqs, unavailable
 
 
@@ -186,7 +244,7 @@ def script(reqs, period, origin) -> str:
     out = [
         "#!/usr/bin/env bash",
         f"#SBATCH --job-name=carra_archive_{period}",
-        "#SBATCH --time=04:00:00",
+        "#SBATCH --time=12:00:00",
         "#SBATCH --output=%x.%j.out",
         "#SBATCH --error=%x.%j.out",
         f"# GENERATED by gen_archive.py for {period} {origin}. RUN AS nhx.",
@@ -242,14 +300,25 @@ def main() -> int:
     ap.add_argument("--origin", required=True)
     ap.add_argument("--workdir", type=Path, required=True)
     ap.add_argument("--templates", type=Path, required=True)
+    ap.add_argument("--max-fields", type=int, default=MAX_FIELDS,
+                    help=f"most fields per archive request (default {MAX_FIELDS})")
+    ap.add_argument("--check", action="store_true",
+                    help="only count what would be archived (writes nothing): 0 "
+                         "means every field we computed is in MARS")
     a = ap.parse_args()
 
     tmpls = sorted(a.templates.glob("mars_request_*"))
     results = [find_gaps.check_template(t, a.period, a.origin) for t in tmpls]
-    items = find_gaps.summarise(results)
     work = a.workdir.resolve()
-    reqs, unavailable = plan(items, a.period, a.origin, work / "means",
-                             work / "archive_src")
+    if not a.check:      # sources of an earlier run of this month: start clean
+        for f in (work / "archive_src").glob("*.grib2"):
+            f.unlink()
+    reqs, unavailable = plan(results, a.period, a.origin, work / "means",
+                             None if a.check else work / "archive_src", a.max_fields)
+    if a.check:
+        print(f"{len(reqs)} archive requests, {sum(r['expect'] for r in reqs)} fields "
+              f"still to archive (check only)")
+        return 0
 
     path = work / f"archive_{a.period}_{a.origin}_as_nhx.sh"
     if reqs:

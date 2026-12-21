@@ -89,8 +89,15 @@ SBATCH = (
 )
 
 
+FIRST_DATE = "19900901"   # first day of the CARRA1 record: nothing exists before it
+
+
 def day_before(d: str) -> str:
-    return (dt.datetime.strptime(d, "%Y%m%d") - dt.timedelta(days=1)).strftime("%Y%m%d")
+    """The day before d, but never before the start of the record: for the
+    first month (199009) the FC inputs start on its first day, and day 1's
+    daily FC products cannot be computed."""
+    prev = (dt.datetime.strptime(d, "%Y%m%d") - dt.timedelta(days=1)).strftime("%Y%m%d")
+    return max(prev, FIRST_DATE)
 
 
 def n_dates(d1: str, d2: str) -> int:
@@ -184,7 +191,7 @@ def load_cycle(cfg_path: Path, cycle_time: str = "cy00") -> dict:
 # ---------------------------------------------------------------------------
 
 def stage_script(gid: int, levtypes: list[str], d1: str, d2: str,
-                 origin: str) -> str:
+                 origin: str, types: str = "AN/FC") -> str:
     job = f"mars_stage_{gid}"
     body = SBATCH.format(job=job, time="12:00:00") + "mars << EOF\n"
     # SOL has a small fixed levelist; keep LEVELIST=ALL for others.
@@ -200,7 +207,7 @@ def stage_script(gid: int, levtypes: list[str], d1: str, d2: str,
         "    EXPVER     = prod,\n"
         "    CLASS      = RR,\n"
         f"    LEVTYPE    = {'/'.join(lt.upper() for lt in levtypes)},\n"
-        "    TYPE       = AN/FC,\n"
+        f"    TYPE       = {types},\n"
         "    STREAM     = OPER\n"
         "EOF\n"
     )
@@ -311,15 +318,45 @@ def _selected(specs):
             yield key, kw
 
 
+RETRIEVE_HELPER = r'''
+# Each block is its own MARS call. MARS fails a retrieve that finds fewer fields
+# than requested ("Expected N, got M"), and would then skip the blocks after it.
+# Source fields missing in MARS are a fact of the record, not an error here: a
+# block that got SOME fields is recorded as PARTIAL and the job goes on; the
+# verify job counts the fields and the 8-analyses / 27-day rules handle gaps.
+# Any other MARS error, or no fields at all, fails the job.
+partial=0; fail=0
+ret() {  # ret NAME  (request on stdin)
+  local log; log=$(mktemp)
+  mars 2>&1 | tee "$log"; local rc=${PIPESTATUS[0]}
+  if [ "$rc" -ne 0 ]; then
+    local all ok
+    all=$(grep -c 'ERROR' "$log")
+    ok=$(grep -cE 'ERROR.*(Last error is -43|Expected [0-9]+, got [0-9]+|Request failed|Some errors reported)' "$log")
+    if grep -qE 'Expected [0-9]+, got [1-9]' "$log" && [ "$all" -eq "$ok" ]; then
+      echo "RETRIEVE PARTIAL $1: $(grep -oE 'Expected [0-9]+, got [0-9]+' "$log" | tail -1)"
+      partial=1
+    else
+      echo "RETRIEVE FAILED $1 (rc=$rc)"; fail=1
+    fi
+  else
+    echo "RETRIEVE OK $1"
+  fi
+  rm -f "$log"
+}
+'''
+
+
 def retrieve_script(gid, levtypes, cyc, d1, d2, origin, period):
-    """One retrieve .sh: all blocks in a single `mars << EOF`."""
-    body = SBATCH.format(job=f"mars_ret_{gid}", time="08:00:00") + "mars << EOF\n"
+    """One retrieve .sh: one MARS call per block (see RETRIEVE_HELPER)."""
+    body = (SBATCH.format(job=f"mars_ret_{gid}", time="08:00:00")
+            + "set -uo pipefail\n" + RETRIEVE_HELPER)
     expects: dict[str, dict] = {}
     for key, kw in _selected(_block_specs(levtypes, cyc, period)):
         txt, exp = _retrieve_block(d1=d1, d2=d2, origin=origin, **kw)
-        body += txt
+        body += f"\nret {key} << EOF{txt}EOF\n"
         expects[key] = exp
-    body += "EOF\n"
+    body += '\n[ "$fail" -eq 0 ] || exit 1\nexit 0\n'
     return body, expects
 
 
@@ -351,7 +388,10 @@ def main() -> int:
                          "recommended.")
     ap.add_argument("--only-blocks", default=None,
                     help="comma list of retrieve blocks to keep, e.g. "
-                         "fc_sfc_acc,fc_sfc_insta (stages stay broad)")
+                         "an_sfc,fc_sfc_acc,fc_sfc_insta. Groups without a kept "
+                         "block get no scripts; a group's stage covers only the "
+                         "level types and types (AN/FC) of its kept blocks, but "
+                         "stays broad in dates, params and levels")
     ap.add_argument("--cost", action="store_true",
                     help="also write cost1-3.sh: cheap `list, output=cost` "
                          "prechecks (no tape, no data) to validate requests and "
@@ -379,9 +419,23 @@ def main() -> int:
 
     all_expects = {}
     for gid, levtypes in GROUPS:
-        # the sfc group also stages the day before (FC inputs need it)
-        sd1 = day_before(d1) if "sfc" in levtypes else d1
-        st = stage_script(gid, levtypes, sd1, d2, args.origin)
+        types = "AN/FC"
+        if ONLY_BLOCKS is not None:
+            keys = [k for k, _ in _selected(_block_specs(levtypes, cyc, args.period))]
+            for f in ("stage", "retrieve", "cost"):       # no stale scripts of a skipped group
+                (args.outdir / f"{f}{gid}.sh").unlink(missing_ok=True)
+            if not keys:
+                continue
+            an_levs = [k[3:] for k in keys if k.startswith("an_")]
+            has_fc = any(k.startswith("fc_") for k in keys)
+            levtypes_stage = [lt for lt in levtypes if lt in an_levs or (has_fc and lt == "sfc")]
+            types = "/".join(t_ for t_, on in (("AN", bool(an_levs)), ("FC", has_fc)) if on)
+        else:
+            levtypes_stage = levtypes
+            has_fc = "sfc" in levtypes
+        # FC inputs need the day before the month
+        sd1 = day_before(d1) if has_fc else d1
+        st = stage_script(gid, levtypes_stage, sd1, d2, args.origin, types)
         (args.outdir / f"stage{gid}.sh").write_text(st)
         rt, exps = retrieve_script(gid, levtypes, cyc, d1, d2,
                                    args.origin, args.period)

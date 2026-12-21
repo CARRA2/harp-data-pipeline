@@ -158,12 +158,30 @@ stage_fetch() {
 }
 
 verify_fetch() {
-  local got exp
-  got=$(grep -h "number_of_fields" "$WORK"/mars_ret_*.out 2>/dev/null \
-        | grep -oE "[0-9]+" | paste -sd+ | bc 2>/dev/null)
-  exp=$(python3 -c "import yaml;print(yaml.safe_load(open('$WORK/expect_manifest.yml'))['total_expect'])" 2>/dev/null)
-  log "  retrieved total=${got:-?}  manifest expect=${exp:-?}"
-  [ -n "$got" ] && [ -n "$exp" ] && [ "$got" = "$exp" ]
+  # Count the fields actually in each retrieve target (grib_count) and compare
+  # with the manifest, block by block. Logs are not used: old runs leave
+  # mars_ret_*.out files behind and the retrieve log has no stable count line.
+  python3 - "$WORK" >>"$LOG" 2>&1 <<'PY'
+import subprocess, sys, yaml
+from pathlib import Path
+w = Path(sys.argv[1])
+m = yaml.safe_load((w / "expect_manifest.yml").read_text())
+bad = 0
+tot_got = tot_exp = 0
+for name, b in sorted(m["blocks"].items()):
+    f = w / b["target"]
+    got = 0
+    if f.exists() and f.stat().st_size:
+        r = subprocess.run(["grib_count", str(f)], capture_output=True, text=True)
+        got = int(r.stdout.split()[0]) if r.returncode == 0 and r.stdout.strip() else -1
+    exp = int(b["expect"])
+    flag = "OK" if got == exp else ("MISSING FILE" if got == 0 else "MISMATCH")
+    bad |= got != exp
+    tot_got += max(got, 0); tot_exp += exp
+    print(f"  {name:14s} {b['target']:24s} got {got:7d}  expect {exp:7d}  {flag}")
+print(f"  retrieved total={tot_got}  manifest expect={tot_exp}")
+sys.exit(1 if bad else 0)
+PY
 }
 
 # --- means: compute AN monthly means, then stamp template-8 headers --------

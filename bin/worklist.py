@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Months whose gaps the surface-FC run can fill, from the census.
+"""Months with gaps that the production run can fill, from the census.
 
     worklist.py CENSUSDIR [--origin no-ar-cw] [--first YYYYMM] [--last YYYYMM]
-                [--out worklist.txt]
+                [--interleave] [--out worklist.txt]
 
-A month qualifies if it has missing fields we can produce from one surface
-fetch: daily FC sums, monthly FC sums, monthly FC instantaneous means.
-Output lines: "<origin> <period> <fields>", chronological per origin.
+A month qualifies if it lacks any field we produce: daily and monthly AN means
+(all level types), daily and monthly FC sums, monthly FC instantaneous means.
+Products not built yet (min/max, daily FC instantaneous, precipitation type,
+260650) and excluded/deferred params do not count.
+Output lines: "<origin> <period> <fields>", chronological per origin (all of
+no-ar-ce, then no-ar-cw); --interleave orders by month, both origins together.
+<fields> is an upper bound (the census merges levels and dates per param).
 """
 from __future__ import annotations
 
@@ -20,12 +24,18 @@ ACCUM = {"228228", "235015", "260645", "174008", "260430", "260259", "235072",
          "146", "147", "235019", "235071", "47", "260264", "176", "169", "210",
          "177", "175", "211", "178", "179", "235017", "235018"}
 INSTA = {"78", "79", "260648", "260509"}
+NOT_BUILT_AN = {"260650"}
 
 
-def surface_fc(i: dict) -> bool:
-    if i["status"] != "fill" or i["type"] != "fc" or i["levtype"] != "sfc":
+def producible(i: dict) -> bool:
+    """Same products as gen_archive.product()."""
+    if i["status"] != "fill":
         return False
-    return i["param"] in ACCUM or (i["stream"] == "moda" and i["param"] in INSTA)
+    if i["type"] == "an":
+        return i["param"] not in NOT_BUILT_AN
+    if i["type"] == "fc" and i["levtype"] == "sfc":
+        return i["param"] in ACCUM or (i["stream"] == "moda" and i["param"] in INSTA)
+    return False
 
 
 def main() -> int:
@@ -34,6 +44,7 @@ def main() -> int:
     ap.add_argument("--origin", default=None)
     ap.add_argument("--first", default="000000")
     ap.add_argument("--last", default="999999")
+    ap.add_argument("--interleave", action="store_true")
     ap.add_argument("--out", type=Path, default=None)
     a = ap.parse_args()
     lines = []
@@ -43,13 +54,17 @@ def main() -> int:
             continue
         if not (a.first <= r["period"] <= a.last):
             continue
-        n = sum(len(i["dates"]) for i in r["missing"] if surface_fc(i))
+        n = sum(len(i["dates"]) * max(1, len(i["levels"] or []))
+                for i in r["missing"] if producible(i))
         if n:
             lines.append((r["origin"], r["period"], n))
-    lines.sort()
+    lines.sort(key=(lambda x: (x[1], x[0])) if a.interleave else (lambda x: (x[0], x[1])))
     text = "".join(f"{o} {p} {n}\n" for o, p, n in lines)
-    (a.out.write_text(text) if a.out else sys.stdout.write(text))
-    print(f"{len(lines)} months, {sum(n for *_, n in lines)} fields", file=sys.stderr)
+    if a.out:
+        a.out.write_text(text)
+    else:
+        sys.stdout.write(text)
+    print(f"{len(lines)} months, up to {sum(n for *_, n in lines)} fields", file=sys.stderr)
     return 0
 
 

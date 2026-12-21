@@ -32,7 +32,7 @@ def product(i: dict) -> tuple[str, bool]:
     s, t, p, lev = i["stream"], i["type"], i["param"], i["levtype"]
     period = "monthly" if s == "moda" else "daily"
     if t == "an":
-        return f"{period} AN {lev}", s == "moda" and p != "260650"
+        return f"{period} AN {lev}", p != "260650"
     if p in ACCUM:
         return f"{period} FC accumulated", True
     if p in INSTA:
