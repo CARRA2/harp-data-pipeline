@@ -37,7 +37,7 @@ londim=domain[origin]["Nx"]
 print(f"lat and lon dimensions {latdim}, {londim}")
 nhours=8
 # packing all values here (8 hours, latdim*londim)
-values = np.zeros([nhours, latdim*londim], dtype=np.float32)
+values = np.full([nhours, latdim*londim], fill_value=np.nan, dtype=np.float32)
 i=0
 while True:
     msg = ecc.codes_grib_new_from_file(gfile)
@@ -51,12 +51,15 @@ while True:
         values[i,:] = ecc.codes_get_values(msg)
         i+=1
 gfile.close()
+if i != 8:
+    print(f"ERROR: Missing inputs for daily min/max for param={param_code}!")
+    sys.exit(1)
 if param_code in max_params:
     print(f"Calculating the maximum daily value for {param_code}")
-    month_value = np.max(values, axis=0)
+    month_value = np.nanmax(values, axis=0)
 else:
     print(f"Calculating the minimum daily value for {param_code}")
-    month_value = np.min(values, axis=0)
+    month_value = np.nanmin(values, axis=0)
 
 #clone one message, replace values later and keep everything else the same
 gfile = open(infile)
