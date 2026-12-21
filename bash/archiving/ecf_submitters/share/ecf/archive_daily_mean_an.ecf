@@ -1,0 +1,15 @@
+%include <%SUB_H%>
+%include <head.h>
+
+ORIGIN=%ECFPROJ_STREAM%
+MEANS_SCR=%MEANS_SCR%
+CARRA_PERIOD=%CARRA_PERIOD%
+cd "${MEANS_SCR}/../../archive_submitters/daily_mean_an"
+./archive_daily_mean_an.sh "$CARRA_PERIOD" "$ORIGIN" \
+  --data-dir "%MEANS_OUTPUT:__unset__%" --means-tools-dir "%MEANS_TOOLS_DIR:__unset__%" \
+  --dbase "%DBASE:marser%" --expver "%CARRA_MARS_EXPVER:prod%" \
+  --levels "%CARRA_SELECTED_LEVELS%" --params-sfc "%CARRA_PIPE_AN_SFC:__unset__%" \
+  --params-hl "%CARRA_PIPE_AN_HL:__unset__%" --params-ml "%CARRA_PIPE_AN_ML:__unset__%" \
+  --params-pl "%CARRA_PIPE_AN_PL:__unset__%" --merge-daily-params || exit 1
+
+%include <tail.h>

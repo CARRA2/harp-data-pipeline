@@ -362,6 +362,67 @@ mars() {
             self.assertNotIn("param=228029", requests)
             self.assertTrue((root / "output/no-ar-pa/2020/01/daily_minmax_no-ar-pa_fc_sfc_20200101.grib2").is_file())
 
+    def test_daily_analysis_archive_merges_parameter_files(self):
+        for missing in (False, True):
+            with self.subTest(missing=missing), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                tools = root / "tools"
+                tools.mkdir()
+                (tools / "utils.sh").write_text("""
+substring() { echo "${1:$(($2 - 1)):$(($3 - $2 + 1))}"; }
+maxday_month() { MAXDAY=01; }
+grib_ls() { if [ "$2" = param ]; then cat "$3"; else echo 0; fi; }
+grib_count() { echo 1; }
+grib_filter() {
+    if [ "$1" = -o ]; then cp "$4" "$2"
+    else
+        cp "$2" "$TEST_ROOT/merged-captured"
+        target=$(sed -n 's/.*write "\\(.*\\)";/\\1/p' "$1")
+        echo extracted > "$target"
+    fi
+}
+mars() { cat >> "$MARS_LOG"; }
+""", encoding="utf-8")
+                startup = root / "startup.sh"
+                startup.write_text("module() { :; }\n", encoding="utf-8")
+                data = root / "data/no-ar-pa/2020/01"
+                (data / "HL").mkdir(parents=True)
+                (data / "daily_mean_no-ar-pa_an_hl_20200101.grib2").write_text("stale\n")
+                (data / "HL/daily_mean_no-ar-pa_an_hl_20200101_130.grib2").write_text("130\n")
+                if not missing:
+                    (data / "HL/daily_mean_no-ar-pa_an_hl_20200101_131.grib2").write_text("131\n")
+                template = (BIN.parent / "share/ecf/archive_daily_mean_an.ecf").read_text(encoding="utf-8")
+                invocation = "ORIGIN=" + template.split("ORIGIN=", 1)[1].split("%include <tail.h>", 1)[0]
+                substitutions = {
+                    "ECFPROJ_STREAM": "no-ar-pa", "MEANS_SCR": str(BIN), "CARRA_PERIOD": "202001",
+                    "MEANS_OUTPUT:__unset__": str(root / "data"), "MEANS_TOOLS_DIR:__unset__": str(tools),
+                    "DBASE:marser": "marsscratch", "CARRA_MARS_EXPVER:prod": "0002",
+                    "CARRA_SELECTED_LEVELS": "hl", "CARRA_PIPE_AN_HL:__unset__": "130/131",
+                    "CARRA_PIPE_AN_ML:__unset__": "130", "CARRA_PIPE_AN_PL:__unset__": "130",
+                    "CARRA_PIPE_AN_SFC:__unset__": "167",
+                }
+                for name, value in substitutions.items():
+                    invocation = invocation.replace(f"%{name}%", value)
+                invocation = invocation.replace(
+                    'cd "${MEANS_SCR}/../../archive_submitters/daily_mean_an"', 'cd "$TEST_ROOT"',
+                ).replace(
+                    "./archive_daily_mean_an.sh", f'bash "{ARCHIVE / "daily_mean_an/archive_daily_mean_an.sh"}"',
+                )
+                env = os.environ.copy()
+                env.update({
+                    "TEST_ROOT": tmp, "BASH_ENV": str(startup), "MARS_LOG": str(root / "mars.log"),
+                })
+                result = subprocess.run(
+                    ["bash", "-u", "-c", invocation], cwd=root, env=env, capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, 1 if missing else 0, result.stderr)
+                if missing:
+                    self.assertIn("Missing daily mean parameter file", result.stderr)
+                    self.assertFalse((root / "mars.log").exists())
+                else:
+                    self.assertEqual((root / "merged-captured").read_text(), "130\n131\n")
+                    self.assertIn("PARAM      = 130/131,", (root / "mars.log").read_text())
+
     def test_daily_analysis_archive_explicit_settings_and_mars_failure(self):
         from submit_ecf import build_argument_parser, resolve_settings
 

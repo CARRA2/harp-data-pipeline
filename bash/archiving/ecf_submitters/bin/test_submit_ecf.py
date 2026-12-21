@@ -15,6 +15,7 @@ class Node:
         self.children = {}
         self.trigger = None
         self.inlimits = []
+        self.defstatus = None
 
     def add_suite(self, name):
         return self.add_family(name)
@@ -38,11 +39,16 @@ class Node:
     def add_trigger(self, value):
         self.trigger = value
 
+    def add_defstatus(self, value):
+        self.defstatus = value
+
     def save_as_defs(self, path):
         Path(path).write_text("definition", encoding="utf-8")
 
 
-FAKE_EC = SimpleNamespace(Defs=lambda: Node("defs"), InLimit=lambda *args: args)
+FAKE_EC = SimpleNamespace(
+    Defs=lambda: Node("defs"), InLimit=lambda *args: args, DState=SimpleNamespace(suspended="suspended"),
+)
 
 
 @pytest.fixture(autouse=True)
@@ -74,13 +80,15 @@ def test_reference_selection_and_periods():
         assert family.variables["CARRA_PERIOD"] == period
         assert family.inlimits == [("period_batches", "", 1, True, False)]
         stream = family.children["pan_arctic"]
-        assert set(stream.children) == {
-            "daily_mean_an_insta_sfc", "monthly_means_an_insta_SFC", "archive_selected",
-        }
-        assert stream.children["monthly_means_an_insta_SFC"].trigger == "daily_mean_an_insta_sfc == complete"
-        assert stream.children["archive_selected"].trigger == (
-            "((monthly_means_an_insta_SFC == complete) and (daily_mean_an_insta_sfc == complete))"
+        assert set(stream.children) == {"daily", "monthly", "archive"}
+        assert set(stream.children["daily"].children) == {"daily_mean_an_insta_sfc"}
+        assert set(stream.children["monthly"].children) == {"monthly_means_an_insta_SFC"}
+        assert stream.children["monthly"].children["monthly_means_an_insta_SFC"].trigger == (
+            "../daily/daily_mean_an_insta_sfc == complete"
         )
+        archive = stream.children["archive"].children
+        assert archive["archive_daily_mean_an"].trigger == "(../daily/daily_mean_an_insta_sfc == complete)"
+        assert archive["archive_monthly_mean_an"].trigger == "(../monthly/monthly_means_an_insta_SFC == complete)"
 
 
 def test_all_selects_supported_tasks():
@@ -91,15 +99,37 @@ def test_all_selects_supported_tasks():
         "daily-sums", "monthly-sums", "daily-means-analysis", "daily-means-forecast",
         "monthly-means-analysis", "daily-minmax", "monthly-minmax",
     }
-    assert set(stream.children) == {
+    assert set(stream.children) == {"daily", "monthly", "archive"}
+    assert set(stream.children["daily"].children) == {
         "daily_mean_an_insta_hl", "daily_mean_an_insta_pl",
         "daily_mean_an_insta_sfc", "daily_mean_an_insta_ml",
-        "monthly_means_an_insta_HL", "monthly_means_an_insta_PL",
-        "monthly_means_an_insta_SFC", "monthly_means_an_insta_ML",
-        "daily_mean_fc_sfc", "daily_minmax_fc_sfc", "monthly_minmax",
-        "monthly_means_of_daily_sums", "archive_selected",
+        "daily_mean_fc_sfc", "daily_minmax_fc_sfc",
         *(f"daily_sum_fc_sfc_batch{i}" for i in range(1, batch_count + 1)),
     }
+    assert set(stream.children["monthly"].children) == {
+        "monthly_means_an_insta_HL", "monthly_means_an_insta_PL",
+        "monthly_means_an_insta_SFC", "monthly_means_an_insta_ML",
+        "monthly_minmax", "monthly_means_of_daily_sums",
+    }
+    archive = stream.children["archive"].children
+    assert set(archive) == {
+        "archive_daily_mean_an", "archive_daily_mean_fc", "archive_daily_minmax_fc",
+        "archive_daily_sums_fc", "archive_monthly_mean_an", "archive_monthly_minmax_fc",
+        "archive_monthly_daysum_fc",
+    }
+    assert archive["archive_daily_mean_fc"].trigger == "(../daily/daily_mean_fc_sfc == complete)"
+    assert archive["archive_daily_minmax_fc"].trigger == "(../daily/daily_minmax_fc_sfc == complete)"
+    assert archive["archive_monthly_minmax_fc"].trigger == "(../monthly/monthly_minmax == complete)"
+    assert archive["archive_monthly_daysum_fc"].trigger == "(../monthly/monthly_means_of_daily_sums == complete)"
+    assert archive["archive_daily_mean_an"].trigger == " and ".join(
+        f"(../daily/daily_mean_an_insta_{level} == complete)" for level in ("hl", "pl", "sfc", "ml")
+    )
+    assert archive["archive_monthly_mean_an"].trigger == " and ".join(
+        f"(../monthly/monthly_means_an_insta_{level} == complete)" for level in ("HL", "PL", "SFC", "ML")
+    )
+    assert archive["archive_daily_sums_fc"].trigger == " and ".join(
+        f"(../daily/daily_sum_fc_sfc_batch{i} == complete)" for i in range(1, batch_count + 1)
+    )
     assert batch_count > 0
 
 
@@ -120,6 +150,7 @@ def test_selected_definition_with_ecflow(monkeypatch, tmp_path):
         "--max-period-batches", "2", "--dbase", "marsscratch", "--expver", "0002",
     )
     defs, _ = submit_ecf.build_suite(config, ec)
+    assert not defs.check()
     output = tmp_path / "suite.def"
     defs.save_as_defs(str(output))
     lines = [line.strip() for line in output.read_text(encoding="utf-8").splitlines()]
@@ -133,8 +164,15 @@ def test_selected_definition_with_ecflow(monkeypatch, tmp_path):
     assert lines.count("family pan_arctic") == 12
     assert lines.count("task daily_mean_an_insta_sfc") == 12
     assert lines.count("task monthly_means_an_insta_SFC") == 12
-    assert lines.count("trigger daily_mean_an_insta_sfc == complete") == 12
-    assert lines.count("task archive_selected") == 12
+    assert lines.count("trigger ../daily/daily_mean_an_insta_sfc == complete") == 12
+    assert lines.count("task archive_daily_mean_an") == 12
+    assert lines.count("task archive_monthly_mean_an") == 12
+
+
+def test_all_triggers_with_ecflow():
+    ec = pytest.importorskip("ecflow")
+    defs, _ = submit_ecf.build_suite(settings("-p", "202001", "--all"), ec)
+    assert not defs.check()
 
 
 def test_monthly_only_and_batches():
@@ -144,15 +182,28 @@ def test_monthly_only_and_batches():
     stream = suite.children["201912"].children["pan_arctic"]
     assert batches == 3
     assert suite.variables["CARRA_PAR_FC_ACC_batch2"] == "146"
-    assert stream.children["monthly_means_of_daily_sums"].trigger == (
-        "((daily_sum_fc_sfc_batch1 == complete) and (daily_sum_fc_sfc_batch2 == complete)"
-        " and (daily_sum_fc_sfc_batch3 == complete))"
+    assert stream.children["monthly"].children["monthly_means_of_daily_sums"].trigger == (
+        "((../daily/daily_sum_fc_sfc_batch1 == complete) and (../daily/daily_sum_fc_sfc_batch2 == complete)"
+        " and (../daily/daily_sum_fc_sfc_batch3 == complete))"
     )
     config = settings("-p", "202001", "--monthly-means-an", "--params-sfc", "167")
     defs, _ = submit_ecf.build_suite(config, FAKE_EC)
     stream = defs.children["carra2_selected_202001"].children["202001"].children["pan_arctic"]
-    assert "daily_mean_an_insta_sfc" not in stream.children
-    assert stream.children["monthly_means_an_insta_SFC"].trigger is None
+    assert "daily" not in stream.children
+    assert stream.children["monthly"].children["monthly_means_an_insta_SFC"].trigger is None
+    assert stream.children["archive"].children["archive_monthly_mean_an"].trigger == (
+        "(../monthly/monthly_means_an_insta_SFC == complete)"
+    )
+
+
+def test_daily_only_creates_archive_tasks():
+    config = settings("-p", "202001", "--daily-means-an", "--params-hl", "130")
+    defs, _ = submit_ecf.build_suite(config, FAKE_EC)
+    stream = defs.children["carra2_selected_202001"].children["202001"].children["pan_arctic"]
+    assert set(stream.children) == {"daily", "archive"}
+    assert stream.children["archive"].children["archive_daily_mean_an"].trigger == (
+        "(../daily/daily_mean_an_insta_hl == complete)"
+    )
 
 
 @pytest.mark.parametrize("arguments", [
@@ -193,7 +244,7 @@ def test_sol_parameter_override_is_passed_without_selecting_sol_task():
     suite = defs.children["carra2_selected_202001"]
     stream = suite.children["202001"].children["pan_arctic"]
     assert suite.variables["CARRA_PIPE_AN_SOL"] == "260644"
-    assert "daily_mean_an_sol" not in stream.children
+    assert "daily_mean_an_sol" not in stream.children["daily"].children
 
 
 def test_sfc_output_directory_is_resolved_at_submission(monkeypatch, tmp_path):
@@ -286,7 +337,8 @@ def test_project_directory_yaml_and_cli_precedence(tmp_path):
         settings("-p", "202001", "--monthly-means-an", "--ecfproj-lib", str(tmp_path / "missing"))
 
 
-def test_submission_lifecycle(monkeypatch, tmp_path):
+@pytest.mark.parametrize("suspended", [False, True])
+def test_submission_lifecycle(monkeypatch, tmp_path, capsys, suspended):
     calls = []
 
     class Client:
@@ -294,6 +346,7 @@ def test_submission_lifecycle(monkeypatch, tmp_path):
             calls.append(("connect", host, port))
 
         def load(self, defs, force):
+            assert defs.children["carra2_selected_202001"].defstatus == ("suspended" if suspended else None)
             calls.append(("load", force))
 
         def suspend(self, path):
@@ -305,32 +358,61 @@ def test_submission_lifecycle(monkeypatch, tmp_path):
         def resume(self, path):
             calls.append(("resume", path))
 
-    fake = SimpleNamespace(Defs=FAKE_EC.Defs, InLimit=FAKE_EC.InLimit, Client=Client)
+    fake = SimpleNamespace(Defs=FAKE_EC.Defs, InLimit=FAKE_EC.InLimit, DState=FAKE_EC.DState, Client=Client)
     monkeypatch.setitem(sys.modules, "ecflow", fake)
     monkeypatch.setattr(submit_ecf, "prepare_submission", lambda config, count: calls.append(("prepare", count)))
     output = tmp_path / "suite.def"
     result = submit_ecf.main([
         "-p", "202001", "--monthly-means-an", "--ecf-host", "example", "--ecf-port", "3141",
         "--force", "--output-def", str(output),
+        *(["--suspended"] if suspended else []),
     ])
     assert result == 0
     assert output.read_text(encoding="utf-8") == "definition"
     assert calls == [
         ("prepare", 0), ("connect", "example", "3141"), ("load", True),
         ("suspend", "/carra2_selected_202001"),
-        ("begin", "/carra2_selected_202001", True), ("resume", "/carra2_selected_202001"),
+        ("begin", "/carra2_selected_202001", True),
+        *([] if suspended else [("resume", "/carra2_selected_202001")]),
     ]
+    assert ("(suspended)" in capsys.readouterr().out) == suspended
 
 
-def test_dry_run_does_not_prepare_or_connect(monkeypatch, tmp_path):
+def test_suspended_yaml_and_validation(tmp_path):
+    path = tmp_path / "settings.yaml"
+    path.write_text(
+        "period: '202001'\nprocessing: [monthly-sums]\nsuspended: true\n", encoding="utf-8",
+    )
+    assert settings("--from-yaml", str(path))["suspended"] is True
+    defs, _ = submit_ecf.build_suite(settings("--from-yaml", str(path)), FAKE_EC)
+    assert defs.children["carra2_selected_202001"].defstatus == "suspended"
+    path.write_text(
+        "period: '202001'\nprocessing: [monthly-sums]\nsuspended: 'true'\n", encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="suspended must be booleans"):
+        settings("--from-yaml", str(path))
+    assert settings("--from-yaml", str(path), "--suspended")["suspended"] is True
+
+
+def test_suspended_definition_with_ecflow():
+    ec = pytest.importorskip("ecflow")
+    defs, _ = submit_ecf.build_suite(settings("-p", "202001", "--monthly-sums", "--suspended"), ec)
+    assert "defstatus suspended" in str(defs)
+
+
+@pytest.mark.parametrize("suspended", [False, True])
+def test_dry_run_does_not_prepare_or_connect(monkeypatch, tmp_path, suspended):
     def unexpected(*args, **kwargs):
         pytest.fail("dry run must not prepare or submit")
 
-    fake = SimpleNamespace(Defs=FAKE_EC.Defs, InLimit=FAKE_EC.InLimit, Client=unexpected)
+    fake = SimpleNamespace(Defs=FAKE_EC.Defs, InLimit=FAKE_EC.InLimit, DState=FAKE_EC.DState, Client=unexpected)
     monkeypatch.setitem(sys.modules, "ecflow", fake)
     monkeypatch.setattr(submit_ecf, "prepare_submission", unexpected)
     output = tmp_path / "suite.def"
-    assert submit_ecf.main(["-p", "202001", "--daily-sums", "--dry-run", "--output-def", str(output)]) == 0
+    assert submit_ecf.main([
+        "-p", "202001", "--daily-sums", "--dry-run", "--output-def", str(output),
+        *(["--suspended"] if suspended else []),
+    ]) == 0
     assert output.exists()
 
 

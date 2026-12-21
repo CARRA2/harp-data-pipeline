@@ -20,8 +20,28 @@ processing selections in submission YAML. Monthly forecast means and SOL
 analysis are not supported by this submitter. Analysis level and parameter
 selection options still apply.
 
+For each period and stream, selected processing tasks are grouped into
+`daily` and `monthly` families, with separate product tasks in `archive`.
+Each archive task waits for its own processing tasks, including in daily-only
+suites. Daily HL/ML/PL analysis archiving merges the selected per-parameter
+files in its temporary work directory; all selected files must exist.
+Existing suites must be replaced to use the new task structure.
+
 Omit `--dry-run` to save a definition and load, suspend, begin and resume the
-suite on the server. `--force` replaces an existing suite. Configure the
+suite on the server. Use `--suspended` (or `suspended: true` in submission
+YAML) to leave it suspended for inspection:
+
+```bash
+python bin/submit_ecf.py --period 200701 --all --suspended
+```
+
+Resume it in ecFlowUI or with `ecflow_client --resume=/carra2_selected_200701`
+when ready. The suite's default status is also suspended, so beginning or
+requeuing the suite later can suspend it again. `--dry-run` does not submit
+the suite, even when combined with `--suspended`.
+
+`--force` replaces an existing suite; it does not stop jobs already running
+from the previous suite. Configure the
 server with `--ecf-host` and `--ecf-port`, or `ECF_HOST` and `ECF_PORT`.
 Set `--ecfproj-lib` to the absolute project directory as seen by both the
 ecFlow server and its jobs if it differs from the submitter's local path.

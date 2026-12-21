@@ -7,7 +7,7 @@ fail() {
   exit 1
 }
 
-[ "$#" -ge 2 ] || fail "Usage: $0 YYYYMM ORIGIN [--data-dir DIR --means-tools-dir DIR --dbase DATABASE --expver VERSION --levels 'sfc hl ml pl' --params-LEVEL PARAMS]"
+[ "$#" -ge 2 ] || fail "Usage: $0 YYYYMM ORIGIN [--data-dir DIR --means-tools-dir DIR --dbase DATABASE --expver VERSION --levels 'sfc hl ml pl' --params-LEVEL PARAMS] [--merge-daily-params]"
 PERIOD=$1
 ORIGIN=$2
 explicit_period=$PERIOD
@@ -20,8 +20,14 @@ explicit_expver=""
 explicit_levels=""
 declare -A explicit_params
 use_explicit=false
+merge_daily_params=false
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --merge-daily-params)
+      merge_daily_params=true
+      use_explicit=true
+      shift
+      ;;
     --data-dir|--means-tools-dir|--dbase|--expver|--levels|--params-sfc|--params-hl|--params-ml|--params-pl)
       option=$1
       [ "$#" -ge 2 ] && [ -n "$2" ] && [[ "$2" != --* ]] || fail "$option requires a value"
@@ -52,7 +58,7 @@ if [ "$use_explicit" = true ]; then
     [[ "${explicit_params[$level]:-}" =~ ^[0-9]+(/[0-9]+)*$ ]] || fail "Missing or invalid --params-$level"
   done
 fi
-readonly explicit_period explicit_origin explicit_data explicit_tools explicit_dbase explicit_expver explicit_levels explicit_params use_explicit
+readonly explicit_period explicit_origin explicit_data explicit_tools explicit_dbase explicit_expver explicit_levels explicit_params use_explicit merge_daily_params
 
 if [ "$use_explicit" = true ]; then
   module load ecmwf-toolbox eclib || fail "Could not load runtime modules"
@@ -214,7 +220,19 @@ for DATE in $(seq -w $date_beg $date_end); do
     -e "s/ENDMONTH/$ENDMONTH/" -e "s/ENDDAY/$ENDDAY/" -e "s/ENDHOUR/$ENDHOUR/" "$RULED" || fail "Could not prepare GRIB header rules"
 
   FILE="$PATH_DATA/daily_mean_${ORIGIN}_an_${LEVTYPE}_${DATE}.grib2"
+  if [ "$merge_daily_params" = true ] && [ "$LEVTYPE" != sfc ]; then
+    IFS='/' read -ra INPUT_PARAMS <<< "$SELECTED_PARAMS"
+    INPUT_FILES=()
+    for PARAM in "${INPUT_PARAMS[@]}"; do
+      INPUT="$PATH_DATA/${LEVTYPE^^}/daily_mean_${ORIGIN}_an_${LEVTYPE}_${DATE}_${PARAM}.grib2"
+      [ -f "$INPUT" ] || fail "Missing daily mean parameter file: $INPUT"
+      INPUT_FILES+=("$INPUT")
+    done
+    FILE="$WRK/merged_${LEVTYPE}_${DATE}.grib2"
+    cat -- "${INPUT_FILES[@]}" > "$FILE" || fail "Could not merge daily mean parameter files for $LEVTYPE $DATE"
+  fi
   if [ ! -f "$FILE" ]; then
+    [ "$merge_daily_params" = false ] || fail "Missing daily mean: $FILE"
     echo "WARNING: Missing daily mean: $FILE"
     continue
   fi
@@ -259,6 +277,7 @@ for DATE in $(seq -w $date_beg $date_end); do
 done #DATE
 
 if [ "${#ARCHIVE_FILES[@]}" -eq 0 ]; then
+  [ "$merge_daily_params" = false ] || fail "No processed files to archive for $LEVTYPE in $PERIOD"
   echo "WARNING: No processed files to archive for $LEVTYPE in $PERIOD"
   continue
 fi

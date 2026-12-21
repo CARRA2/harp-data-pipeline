@@ -1,0 +1,11 @@
+%include <%SUB_H%>
+%include <head.h>
+%include <ecfprojhead.h>
+
+ORIGIN=%ECFPROJ_STREAM%
+MEANS_SCR=%MEANS_SCR%
+CARRA_PERIOD=%CARRA_PERIOD%
+cd "${MEANS_SCR}/../../archive_submitters/monthly_minmax_fc"
+./archive_monthly_minmax_fc.sh "$CARRA_PERIOD" "$ORIGIN" || exit 1
+
+%include <tail.h>

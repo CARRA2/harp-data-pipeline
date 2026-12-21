@@ -61,6 +61,7 @@ def build_argument_parser():
     parser.add_argument("-s", "--streams", help="Comma-separated stream names")
     parser.add_argument("--max-period-batches", type=int)
     parser.add_argument("--force", action="store_true", default=None)
+    parser.add_argument("--suspended", action="store_true", default=None, help="Leave the submitted suite suspended")
     parser.add_argument("--ecf-host")
     parser.add_argument("--ecf-port", type=int)
     parser.add_argument("--ecfproj-lib", help="Project directory accessible to the ecFlow server and jobs")
@@ -110,7 +111,7 @@ def read_settings(path):
         "parameter_set", "param_levels", "parameter_overrides", "suite_name",
         "nbatch", "config", "streams", "max_period_batches", "force",
         "ecf_host", "ecf_port", "ecfproj_lib", "workdir", "means_tools_dir", "means_output", "dbase", "expver",
-        "dry_run", "output_def", "output_json", "scheduler_host", "queue",
+        "dry_run", "suspended", "output_def", "output_json", "scheduler_host", "queue",
         "account", "parallel_limit", "min_monthly_days",
     }
     unknown = set(settings) - allowed
@@ -295,9 +296,9 @@ def resolve_settings(args):
     min_monthly_days = value("min_monthly_days", suite_defaults.get("min_monthly_days", 27))
     if isinstance(min_monthly_days, bool) or not isinstance(min_monthly_days, int) or min_monthly_days < 1:
         raise ValueError("min_monthly_days must be a positive integer")
-    force, dry_run = value("force", False), value("dry_run", False)
-    if not isinstance(force, bool) or not isinstance(dry_run, bool):
-        raise ValueError("force and dry_run must be booleans")
+    force, dry_run, suspended = value("force", False), value("dry_run", False), value("suspended", False)
+    if not all(isinstance(item, bool) for item in (force, dry_run, suspended)):
+        raise ValueError("force, dry_run and suspended must be booleans")
     return {
         "periods": selected_periods, "processing": processing, "params": parameter_values,
         "levels": selected_levels, "fc_sfc_override": "fc-sfc" in overrides,
@@ -307,8 +308,8 @@ def resolve_settings(args):
         "means_tools_dir": str(Path(tools_dir).expanduser().absolute()),
         "means_output": output_dir,
         "min_monthly_days": min_monthly_days,
-        "host": value("ecf_host", os.environ.get("ECF_HOST") or f"ecflow-gen-{os.environ.get("USER")}-001"),
-        "port": port, "force": force, "dry_run": dry_run,
+        "host": value("ecf_host", os.environ.get("ECF_HOST") or f"ecfg-{os.environ.get("USER")}-1"),
+        "port": port, "force": force, "dry_run": dry_run, "suspended": suspended,
         "output_def": value("output_def"), "output_json": value("output_json"),
         "scheduler_host": scheduler["scheduler_host"], "queue": scheduler["queue"],
         "account": scheduler["account"], "parallel_limit": parallel_limit,
@@ -318,6 +319,8 @@ def resolve_settings(args):
 def build_suite(settings, ec):
     defs = ec.Defs()
     suite = defs.add_suite(settings["suite_name"])
+    if settings["suspended"]:
+        suite.add_defstatus(ec.DState.suspended)
     project_dir = Path(settings["ecfproj_lib"])
     ecf_dir = project_dir / "share" / "ecf"
     variables = {
@@ -360,51 +363,61 @@ def build_suite(settings, ec):
         for stream in settings["streams"]:
             run = family.add_family(STREAM_NAMES[stream])
             run.add_variable("ECFPROJ_STREAM", stream)
+            daily = run.add_family("daily") if selected.intersection({
+                "daily-means-analysis", "daily-means-forecast", "daily-minmax", "daily-sums",
+            }) else None
+            monthly = run.add_family("monthly") if selected.intersection({
+                "monthly-means-analysis", "monthly-sums", "monthly-minmax",
+            }) else None
+            archive = run.add_family("archive")
             daily_an = []
             daily_sums = []
-            if "daily-means-analysis" in selected:
-                for level in settings["levels"]:
-                    name = f"daily_mean_an_insta_{level}"
-                    run.add_task(name)
-                    daily_an.append(name)
-            if "daily-means-forecast" in selected:
-                run.add_task("daily_mean_fc_sfc")
-            if "daily-minmax" in selected:
-                run.add_task("daily_minmax_fc_sfc")
-            for index in range(1, len(batches) + 1):
-                name = f"daily_sum_fc_sfc_batch{index}"
-                run.add_task(name)
-                daily_sums.append(name)
-            archive = []
-            if "monthly-means-analysis" in selected:
-                for level in settings["levels"]:
-                    name = f"monthly_means_an_insta_{level.upper()}"
-                    task = run.add_task(name)
-                    if "daily-means-analysis" in selected:
-                        task.add_trigger(f"daily_mean_an_insta_{level} == complete")
-                    archive.append(name)
-            if "monthly-sums" in selected:
-                name = "monthly_means_of_daily_sums"
-                task = run.add_task(name)
-                if daily_sums:
-                    task.add_trigger("(" + " and ".join(f"({item} == complete)" for item in daily_sums) + ")")
-                archive.append(name)
-            if "monthly-minmax" in selected:
-                name = "monthly_minmax"
-                task = run.add_task(name)
-                if "daily-minmax" in selected:
-                    task.add_trigger("daily_minmax_fc_sfc == complete")
-                archive.append(name)
-            if archive:
-                archive.extend(daily_an)
-                archive.extend(daily_sums)
-                if "daily-minmax" in selected:
-                    archive.append("daily_minmax_fc_sfc")
+            if daily is not None:
+                if "daily-means-analysis" in selected:
+                    for level in settings["levels"]:
+                        name = f"daily_mean_an_insta_{level}"
+                        daily.add_task(name)
+                        daily_an.append(name)
                 if "daily-means-forecast" in selected:
-                    archive.append("daily_mean_fc_sfc")
-                conditions = [f"({name} == complete)" for name in archive]
-                trigger = "(" + " and ".join(conditions) + ")" if len(conditions) > 1 else conditions[0]
-                run.add_task("archive_selected").add_trigger(trigger)
+                    daily.add_task("daily_mean_fc_sfc")
+                if "daily-minmax" in selected:
+                    daily.add_task("daily_minmax_fc_sfc")
+                for index in range(1, len(batches) + 1):
+                    name = f"daily_sum_fc_sfc_batch{index}"
+                    daily.add_task(name)
+                    daily_sums.append(name)
+            monthly_an = []
+            if monthly is not None:
+                if "monthly-means-analysis" in selected:
+                    for level in settings["levels"]:
+                        name = f"monthly_means_an_insta_{level.upper()}"
+                        task = monthly.add_task(name)
+                        if "daily-means-analysis" in selected:
+                            task.add_trigger(f"../daily/daily_mean_an_insta_{level} == complete")
+                        monthly_an.append(name)
+                if "monthly-sums" in selected:
+                    name = "monthly_means_of_daily_sums"
+                    task = monthly.add_task(name)
+                    if daily_sums:
+                        task.add_trigger("(" + " and ".join(f"(../daily/{item} == complete)" for item in daily_sums) + ")")
+                if "monthly-minmax" in selected:
+                    name = "monthly_minmax"
+                    task = monthly.add_task(name)
+                    if "daily-minmax" in selected:
+                        task.add_trigger("../daily/daily_minmax_fc_sfc == complete")
+            archive_tasks = (
+                ("daily-means-analysis", "archive_daily_mean_an", "daily", daily_an),
+                ("daily-means-forecast", "archive_daily_mean_fc", "daily", ["daily_mean_fc_sfc"]),
+                ("daily-minmax", "archive_daily_minmax_fc", "daily", ["daily_minmax_fc_sfc"]),
+                ("daily-sums", "archive_daily_sums_fc", "daily", daily_sums),
+                ("monthly-means-analysis", "archive_monthly_mean_an", "monthly", monthly_an),
+                ("monthly-minmax", "archive_monthly_minmax_fc", "monthly", ["monthly_minmax"]),
+                ("monthly-sums", "archive_monthly_daysum_fc", "monthly", ["monthly_means_of_daily_sums"]),
+            )
+            for selection, name, source_family, sources in archive_tasks:
+                if selection in selected:
+                    conditions = [f"(../{source_family}/{source} == complete)" for source in sources]
+                    archive.add_task(name).add_trigger(" and ".join(conditions))
     return defs, len(batches)
 
 
@@ -454,8 +467,10 @@ def main(argv=None):
         suite_path = "/" + settings["suite_name"]
         client.suspend(suite_path)
         client.begin_suite(suite_path, True)
-        client.resume(suite_path)
-        print(f"Submitted {suite_path} to {settings['host']}:{settings['port']}")
+        if not settings["suspended"]:
+            client.resume(suite_path)
+        status = " (suspended)" if settings["suspended"] else ""
+        print(f"Submitted {suite_path} to {settings['host']}:{settings['port']}{status}")
         return 0
     except (ValueError, OSError, RuntimeError, yaml.YAMLError) as exc:
         print(f"Error: {exc}", file=sys.stderr)

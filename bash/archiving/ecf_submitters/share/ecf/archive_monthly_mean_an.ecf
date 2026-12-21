@@ -1,0 +1,12 @@
+%include <%SUB_H%>
+%include <head.h>
+%include <ecfprojhead.h>
+
+ORIGIN=%ECFPROJ_STREAM%
+MEANS_SCR=%MEANS_SCR%
+CARRA_PERIOD=%CARRA_PERIOD%
+export CARRA_SELECTED_LEVELS="%CARRA_SELECTED_LEVELS%"
+cd "${MEANS_SCR}/../../archive_submitters/monthly_mean_an"
+./archive_monthly_mean_an.sh "$CARRA_PERIOD" "$ORIGIN" || exit 1
+
+%include <tail.h>

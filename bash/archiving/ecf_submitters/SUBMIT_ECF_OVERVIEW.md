@@ -4,8 +4,8 @@ This overview traces [bin/submit_ecf.py](bin/submit_ecf.py) in this checkout,
 including the ecFlow templates and scripts it can invoke. "Reached" means that
 the code path is created or invoked for some valid selection, not that every
 run executes it successfully. `--dry-run` builds a definition but does not
-submit jobs. A different `--ecfproj-lib` can point at different template and
-script versions.
+submit jobs; `--suspended` submits the suite without starting its tasks. A
+different `--ecfproj-lib` can point at different template and script versions.
 
 The inventory of scripts not reached is limited to `ecf_submitters/bin` and
 the adjacent `archive_submitters` directory; it is not an inventory of the
@@ -17,7 +17,8 @@ identified separately.
 The submitter imports [config_loader.py](bin/config_loader.py) and
 [parameter_manager.py](bin/parameter_manager.py), reads
 [job_selections.yaml](bin/job_selections.yaml), resolves settings, and creates
-one family per selected month and stream. At actual submission it also checks
+one family per selected month and stream, with `daily`, `monthly` and
+`archive` subfamilies as needed. At actual submission it also checks
 for `utils.sh` and `grib_mean.x` in the configured means-tools directory.
 The checkout contains [utils.sh](../../../bin/utils.sh) and
 [grib_mean.x](../../../bin/grib_mean.x), but the configured directory can
@@ -82,24 +83,21 @@ template; existing ones are not overwritten. Dry runs do not generate them.
 
 ## Archiving
 
-The submitter creates [archive_selected.ecf](share/ecf/archive_selected.ecf)
-only if at least one of `--monthly-means-an`, `--monthly-sums`, or
-`--monthly-minmax` is selected. It waits for the selected monthly tasks and,
-when present, the selected daily tasks. **A daily-only selection does not
-create an archive task.**
+The submitter creates one archive task per selected processing type, including
+daily-only selections. Each archive task waits for its matching processing
+tasks rather than all selected processing. Daily analysis archiving merges
+HL/ML/PL parameter files in its temporary work directory, without waiting for
+monthly means. Missing selected parameter files abort the archive task.
 
-When that archive task runs, it calls the following scripts according to the
-selected processing flags:
-
-| Selection | Archive script |
-| --- | --- |
-| `--daily-means-an` | [archive_daily_mean_an.sh](../archive_submitters/daily_mean_an/archive_daily_mean_an.sh) |
-| `--daily-means-fc` | [archive_daily_mean_fc.sh](../archive_submitters/daily_mean_fc/archive_daily_mean_fc.sh) |
-| `--daily-minmax` | [archive_daily_minmax_fc.sh](../archive_submitters/daily_minmax_fc/archive_daily_minmax_fc.sh) |
-| `--daily-sums` | [archive_daily_sums_fc.sh](../archive_submitters/daily_sum_fc/archive_daily_sums_fc.sh) |
-| `--monthly-means-an` | [archive_monthly_mean_an.sh](../archive_submitters/monthly_mean_an/archive_monthly_mean_an.sh) |
-| `--monthly-minmax` | [archive_monthly_minmax_fc.sh](../archive_submitters/monthly_minmax_fc/archive_monthly_minmax_fc.sh) |
-| `--monthly-sums` | [archive_monthly_daysum_fc.sh](../archive_submitters/monthly_daysum_fc/archive_monthly_daysum_fc.sh) |
+| Selection | ecFlow template | Archive script |
+| --- | --- | --- |
+| `--daily-means-an` | [archive_daily_mean_an.ecf](share/ecf/archive_daily_mean_an.ecf) | [archive_daily_mean_an.sh](../archive_submitters/daily_mean_an/archive_daily_mean_an.sh) |
+| `--daily-means-fc` | [archive_daily_mean_fc.ecf](share/ecf/archive_daily_mean_fc.ecf) | [archive_daily_mean_fc.sh](../archive_submitters/daily_mean_fc/archive_daily_mean_fc.sh) |
+| `--daily-minmax` | [archive_daily_minmax_fc.ecf](share/ecf/archive_daily_minmax_fc.ecf) | [archive_daily_minmax_fc.sh](../archive_submitters/daily_minmax_fc/archive_daily_minmax_fc.sh) |
+| `--daily-sums` | [archive_daily_sums_fc.ecf](share/ecf/archive_daily_sums_fc.ecf) | [archive_daily_sums_fc.sh](../archive_submitters/daily_sum_fc/archive_daily_sums_fc.sh) |
+| `--monthly-means-an` | [archive_monthly_mean_an.ecf](share/ecf/archive_monthly_mean_an.ecf) | [archive_monthly_mean_an.sh](../archive_submitters/monthly_mean_an/archive_monthly_mean_an.sh) |
+| `--monthly-minmax` | [archive_monthly_minmax_fc.ecf](share/ecf/archive_monthly_minmax_fc.ecf) | [archive_monthly_minmax_fc.sh](../archive_submitters/monthly_minmax_fc/archive_monthly_minmax_fc.sh) |
+| `--monthly-sums` | [archive_monthly_daysum_fc.ecf](share/ecf/archive_monthly_daysum_fc.ecf) | [archive_monthly_daysum_fc.sh](../archive_submitters/monthly_daysum_fc/archive_monthly_daysum_fc.sh) |
 
 The selected daily-analysis archive receives explicit settings. The other
 archive scripts still source legacy configuration and the
@@ -146,6 +144,7 @@ The following existing templates are not created as tasks by `submit_ecf.py`:
 
 * [archive_to_ecfs.ecf](share/ecf/archive_to_ecfs.ecf),
   [archive_to_marsscratch.ecf](share/ecf/archive_to_marsscratch.ecf),
+  [archive_selected.ecf](share/ecf/archive_selected.ecf),
   [clean_scratch.ecf](share/ecf/clean_scratch.ecf), and
   [make_summary.ecf](share/ecf/make_summary.ecf).
 * [daily_mean_an_sol.ecf](share/ecf/daily_mean_an_sol.ecf) and
