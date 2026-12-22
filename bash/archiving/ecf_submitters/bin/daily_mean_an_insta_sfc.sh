@@ -65,8 +65,8 @@ grib_checker="$(dirname "${BASH_SOURCE[0]}")/../../config/grib_limit_checker.py"
 class=rr
 stream=oper
 type=an  
-step=3  
-levtype=sfcus
+step=3
+levtype=sfc
 levelist=off
 #removed here static variables: 31/172/173/228002
 #Also removed: 174008 (Surface runoff) and 260430 (Percolation), since they are accumulated

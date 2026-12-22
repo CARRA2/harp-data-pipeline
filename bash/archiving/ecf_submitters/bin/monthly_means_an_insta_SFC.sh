@@ -16,7 +16,7 @@ fail() {
 }
 
 if [ "$#" -lt 2 ]; then
-  fail "Usage: $0 YYYYMM ORIGIN [--output-dir DIR --means-tools-dir DIR --min-days N]"
+  fail "Usage: $0 YYYYMM ORIGIN [--output-dir DIR --means-tools-dir DIR --min-days N [--params PARAMS]]"
 fi
 period=$1
 origin=$2
@@ -24,16 +24,18 @@ shift 2
 explicit_output=""
 explicit_tools=""
 explicit_min_days=""
+explicit_params=""
 use_explicit=false
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --output-dir|--means-tools-dir|--min-days)
+    --output-dir|--means-tools-dir|--min-days|--params)
       option=$1
       [ "$#" -ge 2 ] && [ -n "$2" ] && [[ "$2" != --* ]] || fail "$option requires a value"
       case "$option" in
         --output-dir) explicit_output=$2 ;;
         --means-tools-dir) explicit_tools=$2 ;;
         --min-days) explicit_min_days=$2 ;;
+        --params) explicit_params=${2//,/\/} ;;
       esac
       use_explicit=true
       shift 2
@@ -45,8 +47,9 @@ if [ "$use_explicit" = true ]; then
   [[ "$explicit_output" = /* ]] || fail "--output-dir must be an absolute directory"
   [[ "$explicit_tools" = /* ]] || fail "--means-tools-dir must be an absolute directory"
   [[ "$explicit_min_days" =~ ^[0-9]+$ ]] && (( 10#$explicit_min_days > 0 )) || fail "--min-days must be a positive integer"
+  [ -z "$explicit_params" ] || [[ "$explicit_params" =~ ^[0-9]+(/[0-9]+)*$ ]] || fail "--params must contain numeric codes"
 fi
-readonly explicit_output explicit_tools explicit_min_days use_explicit
+readonly explicit_output explicit_tools explicit_min_days explicit_params use_explicit
 
 if [ "$use_explicit" = true ]; then
   module load ecmwf-toolbox eclib || fail "Could not load runtime modules"
@@ -183,6 +186,19 @@ echo "Doing monthly means for analysis instantaneous parameters of type $levtype
  NDAY=$((${#input_files[@]} / 2))
  OUT=$WDIR/monthly_mean_${origin}_${type}_${levtype}_$period.grib2
  if (( NDAY >= 10#$MAXDAY_MMEANS )); then
+   if [ -n "$explicit_params" ]; then
+     IFS='/' read -ra selected_params <<< "$explicit_params"
+     for ((i = 1; i < ${#input_files[@]}; i += 2)); do
+       IN=${input_files[i]}
+       available=$(grib_get -p param "$IN") || { rm -f -- "$OUT"; fail "Could not read parameters from $IN"; }
+       for param in "${selected_params[@]}"; do
+         if ! grep -Fxq -- "$param" <<< "$available"; then
+           rm -f -- "$OUT"
+           fail "Requested parameter $param is missing from $IN"
+         fi
+       done
+     done
+   fi
    if ! "$gmean" -k date "${input_files[@]}" -o "$OUT" -n "$NDAY"; then
      rm -f -- "$OUT"
      echo "ERROR: Failed to calculate monthly mean for $OUT" >&2
@@ -191,6 +207,34 @@ echo "Doing monthly means for analysis instantaneous parameters of type $levtype
     if ! grib_set -s date=$YYYY$MM"01" "$OUT" "$OUT.tmp" || ! mv "$OUT.tmp" "$OUT"; then
       rm -f -- "$OUT" "$OUT.tmp"
       fail "Failed to set monthly mean date for $OUT"
+    fi
+    if [ -n "$explicit_params" ]; then
+      available=$(grib_get -p param "$OUT") || { rm -f -- "$OUT"; fail "Could not read parameters from $OUT"; }
+      for param in "${selected_params[@]}"; do
+        if ! grep -Fxq -- "$param" <<< "$available"; then
+          rm -f -- "$OUT"
+          fail "Requested parameter $param is missing from monthly mean"
+        fi
+      done
+      rules="$OUT.rules.$$"
+      selected="$OUT.selected.$$"
+      condition=""
+      for param in "${selected_params[@]}"; do
+        condition="${condition:+$condition || }param == $param"
+      done
+      printf 'if (%s) { write; }\n' "$condition" > "$rules" || {
+        rm -f -- "$rules" "$OUT"
+        fail "Could not write GRIB filter"
+      }
+      if ! grib_filter -o "$selected" "$rules" "$OUT" || [ ! -s "$selected" ]; then
+        rm -f -- "$rules" "$selected" "$OUT"
+        fail "Could not select monthly parameters"
+      fi
+      rm -f -- "$rules"
+      if ! mv -- "$selected" "$OUT"; then
+        rm -f -- "$selected" "$OUT"
+        fail "Could not save selected monthly parameters"
+      fi
     fi
    fi
 

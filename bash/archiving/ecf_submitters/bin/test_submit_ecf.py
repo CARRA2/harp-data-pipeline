@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -204,6 +205,142 @@ def test_daily_only_creates_archive_tasks():
     assert stream.children["archive"].children["archive_daily_mean_an"].trigger == (
         "(../daily/daily_mean_an_insta_hl == complete)"
     )
+
+
+def work_entry(period, origin, stream, kind, level, processing, params):
+    return {
+        "period": period, "origin": origin, "stream": stream,
+        "type": kind, "levtype": level, "processing": processing, "params": params,
+    }
+
+
+@pytest.fixture
+def worklist_file(tmp_path):
+    rows = [
+        work_entry("202201", "no-ar-cw", "dame", "an", "sfc", "mean", ["167", "263006"]),
+        work_entry("202201", "no-ar-cw", "moda", "an", "sfc", "mean", ["167", "31"]),
+        work_entry("202201", "no-ar-cw", "moda", "an", "pl", "mean", ["130"]),
+        work_entry("202201", "no-ar-cw", "dame", "fc", "sfc", "min_max", ["201", "49"]),
+        work_entry("202201", "no-ar-cw", "moda", "fc", "sfc", "min_max", ["202"]),
+        work_entry("202201", "no-ar-cw", "dame", "fc", "sfc", "sum", ["47"]),
+        work_entry("202201", "no-ar-cw", "moda", "fc", "sfc", "mean_of_daily_sums", ["146"]),
+        work_entry("202201", "no-ar-cw", "moda", "an", "sol", "mean", ["260644"]),
+        work_entry("202203", "no-ar-ce", "dame", "fc", "sfc", "mean", ["260648"]),
+    ]
+    path = tmp_path / "worklist.json"
+    path.write_text(json.dumps(rows), encoding="utf-8")
+    return path
+
+
+def test_worklist_builds_per_period_and_origin_tasks(worklist_file):
+    config = settings("--worklist", str(worklist_file), "-b", "2")
+    assert config["periods"] == ["202201", "202203"]
+    assert config["streams"] == ["no-ar-cw", "no-ar-ce"]
+    assert any("parameter 49" in warning for warning in config["worklist_warnings"])
+    assert any("sol" in warning for warning in config["worklist_warnings"])
+    assert any("also processes monthly parameters" in warning for warning in config["worklist_warnings"])
+    defs, batch_count = submit_ecf.build_suite(config, FAKE_EC)
+    suite = defs.children["carra2_selected_202201_202203"]
+    assert set(suite.children["202201"].children) == {"west"}
+    assert set(suite.children["202203"].children) == {"east"}
+    west = suite.children["202201"].children["west"].children
+    daily, monthly, archive = (west[name].children for name in ("daily", "monthly", "archive"))
+    assert daily["daily_mean_an_insta_sfc"].variables["CARRA_PIPE_AN_SFC"] == "167/260649/31"
+    assert monthly["monthly_means_an_insta_SFC"].variables["CARRA_MONTHLY_AN_SFC_PARAMS"] == "167/31"
+    assert archive["archive_daily_mean_an"].variables["CARRA_PIPE_AN_SFC"] == "167/260649"
+    assert archive["archive_monthly_mean_an"].variables["CARRA_PIPE_AN_SFC"] == "167/31"
+    assert archive["archive_daily_mean_an"].variables["CARRA_SELECTED_LEVELS"] == "sfc"
+    assert archive["archive_monthly_mean_an"].variables["CARRA_SELECTED_LEVELS"] == "pl sfc"
+    assert monthly["monthly_means_an_insta_PL"].trigger is None
+    assert daily["daily_minmax_fc_sfc"].variables["CARRA_PIPE_FC_SFC_MM"] == "201/202"
+    assert monthly["monthly_minmax"].variables["CARRA_SELECTED_FC_SFC"] == "202"
+    assert archive["archive_daily_minmax_fc"].variables["CARRA_SELECTED_FC_SFC"] == "201"
+    assert west["daily"].variables["CARRA_PIPE_FC_ACC"] == "47/146"
+    assert batch_count == 2
+    assert archive["archive_daily_sums_fc"].variables["CARRA_PIPE_FC_ACC"] == "47"
+    assert archive["archive_monthly_daysum_fc"].variables["CARRA_PIPE_FC_ACC"] == "146"
+    east = suite.children["202203"].children["east"].children
+    assert set(east) == {"daily", "archive"}
+    assert east["daily"].children["daily_mean_fc_sfc"].variables["CARRA_PIPE_FC_SFC_IN"] == "260648"
+
+
+@pytest.mark.parametrize(("extra", "expected"), [
+    (("--period-start", "202202"), ["202203"]),
+    (("--period-end", "202202"), ["202201"]),
+    (("--period-range", "202201:202202"), ["202201"]),
+    (("--period", "202203"), ["202203"]),
+    (("--streams", "no-ar-ce"), ["202203"]),
+])
+def test_worklist_filters(worklist_file, extra, expected):
+    config = settings("--worklist", str(worklist_file), *extra)
+    assert config["periods"] == expected
+
+
+def test_worklist_rejects_conflicting_options_and_empty_selection(worklist_file):
+    for extra in (
+        ("--daily-sums",), ("--all",), ("--params-sfc", "167"),
+        ("--param-levels", "sfc"), ("--period-range", "202201:"),
+        ("--period-start", "202204"),
+    ):
+        with pytest.raises(ValueError):
+            settings("--worklist", str(worklist_file), *extra)
+
+
+def test_worklist_rejects_invalid_entries(tmp_path):
+    path = tmp_path / "bad.json"
+    for row in (
+        {"period": "202213", "origin": "no-ar-cw"},
+        work_entry("202201", "bad-origin", "dame", "an", "sfc", "mean", ["167"]),
+        work_entry("202201", "no-ar-cw", "dame", "an", "sfc", "mean", ["167;bad"]),
+        work_entry("202201", "no-ar-cw", "dame", "an", "sfc", "mean", []),
+    ):
+        path.write_text(json.dumps([row]), encoding="utf-8")
+        with pytest.raises(ValueError, match="worklist entry"):
+            settings("--worklist", str(path))
+
+
+def test_worklist_yaml_and_duplicate_entries(tmp_path):
+    row = work_entry("202201", "no-ar-cw", "dame", "an", "sfc", "mean", ["167", "167"])
+    path = tmp_path / "worklist.json"
+    path.write_text(json.dumps([row, row]), encoding="utf-8")
+    config_path = tmp_path / "settings.yaml"
+    config_path.write_text(
+        f"worklist: {json.dumps(str(path))}\nperiod_start: '202201'\n", encoding="utf-8",
+    )
+    config = settings("--from-yaml", str(config_path))
+    assert config["worklist"]["202201"]["no-ar-cw"]["daily-means-analysis"]["AN_SFC"] == ["167"]
+
+
+def test_worklist_warnings_are_printed(worklist_file, monkeypatch, capsys):
+    monkeypatch.setitem(sys.modules, "ecflow", FAKE_EC)
+    assert submit_ecf.main(["--worklist", str(worklist_file), "--dry-run"]) == 0
+    errors = capsys.readouterr().err
+    assert "WARNING: Skipped unsupported parameter 49" in errors
+    assert "WARNING: Skipped unsupported" in errors
+
+
+def test_worklist_rejects_malformed_json(tmp_path):
+    path = tmp_path / "bad.json"
+    path.write_text("{", encoding="utf-8")
+    with pytest.raises(ValueError):
+        settings("--worklist", str(path))
+
+
+def test_example_worklist_selects_supported_products():
+    example = Path(__file__).resolve().parents[4] / "gaps_no-ar-cw_2022.json"
+    config = settings("--worklist", str(example), "--period", "202201")
+    products = config["worklist"]["202201"]["no-ar-cw"]
+    assert products["daily-minmax"]["FC_SFC_MM"] == ["201", "202"]
+    assert "173" in products["daily-means-analysis"]["AN_SFC"]
+    assert "260649" in products["daily-means-analysis"]["AN_SFC"]
+    assert any("precipitation_type" in warning for warning in config["worklist_warnings"])
+    assert any("moda/fc/sfc/mean" in warning for warning in config["worklist_warnings"])
+
+
+def test_worklist_triggers_with_ecflow(worklist_file):
+    ec = pytest.importorskip("ecflow")
+    defs, _ = submit_ecf.build_suite(settings("--worklist", str(worklist_file)), ec)
+    assert not defs.check()
 
 
 @pytest.mark.parametrize("arguments", [

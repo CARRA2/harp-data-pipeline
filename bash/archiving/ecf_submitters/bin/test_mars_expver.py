@@ -577,6 +577,7 @@ mars() {
                     "CARRA_PERIOD": config["periods"][0], "MEANS_OUTPUT": config["means_output"],
                     "MEANS_TOOLS_DIR": config["means_tools_dir"],
                     "MAXDAY_MMEANS": str(config["min_monthly_days"]),
+                    "CARRA_MONTHLY_AN_SFC_PARAMS": "__unset__",
                 }
                 for name, value in substitutions.items():
                     invocation = invocation.replace(f"%{name}%", value).replace(f"%{name}:__unset__%", value)
@@ -609,6 +610,62 @@ mars() {
                     self.assertIn("below minimum of 3", result.stderr)
                 if date_failure:
                     self.assertIn("Failed to set monthly mean date", result.stderr)
+
+    def test_monthly_sfc_selects_requested_parameters(self):
+        for missing in ("none", "output", "input"):
+            with self.subTest(missing=missing), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                tools = root / "tools"
+                tools.mkdir()
+                (tools / "utils.sh").write_text("""
+substring() { echo "${1:$(($2 - 1)):$(($3 - $2 + 1))}"; }
+maxday_month() { MAXDAY=01; }
+grib_set() { cp "$3" "$4"; }
+grib_get() { cat "$3"; }
+grib_filter() {
+    cp "$3" "$TEST_ROOT/rules"
+    grep -E '^(167|260649)$' "$4" > "$2"
+}
+""", encoding="utf-8")
+                executable = tools / "grib_mean.x"
+                executable.write_text(
+                    '#!/bin/bash\n'
+                    'while [ "$#" -gt 0 ]; do\n'
+                    '  if [ "$1" = "-o" ]; then output=$2; break; fi\n'
+                    '  shift\n'
+                    'done\n'
+                    'printf "31\\n167\\n" > "$output"\n'
+                    'if [ "$MISSING" != output ]; then echo 260649 >> "$output"; fi\n',
+                    encoding="utf-8",
+                )
+                executable.chmod(0o755)
+                startup = root / "startup.sh"
+                startup.write_text("module() { :; }\n", encoding="utf-8")
+                output_dir = root / "data/no-ar-pa/2020/01"
+                output_dir.mkdir(parents=True)
+                daily = output_dir / "daily_mean_no-ar-pa_an_sfc_20200101.grib2"
+                daily.write_text("167\n" + ("" if missing == "input" else "260649\n"), encoding="utf-8")
+                env = os.environ.copy()
+                env.update({"TEST_ROOT": tmp, "BASH_ENV": str(startup), "MISSING": missing})
+                result = subprocess.run(
+                    ["bash", str(BIN / "monthly_means_an_insta_SFC.sh"), "202001", "no-ar-pa",
+                     "--output-dir", str(root / "data"), "--means-tools-dir", str(tools),
+                     "--min-days", "1", "--params", "167/260649"],
+                    cwd=root, env=env, capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, 0 if missing == "none" else 1, result.stderr)
+                output = output_dir / "monthly_mean_no-ar-pa_an_sfc_202001.grib2"
+                if missing != "none":
+                    self.assertFalse(output.exists())
+                    self.assertIn("Requested parameter 260649 is missing", result.stderr)
+                    if missing == "input":
+                        self.assertIn(str(daily), result.stderr)
+                else:
+                    self.assertEqual(output.read_text(), "167\n260649\n")
+                    self.assertEqual(
+                        (root / "rules").read_text(),
+                        "if (param == 167 || param == 260649) { write; }\n",
+                    )
 
     def test_sfc_explicit_settings_reach_mars_from_template(self):
         from submit_ecf import build_argument_parser, resolve_settings

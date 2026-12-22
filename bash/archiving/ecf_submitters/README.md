@@ -78,6 +78,38 @@ SOL parameter override sets the suite variable but does not select a SOL task.
 Run `python bin/submit_ecf.py --help` for the available options. Timed suites
 are not supported.
 
+### Worklist-driven suites
+
+Use a JSON worklist instead of selecting processing and parameters manually:
+
+```bash
+python bin/submit_ecf.py --worklist ../../../gaps_no-ar-cw_2022.json \
+  --period-range 202201:202203 --dry-run --output-def worklist.def
+```
+
+The worklist is a list of objects with `period`, `origin`, `stream`, `type`,
+`levtype`, `processing`, and a nonempty `params` list. Each period and origin
+gets only its listed supported products and parameters. `--period`,
+`--period-range`, `--period-start` and `--period-end` filter the worklist;
+start and end can also be used independently. `--streams` filters origins.
+Omit these filters to use all supported worklist entries. The path can also
+be supplied as `worklist` in submission YAML; CLI settings override YAML.
+
+Unsupported products and min/max parameters are skipped with warnings. SOL
+analysis and monthly forecast means remain unsupported. Archive parameter
+IDs `235244` and `263006` are translated to processing IDs `173` and `260649`;
+those source IDs themselves are skipped in worklists because archiving remaps
+them. Submission fails when no supported entries match. Worklist mode cannot
+be combined with CLI processing selections or parameter/level overrides.
+
+If daily and monthly worklist entries request different parameters for the
+same product and level, the daily task processes their union; each archive
+task retains its own requested selection. A monthly task without the matching
+daily task reads existing daily files. Monthly SFC analysis requires every
+available daily input to contain its requested parameters, and still requires
+the configured minimum number of days. Review warnings and the definition
+before submitting; `--suspended` can be used to inspect a submitted suite.
+
 Analysis daily-mean tasks pass their resolved parameter lists, experiment
 version, output directory and tools directory explicitly to the level scripts.
 The scripts load runtime modules and source only `utils.sh`; they do not load
@@ -109,8 +141,9 @@ It receives `--output-dir`, `--means-tools-dir` and `--min-days` explicitly and
 logs their effective values. Set `--min-monthly-days` or `min_monthly_days` in
 submission YAML or `suite_defaults` to control the minimum available days
 (default: 27). Legacy calls without flags retain shell configuration.
-The monthly task averages the existing combined daily SFC files; it does not
-select parameters or query MARS. Parameter selection happens in the daily task.
+The monthly task averages existing combined daily SFC files and does not query
+MARS. In worklist mode it checks and filters the result to the requested
+parameters; otherwise parameter selection happens in the daily task.
 
 The monthly HL, ML and PL analysis tasks receive their level-specific parameter
 list, output directory and tools directory explicitly from ecFlow. They load

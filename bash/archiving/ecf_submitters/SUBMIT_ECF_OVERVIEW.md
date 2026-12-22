@@ -15,7 +15,8 @@ identified separately.
 ## Submission and shared dependencies
 
 The submitter imports [config_loader.py](bin/config_loader.py) and
-[parameter_manager.py](bin/parameter_manager.py), reads
+[parameter_manager.py](bin/parameter_manager.py), and
+[worklist.py](bin/worklist.py) for worklist-driven selections. It reads
 [job_selections.yaml](bin/job_selections.yaml), resolves settings, and creates
 one family per selected month and stream, with `daily`, `monthly` and
 `archive` subfamilies as needed. At actual submission it also checks

@@ -12,6 +12,7 @@ import yaml
 
 from config_loader import ConfigLoader
 from parameter_manager import ParameterManager
+from worklist import daily_input_params, describe_daily_unions, load_worklist
 
 
 LIB = Path(__file__).absolute().parent.parent
@@ -36,6 +37,7 @@ FLAGS = {
 def build_argument_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--from-yaml", help="YAML submission settings; CLI options override them")
+    parser.add_argument("--worklist", help="JSON missing-data worklist")
     parser.add_argument("-p", "--period")
     parser.add_argument("--period-start")
     parser.add_argument("--period-end")
@@ -69,8 +71,8 @@ def build_argument_parser():
     parser.add_argument("--means-tools-dir")
     parser.add_argument("--means-output", help="Shared data directory for processing and daily-analysis archiving")
     parser.add_argument("--min-monthly-days", type=int, help="Minimum available days for monthly SFC means")
-    parser.add_argument("--dbase")
-    parser.add_argument("--expver")
+    parser.add_argument("--dbase", help="Archive Database name (marser or marsscratch)")
+    parser.add_argument("--expver", help="Experiment fetching and archiving")
     parser.add_argument("--dry-run", action="store_true", default=None)
     parser.add_argument("--output-def")
     parser.add_argument("--output-json")
@@ -107,7 +109,7 @@ def read_settings(path):
     if not isinstance(settings, dict):
         raise ValueError("submission YAML must contain a mapping")
     allowed = {
-        "period", "period_start", "period_end", "period_range", "processing",
+        "period", "period_start", "period_end", "period_range", "processing", "worklist",
         "parameter_set", "param_levels", "parameter_overrides", "suite_name",
         "nbatch", "config", "streams", "max_period_batches", "force",
         "ecf_host", "ecf_port", "ecfproj_lib", "workdir", "means_tools_dir", "means_output", "dbase", "expver",
@@ -127,6 +129,12 @@ def resolve_settings(args):
         cli = getattr(args, name)
         return cli if cli is not None else settings.get(name, default)
 
+    worklist_path = value("worklist")
+    if worklist_path is not None and (not isinstance(worklist_path, str) or not worklist_path):
+        raise ValueError("worklist must be a nonempty file path")
+    if worklist_path and (args.all or args.processing or args.selected):
+        raise ValueError("--worklist cannot be combined with processing options")
+
     # A CLI period specification replaces the YAML period specification.
     if any((args.period, args.period_start, args.period_end, args.period_range)):
         period, start, end, period_range = args.period, args.period_start, args.period_end, args.period_range
@@ -134,30 +142,60 @@ def resolve_settings(args):
         period = settings.get("period")
         start, end = settings.get("period_start"), settings.get("period_end")
         period_range = settings.get("period_range")
-    if sum(bool(x) for x in (period, start or end, period_range)) != 1:
+    choices = sum(bool(x) for x in (period, start or end, period_range))
+    if choices > 1 or (not worklist_path and choices != 1):
         raise ValueError("provide one period, one period range, or both period-start and period-end")
     if period_range:
         parts = str(period_range).split(":")
-        if len(parts) != 2:
+        if len(parts) != 2 or not all(parts):
             raise ValueError("period range must be YYYYMM:YYYYMM")
         start, end = parts
     elif period:
         start = end = period
-    if not start or not end:
+    if start:
+        start = periods(start, start)[0]
+    if end:
+        end = periods(end, end)[0]
+    if start and end and start > end:
+        raise ValueError("period start must not be later than period end")
+    if not worklist_path and (not start or not end):
         raise ValueError("both period-start and period-end are required")
-    selected_periods = periods(start, end)
 
-    if args.all:
-        processing = list(PROCESSING)
+    streams = value("streams", None if worklist_path else os.environ.get("ECFPROJ_STREAMS") or "no-ar-pa")
+    if isinstance(streams, str):
+        streams = streams.split(",")
+    if streams is not None:
+        if (not isinstance(streams, list) or not streams
+                or any(not isinstance(stream, str) or stream not in STREAM_NAMES for stream in streams)):
+            raise ValueError("streams must be selected from " + ", ".join(STREAM_NAMES))
+        if len(set(streams)) != len(streams):
+            raise ValueError("streams must not contain duplicates")
+
+    worklist_plan, worklist_warnings = None, []
+    if worklist_path:
+        worklist_plan, worklist_warnings = load_worklist(worklist_path, start, end, streams)
+        if not worklist_plan:
+            detail = "\n".join(worklist_warnings)
+            raise ValueError("worklist has no supported entries matching the filters" + ("\n" + detail if detail else ""))
+        worklist_warnings.extend(describe_daily_unions(worklist_plan))
+        selected_periods = sorted(worklist_plan)
+        origins = {origin for entries in worklist_plan.values() for origin in entries}
+        streams = [stream for stream in STREAM_NAMES if stream in origins]
+        used = {product for entries in worklist_plan.values() for products in entries.values() for product in products}
+        processing = [product for product in PROCESSING if product in used]
     else:
-        processing = args.processing or args.selected or settings.get("processing", [])
-        if args.processing and args.selected:
-            processing = args.processing + args.selected
-    if not isinstance(processing, list) or not processing:
-        raise ValueError("select at least one processing type")
-    if any(item not in PROCESSING for item in processing):
-        raise ValueError("unknown processing type in " + repr(processing))
-    processing = list(dict.fromkeys(processing))
+        selected_periods = periods(start, end)
+        if args.all:
+            processing = list(PROCESSING)
+        else:
+            processing = args.processing or args.selected or settings.get("processing", [])
+            if args.processing and args.selected:
+                processing = args.processing + args.selected
+        if not isinstance(processing, list) or not processing:
+            raise ValueError("select at least one processing type")
+        if any(item not in PROCESSING for item in processing):
+            raise ValueError("unknown processing type in " + repr(processing))
+        processing = list(dict.fromkeys(processing))
     nbatch = value("nbatch", 4)
     max_batches = value("max_period_batches", 1)
     for name, number in (("nbatch", nbatch), ("max-period-batches", max_batches)):
@@ -171,15 +209,6 @@ def resolve_settings(args):
             raise ValueError("ECF_PORT must be an integer") from exc
     if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
         raise ValueError("ecf-port must be an integer between 1 and 65535")
-    streams = value("streams", os.environ.get("ECFPROJ_STREAMS") or "no-ar-pa")
-    if isinstance(streams, str):
-        streams = streams.split(",")
-    if (not isinstance(streams, list) or not streams
-            or any(not isinstance(stream, str) or stream not in STREAM_NAMES for stream in streams)):
-        raise ValueError("streams must be selected from " + ", ".join(STREAM_NAMES))
-    if len(set(streams)) != len(streams):
-        raise ValueError("streams must not contain duplicates")
-
     param_set = value("parameter_set", "default")
     loader = ConfigLoader()
     loader.validate()
@@ -206,6 +235,8 @@ def resolve_settings(args):
         if override is not None:
             key = "fc-sfc" if level == "fc-sfc" else ("fc-" if level == "acc" else "an-") + level
             overrides[key] = override
+    if worklist_path and (overrides or value("param_levels") is not None):
+        raise ValueError("--worklist cannot be combined with parameter or level overrides")
     allowed_overrides = {"an-hl", "an-ml", "an-pl", "an-sfc", "an-sol", "fc-acc", "fc-sfc"}
     if any(not isinstance(key, str) for key in overrides):
         raise ValueError("parameter override names must be strings")
@@ -301,6 +332,7 @@ def resolve_settings(args):
         raise ValueError("force, dry_run and suspended must be booleans")
     return {
         "periods": selected_periods, "processing": processing, "params": parameter_values,
+        "worklist": worklist_plan, "worklist_warnings": worklist_warnings,
         "levels": selected_levels, "fc_sfc_override": "fc-sfc" in overrides,
         "suite_name": suite_name, "config": config, "nbatch": nbatch,
         "max_period_batches": max_batches, "streams": streams, "dbase": dbase,
@@ -351,16 +383,26 @@ def build_suite(settings, ec):
     suite.add_limit("par", settings["parallel_limit"])
     suite.add_limit("period_batches", settings["max_period_batches"])
     batches = []
-    if "daily-sums" in settings["processing"]:
+    if "daily-sums" in settings["processing"] and settings["worklist"] is None:
         batches = ParameterManager().split_params_into_batches(settings["params"]["FC_ACC"], settings["nbatch"])
         for index, batch in enumerate(batches, 1):
             suite.add_variable(f"CARRA_PAR_FC_ACC_batch{index}", batch.replace("/", " "))
-    selected = set(settings["processing"])
+    batch_count = len(batches)
     for period in settings["periods"]:
         family = suite.add_family(period)
         family.add_variable("CARRA_PERIOD", period)
         family.add_inlimit(ec.InLimit("period_batches", "", 1, True, False))
         for stream in settings["streams"]:
+            products = None if settings["worklist"] is None else settings["worklist"][period].get(stream)
+            if settings["worklist"] is not None and products is None:
+                continue
+            selected = set(settings["processing"] if products is None else products)
+            daily_levels = settings["levels"] if products is None else [
+                level for level in LEVELS if "AN_" + level.upper() in products.get("daily-means-analysis", {})
+            ]
+            monthly_levels = settings["levels"] if products is None else [
+                level for level in LEVELS if "AN_" + level.upper() in products.get("monthly-means-analysis", {})
+            ]
             run = family.add_family(STREAM_NAMES[stream])
             run.add_variable("ECFPROJ_STREAM", stream)
             daily = run.add_family("daily") if selected.intersection({
@@ -370,18 +412,40 @@ def build_suite(settings, ec):
                 "monthly-means-analysis", "monthly-sums", "monthly-minmax",
             }) else None
             archive = run.add_family("archive")
+            if products is not None and daily is not None and "daily-sums" in selected:
+                sum_params = daily_input_params(products, "daily-sums", "FC_ACC")
+                batches = ParameterManager().split_params_into_batches("/".join(sum_params), settings["nbatch"])
+                daily.add_variable("CARRA_PIPE_FC_ACC", "/".join(sum_params))
+                for index, batch in enumerate(batches, 1):
+                    daily.add_variable(f"CARRA_PAR_FC_ACC_batch{index}", batch.replace("/", " "))
+                batch_count = max(batch_count, len(batches))
+            elif products is not None:
+                batches = []
             daily_an = []
             daily_sums = []
             if daily is not None:
                 if "daily-means-analysis" in selected:
-                    for level in settings["levels"]:
+                    for level in daily_levels:
                         name = f"daily_mean_an_insta_{level}"
-                        daily.add_task(name)
+                        task = daily.add_task(name)
+                        if products is not None:
+                            key = "AN_" + level.upper()
+                            task.add_variable("CARRA_PIPE_" + key, "/".join(
+                                daily_input_params(products, "daily-means-analysis", key)
+                            ))
                         daily_an.append(name)
                 if "daily-means-forecast" in selected:
-                    daily.add_task("daily_mean_fc_sfc")
+                    task = daily.add_task("daily_mean_fc_sfc")
+                    if products is not None:
+                        task.add_variable("CARRA_PIPE_FC_SFC_IN", "/".join(
+                            products["daily-means-forecast"]["FC_SFC_IN"]
+                        ))
                 if "daily-minmax" in selected:
-                    daily.add_task("daily_minmax_fc_sfc")
+                    task = daily.add_task("daily_minmax_fc_sfc")
+                    if products is not None:
+                        task.add_variable("CARRA_PIPE_FC_SFC_MM", "/".join(
+                            daily_input_params(products, "daily-minmax", "FC_SFC_MM")
+                        ))
                 for index in range(1, len(batches) + 1):
                     name = f"daily_sum_fc_sfc_batch{index}"
                     daily.add_task(name)
@@ -389,20 +453,33 @@ def build_suite(settings, ec):
             monthly_an = []
             if monthly is not None:
                 if "monthly-means-analysis" in selected:
-                    for level in settings["levels"]:
+                    for level in monthly_levels:
                         name = f"monthly_means_an_insta_{level.upper()}"
                         task = monthly.add_task(name)
-                        if "daily-means-analysis" in selected:
+                        if products is not None:
+                            key = "AN_" + level.upper()
+                            task.add_variable("CARRA_PIPE_" + key, "/".join(
+                                products["monthly-means-analysis"][key]
+                            ))
+                            if level == "sfc":
+                                task.add_variable("CARRA_MONTHLY_AN_SFC_PARAMS", "/".join(
+                                    products["monthly-means-analysis"][key]
+                                ))
+                        if level in daily_levels and "daily-means-analysis" in selected:
                             task.add_trigger(f"../daily/daily_mean_an_insta_{level} == complete")
                         monthly_an.append(name)
                 if "monthly-sums" in selected:
                     name = "monthly_means_of_daily_sums"
                     task = monthly.add_task(name)
+                    if products is not None:
+                        task.add_variable("CARRA_PIPE_FC_ACC", "/".join(products["monthly-sums"]["FC_ACC"]))
                     if daily_sums:
                         task.add_trigger("(" + " and ".join(f"(../daily/{item} == complete)" for item in daily_sums) + ")")
                 if "monthly-minmax" in selected:
                     name = "monthly_minmax"
                     task = monthly.add_task(name)
+                    if products is not None:
+                        task.add_variable("CARRA_SELECTED_FC_SFC", "/".join(products["monthly-minmax"]["FC_SFC_MM"]))
                     if "daily-minmax" in selected:
                         task.add_trigger("../daily/daily_minmax_fc_sfc == complete")
             archive_tasks = (
@@ -417,8 +494,17 @@ def build_suite(settings, ec):
             for selection, name, source_family, sources in archive_tasks:
                 if selection in selected:
                     conditions = [f"(../{source_family}/{source} == complete)" for source in sources]
-                    archive.add_task(name).add_trigger(" and ".join(conditions))
-    return defs, len(batches)
+                    task = archive.add_task(name)
+                    task.add_trigger(" and ".join(conditions))
+                    if products is not None:
+                        for key, params in products[selection].items():
+                            task.add_variable("CARRA_PIPE_" + key, "/".join(params))
+                        if selection in ("daily-means-analysis", "monthly-means-analysis"):
+                            levels = daily_levels if selection == "daily-means-analysis" else monthly_levels
+                            task.add_variable("CARRA_SELECTED_LEVELS", " ".join(levels))
+                        elif selection in ("daily-minmax", "monthly-minmax"):
+                            task.add_variable("CARRA_SELECTED_FC_SFC", "/".join(products[selection]["FC_SFC_MM"]))
+    return defs, batch_count
 
 
 def prepare_submission(settings, batch_count):
@@ -443,6 +529,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         settings = resolve_settings(args)
+        for warning in settings["worklist_warnings"]:
+            print(f"WARNING: {warning}", file=sys.stderr)
         try:
             import ecflow as ec
         except ImportError as exc:
