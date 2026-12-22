@@ -92,6 +92,9 @@ Blue: filler. Gray: SLURM, by itself. Orange: nhx. Green: shared by the team.
    list or named directly (`claim_months.sh no-ar-ce 199605-199612`), and
    writes `$FILLROOT/claimed.txt`: every month you hold as planned.
 2. **Submit** (filler): `bin/run_months.sh` queues each month's jobs, in lanes.
+   SLURM allows 100 queued jobs per user (MaxSubmit), about 15 months: add
+   `--max-jobs 90` and rerun the same command to top up as months finish
+   (months already submitted are skipped).
 3. **Each month in SLURM**: fetch only the blocks the month lacks (see
    `needs.txt` below) → verify field counts against the manifest → compute AN
    means per level type and FC sums/means → finish: write the archive script,
@@ -137,7 +140,7 @@ ledger".
 | Plan | `python3 bin/worklist.py $C --origin no-ar-cw --first 199601 --last 199912 --out $FILLROOT/worklist.txt` |
 | Claim | `bin/claim_months.sh $FILLROOT/worklist.txt --limit 100 --dry-run` (drop `--dry-run` to claim) |
 | Claim specific months | `bin/claim_months.sh no-ar-ce 199602 199605-199612 --dry-run` (single periods or FIRST-LAST ranges) |
-| Submit | `bin/run_months.sh $FILLROOT/claimed.txt --census $C --lanes 1 --limit 100 --dry-run` (drop `--dry-run` to submit) |
+| Submit / top up | `bin/run_months.sh $FILLROOT/claimed.txt --census $C --lanes 2 --limit 1000 --max-jobs 90 --dry-run` (drop `--dry-run` to submit) |
 | Retry failed | `bin/run_months.sh $FILLROOT/claimed.txt --census $C --retry-failed` |
 | Runner status | `bin/runner_status.sh` |
 | Team progress | `python3 bin/progress.py --census $C --years` (per year and per person) |

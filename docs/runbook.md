@@ -358,3 +358,19 @@ more adds to it; submitted months become `running` and drop out of it.
 A claimed month is `planned` under your name; the runner skips any month another
 person holds (unless they marked it `failed`), so two fillers never run the same
 month. `fill_period.sh` reads the same `LEDGER`.
+
+### Long batches: topping up
+
+SLURM allows 100 queued jobs per user (association MaxSubmit; check with
+`sacctmgr show assoc user=$USER format=account,maxsubmit,maxjobs`). A month is
+5-9 jobs, so one submit holds about 15 months. Rerun the same command to top up
+as months finish; months already submitted are skipped:
+
+```bash
+bin/run_months.sh $FILLROOT/claimed.txt --census $C --lanes 2 --limit 1000 --max-jobs 90
+```
+
+`--max-jobs 90` stops before your queue would pass 90 jobs, leaving room under
+the limit. Without it the runner stops at the first refused submit (exit 3).
+New months go into the lane with the fewest months queued. Planned for January:
+ecFlow (with the merge of Åsmund's suite), which feeds months as they finish.

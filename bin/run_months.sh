@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run_months.sh WORKLIST [--lanes N] [--limit M] [--ahead K] [--serial-groups]
+# run_months.sh WORKLIST [--lanes N] [--limit M] [--ahead K] [--max-jobs J] [--serial-groups]
 #                        [--census DIR | --full] [--retry-failed] [--dry-run]
 #
 # Production runner: fills whole months, all products, one pass per month.
@@ -32,13 +32,15 @@
 # Watch with runner_status.sh; nhx archives ready months with nhx_submit_ready.sh.
 
 set -uo pipefail
-WL="${1:?usage: run_months.sh WORKLIST [--lanes N] [--limit M] [--ahead K] [--serial-groups] [--retry-failed] [--dry-run]}"; shift
+WL="${1:?usage: run_months.sh WORKLIST [--lanes N] [--limit M] [--ahead K] [--max-jobs J] [--serial-groups] [--retry-failed] [--dry-run]}"; shift
 LANES=2; LIMIT=10; AHEAD=1; SERIAL=0; RETRY=0; DRY=0; FULL=0; CENSUS="${CENSUS:-}"
+MAXJOBS=0   # --max-jobs J: stop before your queue would pass J jobs (SLURM's submit limit)
 while [ $# -gt 0 ]; do
   case "$1" in
     --lanes) LANES="$2"; shift 2;;
     --limit) LIMIT="$2"; shift 2;;
     --ahead) AHEAD="$2"; shift 2;;
+    --max-jobs) MAXJOBS="$2"; shift 2;;
     --serial-groups) SERIAL=1; shift;;
     --census) CENSUS="$2"; shift 2;;
     --full) FULL=1; shift;;
@@ -76,7 +78,7 @@ if [ -s "$LANEFILE" ] && [ "$DRY" -eq 0 ]; then
 fi
 save_lanes() { : > "$LANEFILE"; for ((i=0; i<LANES; i++)); do echo "${LV[$i]:-} ${LF[$i]:-}" >> "$LANEFILE"; done; }
 
-n=0
+n=0; BUDGET=0; FAILED=0
 while read -r ORIGIN PERIOD _; do
   [ -n "${ORIGIN:-}" ] || continue
   case "$ORIGIN" in \#*) continue;; esac
@@ -103,7 +105,13 @@ while read -r ORIGIN PERIOD _; do
   elif [ "$FULL" -eq 0 ]; then
     echo "note: no census report for $ORIGIN $PERIOD ($G): fetching every group"
   fi
-  lane=$(( n % LANES ))
+  # the lane with the fewest months still to finish (balanced across calls,
+  # e.g. the feeder adding a few months at a time)
+  lane=0; best=999999
+  for ((i=0; i<LANES; i++)); do
+    c=0; [ -n "${LF[$i]:-}" ] && c=$(tr ',' '\n' <<< "${LF[$i]}" | grep -c .)
+    [ "$c" -lt "$best" ] && { best=$c; lane=$i; }
+  done
 
   # dependencies of this month's stages: previous fetch in the lane verified,
   # and the month AHEAD+1 places back in the lane finished (disk bound)
@@ -121,6 +129,12 @@ while read -r ORIGIN PERIOD _; do
     LV[$lane]="V$n"; LF[$lane]="${LF[$lane]:-}${LF[$lane]:+,}F$n"; n=$((n+1)); continue
   fi
 
+  if [ "$MAXJOBS" -gt 0 ]; then              # at most 12 jobs per month
+    q=$(squeue -h -u "$ME" 2>/dev/null | wc -l)
+    if [ $((q + 12)) -gt "$MAXJOBS" ]; then
+      echo "job budget reached: $q jobs queued, --max-jobs $MAXJOBS"; BUDGET=1; break
+    fi
+  fi
   mkdir -p "$W"
   python3 "$GEN" --period "$PERIOD" --origin "$ORIGIN" --config "$CFG" ${PRODUCTS:+--products "$PRODUCTS"} \
       ${blocks:+--only-blocks "$blocks"} --outdir "$W" > "$W/gen.log" 2>&1 \
@@ -158,7 +172,8 @@ while read -r ORIGIN PERIOD _; do
   fi
   if [ "$ok" -ne 1 ]; then
     [ "${#jobs[@]}${#comp[@]}" != "00" ] && scancel "${jobs[@]}" "${comp[@]}" 2>/dev/null
-    echo "sbatch FAILED for $ORIGIN $PERIOD: its jobs were cancelled"; continue
+    echo "sbatch FAILED for $ORIGIN $PERIOD: its jobs were cancelled; stopping (submit limit?)"
+    FAILED=1; break
   fi
   jobs+=("${comp[@]}" "$kj")
   echo "${jobs[*]}" > "$W/runner.jobs"
@@ -170,4 +185,5 @@ while read -r ORIGIN PERIOD _; do
   save_lanes
   n=$((n+1))
 done < "$WL"
-echo "$n month(s) submitted in $LANES lane(s)"
+echo "$n month(s) $( [ "$DRY" -eq 1 ] && echo 'would be ' )submitted in $LANES lane(s)"
+[ "$FAILED" -eq 0 ] || exit 3
