@@ -2,7 +2,7 @@
 #This file is sourced by all of them
 #source /perm/nhd/CARRA2/harp-data-pipeline/config/config.aa
 
-ARPROJ_LIB="/perm/nhd/CARRA2/harp-data-pipeline"
+ARPROJ_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 
 #some functions I use for the dates. Copy locally if needed
 #if [ -z ${ARPROJ_LIB} ]; then
@@ -12,7 +12,17 @@ ARPROJ_LIB="/perm/nhd/CARRA2/harp-data-pipeline"
 #source ${ARPROJ_LIB}/bin/utils.sh
 #fi
 
-source ${ARPROJ_LIB}/bin/utils.sh
+: "${MEANS_TOOLS_DIR:=$ARPROJ_LIB/bin}"
+if [ ! -f "$MEANS_TOOLS_DIR/utils.sh" ]; then
+    echo "Error: $MEANS_TOOLS_DIR/utils.sh not found; set MEANS_TOOLS_DIR." >&2
+    return 1
+fi
+if [ ! -x "$MEANS_TOOLS_DIR/grib_mean.x" ]; then
+    echo "Error: $MEANS_TOOLS_DIR/grib_mean.x is not executable; set MEANS_TOOLS_DIR." >&2
+    return 1
+fi
+source "$MEANS_TOOLS_DIR/utils.sh" || return 1
+export MEANS_TOOLS_DIR
 
 
 # set the account for SBUs
@@ -86,9 +96,13 @@ export CARRA_PAR_AN_SFC_ARXIV="31/34/78/79/134/151/165/166/167/235244/207/235/30
 
 export CARRA_PAR_FC_SFC_MM_ARXIV="201/202" #CARRA2. only archiving these two since gust has problem with the headers
 
+source "$ARPROJ_LIB/bash/archiving/config/apply_mars_overrides.sh"
+
 # Set the first path of destination directory
 export MEANS_OUTPUT=$SCRATCH/mars-pull/carra2
+export MEANS_OUTPUT_FAC2="${MEANS_OUTPUT_FAC2:-$MEANS_OUTPUT}"
 
 
 #the binary for grib_mean
-export gmean=/perm/nhd/CARRA2/harp-data-pipeline/bin/grib_mean.x
+export gmean="${MEANS_TOOLS_DIR}/grib_mean.x"
+export MAXDAY_MMEANS=27

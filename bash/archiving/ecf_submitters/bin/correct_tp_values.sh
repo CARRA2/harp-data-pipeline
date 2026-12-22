@@ -1,13 +1,5 @@
 #!/usr/bin/env bash
-if [ -f ./env.sh ]; then
-  source ./env.sh 
-else
-  source $ECFPROJ_LIB/share/config/config.aa
-fi
-
-
-
-if [ -z $1 ]; then
+if [ -z "${1:-}" ]; then
  echo "This script acts only on monthly means file of type sfc"
  echo "It will only select the parameter total precipitation"
  echo "and set any negative minimum value to zero"
@@ -18,7 +10,31 @@ if [ -z $1 ]; then
  exit 1
 else
  PERIOD=$1
- DOM=$2
+ DOM=${2:-}
+fi
+if [ "$#" -ge 2 ]; then
+  shift 2
+else
+  shift
+fi
+if [ "$#" -gt 0 ]; then
+  if [ "$#" -ne 2 ] || [ "$1" != "--output-dir" ] || [[ "$2" != /* ]]; then
+    echo "ERROR: expected --output-dir with an absolute directory" >&2
+    exit 1
+  fi
+  explicit_output=$2
+  readonly explicit_output
+  module load ecmwf-toolbox python3 || { echo "ERROR: Could not load runtime modules" >&2; exit 1; }
+  MEANS_OUTPUT=$explicit_output
+else
+  if [ -f ./env.sh ]; then
+    source ./env.sh
+  else
+    source "$ECFPROJ_LIB/share/config/config.aa"
+  fi
+  ml conda
+  conda activate glat || { echo "ERROR: Could not activate glat environment" >&2; exit 1; }
+
 fi
 
 export JOB_NAME_DMEANS=$PERIOD
@@ -27,8 +43,6 @@ export JOB_NAME_DMEANS=$PERIOD
 #SBATCH --account=$SBU_CARRA_MEANS
 #SBATCH --job-name=$JOB_NAME_DMEANS
 
-ml conda
-conda activate glat
 
 YYYY=$(echo $PERIOD | awk '{print substr($1,1,4)}')
 MM=$(echo $PERIOD | awk '{print substr($1,5,6)}')
@@ -51,23 +65,24 @@ check_min()
 
 set_min_to_zero()
 {
-if [ -z $DOM ]; then
+if [ -z "$DOM" ]; then
    echo "provide domain (ie, no-ar-pa)"
    exit 1
 else
     echo "Doing $DOM"
-    for F in $MEANS_OUTPUT/$DOM/$YYYY/$MM/SUMS/monthly_mean_accum_${DOM}_fc_sfc_${PERIOD}_228228.grib2; do
-      if [ ! -f $F ] ; then
+    for F in "$MEANS_OUTPUT/$DOM/$YYYY/$MM/SUMS/monthly_mean_accum_${DOM}_fc_sfc_${PERIOD}_228228.grib2"; do
+      if [ ! -f "$F" ] ; then
         echo "$F missing!"
         echo "Note in this case field is expected to be on separate file"
         exit 1
       fi
-      OUT=$MEANS_OUTPUT/$DOM/$YYYY/$MM/SUMS/$(basename $(basename $F) .grib2)_corr.grib2
-      ${ECFPROJ_LIB}/bin/set_tp_to_zero.py $F $OUT $DOM $PERIOD
+      OUT=${F%.grib2}_corr.grib2
+      python3 "$(dirname "${BASH_SOURCE[0]}")/set_tp_to_zero.py" "$F" "$OUT" "$DOM" "$PERIOD" \
+        || { echo "ERROR: Failed to correct $F" >&2; exit 1; }
       echo "Checking min value of tp after correction"
-      grib_get -F "%.6f" -p minimum -w shortName=tp $OUT
+      grib_get -F "%.6f" -p minimum -w shortName=tp "$OUT" || exit 1
       #replace original file
-      mv $OUT $F
+      mv "$OUT" "$F" || exit 1
     done
 fi
 }

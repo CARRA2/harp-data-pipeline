@@ -3,25 +3,64 @@
 # BACKLOG for HL levels, AN files
 # All data is staged, retrieved and processed below. The output is one single file
 # The output is one file per day with all the daily means for the given level type
-#source $ECFPROJ_LIB/share/config/config.aa
-if [ -f ./env.sh ]; then
-  source ./env.sh
-else
-  source $ECFPROJ_LIB/share/config/config.aa
+
+fail() {
+  echo "ERROR: $*" >&2
+  exit 1
+}
+
+if [ "$#" -lt 2 ]; then
+  fail "Usage: $0 YYYYMM ORIGIN [DAY_START DAY_END] --params PARAMS --expver VERSION --output-dir DIR --means-tools-dir DIR"
 fi
+period=$1
+origin=$2
+shift 2
+explicit_params=""
+explicit_expver=""
+explicit_output=""
+explicit_tools=""
+days=()
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --params|--expver|--output-dir|--means-tools-dir)
+      option=$1
+      [ "$#" -ge 2 ] && [ -n "$2" ] && [[ "$2" != --* ]] || fail "$option requires a value"
+      case "$option" in
+        --params) explicit_params=${2//,//} ;;
+        --expver) explicit_expver=$2 ;;
+        --output-dir) explicit_output=$2 ;;
+        --means-tools-dir) explicit_tools=$2 ;;
+      esac
+      shift 2
+      ;;
+    --*) fail "Unknown option: $1" ;;
+    *)
+      [ "${#days[@]}" -lt 2 ] || fail "Expected at most two day arguments"
+      days+=("$1")
+      shift
+      ;;
+  esac
+done
+explicit_params=${explicit_params//,/\/}
+[[ "$explicit_params" =~ ^[0-9]+(/[0-9]+)*$ ]] || fail "--params must contain numeric codes separated by commas or slashes"
+[[ "$explicit_expver" =~ ^[a-zA-Z0-9]+$ ]] || fail "--expver must be alphanumeric"
+[[ "$explicit_output" = /* ]] || fail "--output-dir must be an absolute directory"
+[[ "$explicit_tools" = /* ]] || fail "--means-tools-dir must be an absolute directory"
+readonly explicit_params explicit_expver explicit_output explicit_tools
 
+module load ecmwf-toolbox eclib || fail "Could not load runtime modules"
+[ -f "$explicit_tools/utils.sh" ] || fail "Missing $explicit_tools/utils.sh"
+[ -x "$explicit_tools/grib_mean.x" ] || fail "Missing executable $explicit_tools/grib_mean.x"
+source "$explicit_tools/utils.sh" || fail "Could not load utilities"
+grib_checker="$(dirname "${BASH_SOURCE[0]}")/../../config/grib_limit_checker.py"
+MEANS_OUTPUT=$explicit_output
+gmean="$explicit_tools/grib_mean.x"
 
-#source env.sh #set some environment variables below
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
 #SBATCH --account=$SBU_CARRA_MEANS
 
-ml ecmwf-toolbox #eccodes and the like
-ml eclib # includes scripts like newdata to get correct dates, including leap years
-
-#gmean=/home/nhd/scripts/carra/carra_means/src/grib_mean.x now in env.sh
-
-expver=prod
+expver=$explicit_expver
 class=rr
 stream=oper
 type=an  
@@ -29,7 +68,7 @@ step=3
 levtype=hl
 #levelist="500/400/300/250/200/150/100/75/50/30/15"  CARRA1
 levelist=15/30/50/75/100/150/200/250/300/400/500/750/1000/1250/1500/2000/2500/3000 #CARRA2 has more levels
-param=$CARRA_PAR_AN_HL
+param=$explicit_params
 
 # Set the Internal Field Separator to "/"
 IFS='/'
@@ -38,24 +77,11 @@ read -ra all_params <<< "$param"
 unset IFS #Otherwise this will fuck up my loops below
 
 
-if [[ -z $1 ]]; then
-  echo "Please provide period and domain to process"
-  echo "Example: 202106 no-ar-pa"
-  exit 1
-else
-  period=$1
-  origin=$2
-  day_beg=$3
-  day_end=$4
-  #If I give two extra arguments it will set the initial and final of the month
-  #Otherwise it will do the whole month. This is just for testing
-  YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
-  MM=$(substring $period 5 6)
-  maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
-  [ -z $day_beg ] && day_beg=01
-  [ -z $day_end ] && day_end=$MAXDAY
-
-fi
+YYYY=$(substring $period 1 4)
+MM=$(substring $period 5 6)
+maxday_month
+day_beg=${days[0]:-01}
+day_end=${days[1]:-$MAXDAY}
 
 YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
 MM=$(substring $period 5 6)
@@ -93,8 +119,22 @@ for param in "${all_params[@]}"; do
 eof
   base=$(basename $gfile)
   mfile=$WDIR/daily_mean_${base}
+  if python3 "$grib_checker" "$gfile"; then
+    :
+  else
+    status=$?
+    if [ "$status" -eq 3 ]; then
+      if ! rm -f -- "$gfile" "$mfile"; then
+        echo "ERROR: Failed to remove GRIB files with invalid limits for $date" >&2
+        exit 1
+      fi
+      continue
+    fi
+    echo "ERROR: GRIB limit check failed for $gfile (status $status)" >&2
+    exit "$status"
+  fi
 
-  $gmean -k time,step -i $gfile -o $mfile -n 8
+  $gmean -k time,step -i $gfile -o $mfile -n 8 || { rm -f "$mfile"; echo " WARNING: Failed to calculate daily mean for $gfile"; }
   chmod 755 $mfile
 
 done #param

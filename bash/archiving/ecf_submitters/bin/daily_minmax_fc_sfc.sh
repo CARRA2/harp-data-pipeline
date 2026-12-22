@@ -7,25 +7,69 @@
 # They are all min/max or some sort. The daily mean of the day is based on the
 # min or max or the corresponding variable. See below for details
 
-#source env.sh #set some environment variables below
-#source $ECFPROJ_LIB/share/config/config.aa
-if [ -f ./env.sh ]; then
-  source ./env.sh
-else
-  source $ECFPROJ_LIB/share/config/config.aa
+fail() {
+  echo "ERROR: $*" >&2
+  exit 1
+}
+
+if [ "$#" -lt 2 ]; then
+  fail "Usage: $0 YYYYMM ORIGIN [DAY_START DAY_END] --params PARAMS --expver VERSION --output-dir DIR --means-tools-dir DIR"
 fi
+period=$1
+origin=$2
+shift 2
+explicit_params=""
+explicit_expver=""
+explicit_output=""
+explicit_tools=""
+days=()
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --params|--expver|--output-dir|--means-tools-dir)
+      option=$1
+      [ "$#" -ge 2 ] && [ -n "$2" ] && [[ "$2" != --* ]] || fail "$option requires a value"
+      case "$option" in
+        --params) explicit_params=$2 ;;
+        --expver) explicit_expver=$2 ;;
+        --output-dir) explicit_output=$2 ;;
+        --means-tools-dir) explicit_tools=$2 ;;
+      esac
+      shift 2
+      ;;
+    --*) fail "Unknown option: $1" ;;
+    *)
+      [ "${#days[@]}" -lt 2 ] || fail "Expected at most two day arguments"
+      days+=("$1")
+      shift
+      ;;
+  esac
+done
+explicit_params=${explicit_params//,/\/}
+[[ "$explicit_params" =~ ^[0-9]+(/[0-9]+)*$ ]] || fail "--params must contain numeric codes separated by commas or slashes"
+[[ "$explicit_expver" =~ ^[a-zA-Z0-9]+$ ]] || fail "--expver must be alphanumeric"
+[[ "$explicit_output" = /* ]] || fail "--output-dir must be an absolute directory"
+[[ "$explicit_tools" = /* ]] || fail "--means-tools-dir must be an absolute directory"
+IFS=/ read -ra selected_params <<< "$explicit_params"
+for selected_param in "${selected_params[@]}"; do
+  case "$selected_param" in
+    201|202|228029) ;;
+    *) fail "Unsupported min/max parameter: $selected_param" ;;
+  esac
+done
+readonly explicit_params explicit_expver explicit_output explicit_tools
+
+module load ecmwf-toolbox eclib || fail "Could not load runtime modules"
+[ -f "$explicit_tools/utils.sh" ] || fail "Missing $explicit_tools/utils.sh"
+source "$explicit_tools/utils.sh" || fail "Could not load utilities"
+MEANS_OUTPUT=$explicit_output
+param=$explicit_params
+expver=$explicit_expver
 
 
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
 #SBATCH --account=$SBU_CARRA_MEANS
 
-ml ecmwf-toolbox #eccodes and the like
-ml eclib # includes scripts like newdata to get correct dates, including leap years
-#source $HOME/bin/utils.sh #a few other functions I need below
-#gmean=/home/nhd/scripts/carra/carra_means/src/grib_mean.x
-
-expver=prod
 class=rr
 stream=oper
 type=fc
@@ -40,31 +84,14 @@ levelist=off
 #Maximum 2m temperature since previous post-processing  CODE: 201 
 #Minimum 2m temperature since previous post-processing  CODE: 202
 
-param=$CARRA_PAR_FC_SFC #This is only used in the mars "staging" part. The retrievals are done separately
-
-
-if [[ -z $1 ]]; then
-  echo "Please provide period and domain to process"
-  echo "Example: 202106 no-ar-cw"
-  exit 1
-else
-  period=$1
-  origin=$2
-  day_beg=$3
-  day_end=$4
-  #If I give two extra arguments it will set the initial and final of the month
-  #Otherwise it will do the whole month. This is just for testing
-  YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
-  MM=$(substring $period 5 6)
-  maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
-  [ -z $day_beg ] && day_beg=01
-  [ -z $day_end ] && day_end=$MAXDAY
-fi
-
 YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
 MM=$(substring $period 5 6)
+maxday_month
+day_beg=${days[0]:-01}
+day_end=${days[1]:-$MAXDAY}
 
-WDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM ; [[ ! -d $WDIR ]] && mkdir -p $WDIR
+WDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM
+mkdir -p -- "$WDIR" || fail "Could not create output directory $WDIR"
 
 maxday_month #from $HOME/bin/utils.sh, requires MM and YYYY to be set
 #get the date of yesterday for the start of the period
@@ -73,6 +100,8 @@ date_beg=${period}${day_beg}
 
 #Call the mars staging first...
 alldates="$date_beg/TO/$date_end"
+printf 'Effective settings: period=%s origin=%s params=%s expver=%s dates=%s output=%s\n' \
+  "$period" "$origin" "$param" "$expver" "$alldates" "$MEANS_OUTPUT"
 #param="all"
 echo "Doing mars staging for the period $date_beg to $date_end"
 com="origin=$origin,expver=$expver,class=$class,stream=$stream,type=$type,step=$step,levtype=$levtype,levelist=$levelist,param=$param"
@@ -86,7 +115,8 @@ for date in $(seq -w $date_beg $date_end); do
     #merging everything in one file at the end, since I do not want to re-write the variables
     # (maybe there is a way to do that)
 
-    #tmax
+    minmax_files=()
+    if [[ "/$param/" == */201/* ]]; then
     g_tmax=$WDIR/201_${origin}_${type}_${levtype}_${date}.grib2
     com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=201,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
      mars << eof
@@ -94,8 +124,11 @@ for date in $(seq -w $date_beg $date_end); do
      compute, formula="max(max2t)",
      target="$g_tmax"
 eof
+    minmax_files+=("$g_tmax")
+    fi
 
     #tmin
+    if [[ "/$param/" == */202/* ]]; then
     g_tmin=$WDIR/202_${origin}_${type}_${levtype}_${date}.grib2
     com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=202,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
      mars << eof
@@ -103,8 +136,11 @@ eof
      compute, formula="min(min2t)",
      target="$g_tmin"
 eof
+    minmax_files+=("$g_tmin")
+    fi
 
     #10m wind gust
+    if [[ "/$param/" == */228029/* ]]; then
     g_wg=$WDIR/228029_${origin}_${type}_${levtype}_${date}.grib2
     com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=228029,time=0000/0300/0600/0900/1200/1500/1800/2100,step=1/2/3"
     #com="origin=$origin,date=$date,expver=$expver,class=$class,stream=$stream,type=$type,levtype=$levtype,levelist=$levelist,param=228029,time=0000/0300/0600/0900/1200/1500/1800/2100,step=3/4/5"
@@ -113,6 +149,8 @@ eof
      compute, formula="max(10fg)",
      target="$g_wg"
 eof
+    minmax_files+=("$g_wg")
+    fi
 #
 #    #10m eastward wind gust
 #    g_wge=$WDIR/260646_${origin}_${type}_${levtype}_${date}.grib2
@@ -132,13 +170,13 @@ eof
 #     target="$g_wgn"
 #eof
     gfile=$WDIR/${origin}_${type}_${levtype}_${date}.grib2
-    base=$(basename $gfile)
+    base=$(basename "$gfile")
     mfile=$WDIR/daily_minmax_${base}
-    cat $g_tmin $g_tmax $g_wg  > $mfile
-  chmod 755 $mfile
+    cat "${minmax_files[@]}" > "$mfile"
+  chmod 755 "$mfile"
 
 done
 
 #remove the temporary files
-rm -f $WDIR/201_${origin}_${type}_${levtype}_*.grib2
-rm -f $WDIR/202_${origin}_${type}_${levtype}_*.grib2
+rm -f "$WDIR"/201_${origin}_${type}_${levtype}_*.grib2
+rm -f "$WDIR"/202_${origin}_${type}_${levtype}_*.grib2

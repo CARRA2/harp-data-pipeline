@@ -1,6 +1,5 @@
 %include <%SUB_H%>
 %include <head.h>
-%include <ecfprojhead.h>
 
 %manual
 daily_mean_an_sfc.ecf:
@@ -21,8 +20,11 @@ DESCRIPTION:
 
 ORIGIN=%ECFPROJ_STREAM%
 MEANS_SCR=%MEANS_SCR%
-${MEANS_SCR}/daily_mean_an_insta_sol.sh $CARRA_PERIOD $ORIGIN || exit 1
-${MEANS_SCR}/confirm_daily_means.sh $CARRA_PERIOD $ORIGIN an sol || exit 1
+"${MEANS_SCR}/daily_mean_an_insta_sol.sh" "$CARRA_PERIOD" "$ORIGIN" \
+  --params "%CARRA_PIPE_AN_SOL:__unset__%" --expver "%CARRA_MARS_EXPVER:prod%" \
+  --output-dir "%MEANS_OUTPUT:__unset__%" --means-tools-dir "%MEANS_TOOLS_DIR:__unset__%" || exit 1
+"${MEANS_SCR}/confirm_daily_means.sh" "$CARRA_PERIOD" "$ORIGIN" an sol \
+  --output-dir "%MEANS_OUTPUT:__unset__%" --means-tools-dir "%MEANS_TOOLS_DIR:__unset__%" || exit 1
 %include <tail.h>
 
 %comment

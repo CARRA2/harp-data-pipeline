@@ -192,6 +192,8 @@ suite.add_variable("SUB_H",             "sbatch." + ECFPROJ_CONFIG + ".h")
 suite.add_variable("TASK",           "")
 suite.add_variable("CARRA_PERIOD",CARRA_PERIOD)
 suite.add_variable("MEANS_SCR", MEANS_SCR)
+suite.add_variable("MEANS_TOOLS_DIR", os.environ["MEANS_TOOLS_DIR"])
+suite.add_variable("CARRA_MARS_EXPVER", os.getenv("CARRA_MARS_EXPVER") or "prod")
 
 suite.add_limit("par", 10)
 

@@ -3,14 +3,14 @@
 ## script for amending CARRA GRIB headers for daily minmax, forecasts
 
 #set -evx
-source ./env.sh
-source ./load_eccodes.sh
+ECFPROJ_LIB="${ECFPROJ_LIB:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../ecf_submitters" && pwd)}"
+if [ -f ./env.sh ]; then source ./env.sh; else source "$ECFPROJ_LIB/share/config/config.aa" || exit 1; fi
+if [ -f ./load_eccodes.sh ]; then source ./load_eccodes.sh; else source "$ECFPROJ_LIB/../load_eccodes.sh"; fi
+. "$(dirname "${BASH_SOURCE[0]}")/../../config/apply_mars_overrides.sh"
 
 #SBATCH --mem-per-cpu=16GB
 #SBATCH --time=48:00:00
 #SBATCH --account=$SBU_CARRA_MEANS
-
-DBASE=marser
 
 extract_param()
 {
@@ -34,7 +34,7 @@ archive,source="$FILB",database=$DBASE,
     STEP       = 3,
     LEVELIST   = $LEVELS,
     PARAM      = $PARAM,
-    EXPVER     = prod,
+    EXPVER     = ${CARRA_MARS_EXPVER:-prod},
     CLASS      = RR,
     LEVTYPE    = $LEVTYPE,
     TYPE       = FC,
@@ -128,6 +128,9 @@ for DATE in $(seq -w $date_beg $date_end); do
      LEVELS=$(echo $OUT | sed "s# #/#g")
      echo $LEVELS
     for PARAM in ${PARAMS}; do
+      if [ "${CARRA_SELECTED_FC_SFC:-__unset__}" != "__unset__" ] && [[ "/$CARRA_SELECTED_FC_SFC/" != *"/$PARAM/"* ]]; then
+        continue
+      fi
       echo "Extracting $PARAM from $FILE to $FILT_FILE"
       extract_param
 

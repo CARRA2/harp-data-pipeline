@@ -1,6 +1,5 @@
 %include <%SUB_H%>
 %include <head.h>
-%include <ecfprojhead.h>
 
 %manual
 daily_sum_fc_sfc.ecf:
@@ -21,11 +20,14 @@ DESCRIPTION:
 
 ORIGIN=%ECFPROJ_STREAM%
 MEANS_SCR=%MEANS_SCR%
+CARRA_PERIOD=%CARRA_PERIOD%
 PARAMS=(%CARRA_PAR_FC_ACC_batch5%)
 
 echo "Doing ${PARAMS[@]}"
 for PAR in ${PARAMS[@]}; do
-${MEANS_SCR}/daily_sum_fc_accum_sfc.sh $CARRA_PERIOD $ORIGIN $PAR || exit 1
+"${MEANS_SCR}/daily_sum_fc_accum_sfc.sh" "$CARRA_PERIOD" "$ORIGIN" "$PAR" \
+  --params "%CARRA_PIPE_FC_ACC:__unset__%" --expver "%CARRA_MARS_EXPVER:prod%" \
+  --output-dir "%MEANS_OUTPUT:__unset__%" --means-tools-dir "%MEANS_TOOLS_DIR:__unset__%" || exit 1
 done
 %include <tail.h>
 

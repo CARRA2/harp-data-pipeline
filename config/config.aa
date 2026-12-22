@@ -2,7 +2,8 @@
 # harp sqlite processing system configuration for ECMWF Atos
 #
 
-export ECFPROJ_LIB="/perm/fac2/MEANS_production_scripts/harp-data-pipeline"
+export ECFPROJ_LIB="/perm/fab0/projects/carra2/harp-data-pipeline"
+export MEANS_TOOLS_DIR="/perm/fac2/MEANS_production_scripts/harp-data-pipeline/bin"
 
 # harp-verif directory
 export HARP_DIR="/perm/nhd/R/latest_harp_verif/harp-verif"
@@ -15,6 +16,7 @@ export FCTABLE_DIR="/ec/res4/scratch/nhd/verification/DMI_data/harp_v0201/FCTABL
 # Vobs directory
 export VOBS_DIR="/ec/res4/scratch/nhd/verification/DMI_data/vobs/MARS"
 export VOBS_LOCAL="/ec/res4/scratch/nhd/verification/DMI_data/vobs/MARS"
+
 
 # A work directory for BUFR to vobs
 WRKDIR="/ec/res4/scratch/nhd/verification/ecflow_work"
@@ -57,7 +59,7 @@ export HARP_ARCH_ROOT VRES_DIR LOOK_BACK_DAYS
 module unload eccodes
 module load ecmwf-toolbox
 module unload python
-module load python3/3.8.8-01
+module load python3
 module load ecflow ecflow/5.7.0
 module unload troika
 module load troika/0.1.4

@@ -10,11 +10,12 @@
 module load python3
 if [ -z $1 ]; then
   echo "Script to submit fetching of data from marscratch for archival to mars by fac2"
-  echo "Please provide period to process in format YYYYMM (ie, 199010)"
+  echo "Usage: $0 YYYYMM [--expver EXPVER]"
   exit 1
 else
   PERIOD=$1
+  shift
 fi
 
 DATADIR="/ec/res4/scratch/nhd/mars-pull/carra2/fetch_to_archive"
-python3 fetch_from_marsscr.py $PERIOD $DATADIR ./mars_config.yaml
+python3 fetch_from_marsscr.py "$PERIOD" "$DATADIR" ./mars_config.yaml "$@" || exit $?

@@ -24,8 +24,10 @@ DESCRIPTION:
     This script provides fine-grained control over which climate means to process,
     allowing you to select specific parameter types and customize processing options.
 
-REQUIRED OPTIONS:
-    -p, --period YYYYMM         Period to process (format: YYYYMM, e.g., 202301)
+REQUIRED OPTIONS (choose one):
+    -p, --period YYYYMM        Single period to process (e.g., 202301)
+    --period-start YYYYMM      First month in an inclusive range
+    --period-end YYYYMM        Last month in an inclusive range
 
 PROCESSING TYPE OPTIONS (at least one required):
     --daily-sums               Process daily sums of accumulated variables (FC)
@@ -48,13 +50,19 @@ CONFIGURATION OPTIONS:
     -n, --suite-name NAME      Name for the ECF suite (default: $DEFAULT_SUITE_NAME)
     -b, --nbatch NUMBER        Number of batches for parallel processing (default: $DEFAULT_NBATCH)
     -c, --config CONFIG        System configuration (default: $DEFAULT_CONFIG)
-    -t, --time HHMM            Schedule suite to run at specific time (format: HHMM)
+    -t, --time HHMM            Timed suites are not available in this checkout
     -s, --streams STREAMS      Comma-separated list of streams (default: from env)
     --force                    Force replace existing suite
+    --expver VERSION           Experiment version (prod, 0002)
+    --dbase DATABASE           MARS archival database (default: DBASE environment variable or marser)
+    --max-period-batches N     Maximum concurrent months (default: 1)
 
 EXAMPLES:
     # Process daily sums and monthly means for default parameters
     $0 -p 202301 --daily-sums --monthly-sums
+
+    # Process a year, at most two months at a time
+    $0 --period-start 202301 --period-end 202312 --max-period-batches 2 --monthly-means-an
 
     # Process only daily sums with custom accumulated parameters
     $0 -p 202301 --daily-sums --params-acc "47,146,169,175"
@@ -62,15 +70,15 @@ EXAMPLES:
     # Process daily means for surface with custom parameters and 6 batches
     $0 -p 202301 --daily-means-an --params-sfc "31,34,78,79" -b 6
 
-    # Schedule processing at 23:50 with custom suite name
-    $0 -p 202301 --daily-sums --monthly-sums -t 2350 -n "my_custom_suite"
+    # Use a custom suite name
+    $0 -p 202301 --daily-sums --monthly-sums -n "my_custom_suite"
 
     # Process all types with default parameters
     $0 -p 202301 --daily-sums --monthly-sums --daily-means-an --monthly-means-an
 
 NOTES:
     - Parameters can be specified as comma-separated (31,34,78) or slash-separated (31/34/78)
-    - If no custom parameters are specified, defaults from env.sh will be used
+    - If no custom parameters are specified, configured defaults will be used
     - The script will create necessary batch ECF files automatically
     - Use --force to replace an existing suite with the same name
 
@@ -84,70 +92,16 @@ normalize_params() {
 
 # Function to validate period format
 validate_period() {
-    if [[ ! "$1" =~ ^[0-9]{6}$ ]]; then
-        echo "Error: Period must be in YYYYMM format (e.g., 202301)"
+    if [[ ! "$1" =~ ^[0-9]{6}$ ]] || (( 10#${1:0:4} == 0 || 10#${1:4:2} < 1 || 10#${1:4:2} > 12 )); then
+        echo "Error: Period must be a valid YYYYMM month (e.g., 202301)" >&2
         exit 1
     fi
-}
-
-# Function to create custom env variables
-create_custom_env() {
-    local temp_env=$(mktemp)
-    
-    # Source original env.sh
-    if [ -f ./env.sh ]; then
-        cp ./env.sh "$temp_env"
-    else
-        echo "Error: env.sh not found in current directory"
-        exit 1
-    fi
-    
-    # Override with custom parameters if provided
-    if [ -n "$CUSTOM_PARAMS_SFC" ]; then
-        echo "export CARRA_PAR_AN_SFC=\"$CUSTOM_PARAMS_SFC\"" >> "$temp_env"
-        echo "export CARRA_PAR_AN_SFC_ARXIV=\"$CUSTOM_PARAMS_SFC\"" >> "$temp_env"
-    fi
-    
-    if [ -n "$CUSTOM_PARAMS_ML" ]; then
-        echo "export CARRA_PAR_AN_ML=\"$CUSTOM_PARAMS_ML\"" >> "$temp_env"
-    fi
-    
-    if [ -n "$CUSTOM_PARAMS_PL" ]; then
-        echo "export CARRA_PAR_AN_PL=\"$CUSTOM_PARAMS_PL\"" >> "$temp_env"
-    fi
-    
-    if [ -n "$CUSTOM_PARAMS_HL" ]; then
-        echo "export CARRA_PAR_AN_HL=\"$CUSTOM_PARAMS_HL\"" >> "$temp_env"
-    fi
-    
-    if [ -n "$CUSTOM_PARAMS_ACC" ]; then
-        echo "export CARRA_PAR_FC_ACC=\"$CUSTOM_PARAMS_ACC\"" >> "$temp_env"
-    fi
-    
-    if [ -n "$CUSTOM_PARAMS_FC_SFC" ]; then
-        echo "export CARRA_PAR_FC_SFC=\"$CUSTOM_PARAMS_FC_SFC\"" >> "$temp_env"
-        echo "export CARRA_PAR_FC_SFC_MM=\"$CUSTOM_PARAMS_FC_SFC\"" >> "$temp_env"
-    fi
-    
-    # Override NBATCH if specified
-    if [ -n "$NBATCH" ]; then
-        echo "export NBATCH=$NBATCH" >> "$temp_env"
-    fi
-    
-    echo "$temp_env"
 }
 
 # Function to create a custom create_suite.py that only includes selected tasks
 create_custom_suite_script() {
     local temp_suite=$(mktemp --suffix=.py)
-    local original_suite="./create_suite.py"
-    
-    if [ ! -f "$original_suite" ]; then
-        echo "Error: create_suite.py not found"
-        exit 1
-    fi
-    
-    # Read the original file and create a modified version
+
     cat > "$temp_suite" << 'EOF'
 import os, sys
 #import time, datetime
@@ -233,15 +187,29 @@ suite.add_variable("SUB_H",             "sbatch." + ECFPROJ_CONFIG + ".h")
 suite.add_variable("TASK",           "")
 suite.add_variable("CARRA_PERIOD",CARRA_PERIOD)
 suite.add_variable("MEANS_SCR", MEANS_SCR)
+suite.add_variable("MEANS_TOOLS_DIR", os.environ["MEANS_TOOLS_DIR"])
+suite.add_variable("CARRA_MARS_EXPVER", os.getenv("CARRA_MARS_EXPVER") or "prod")
+suite.add_variable("DBASE", os.getenv("DBASE") or "marser")
+suite.add_variable("CARRA_SELECTED_LEVELS", os.environ.get("SELECTED_AN_LEVELS", "hl pl sfc ml"))
+suite.add_variable("CARRA_SELECTED_FC_SFC", os.environ.get("CUSTOM_PARAMS_FC_SFC") or "__unset__")
+for name in ("DAILY_MEANS_AN", "DAILY_MEANS_FC", "DAILY_SUMS", "DAILY_MINMAX",
+             "MONTHLY_MEANS_AN", "MONTHLY_SUMS", "MONTHLY_MINMAX"):
+    suite.add_variable(f"SELECTED_{name}", os.environ.get(f"SELECTED_{name}", "false"))
+for name in ("AN_HL", "AN_ML", "AN_PL", "AN_SFC", "FC_ACC", "FC_SFC", "FC_SFC_MM", "FC_SFC_IN"):
+    suite.add_variable(f"CARRA_PIPE_{name}", os.environ[f"CARRA_PAR_{name}"])
+
+level_types = os.environ.get("SELECTED_AN_LEVELS", "hl pl sfc ml").split()
 
 # Add common "par" limit to jobs
 suite.add_limit("par", 10)
+suite.add_limit("period_batches", int(os.environ.get("MAX_PERIOD_BATCHES", "1")))
 
 SPLIT_SUM_VARS = CARRA_PAR_FC_ACC.split("/")
 NBATCH = int(os.environ['NBATCH'])
 
 # Only create batch variables if daily sums are selected
 if SELECTED_DAILY_SUMS:
+    NBATCH = min(NBATCH, len(SPLIT_SUM_VARS))
     split_size = len(SPLIT_SUM_VARS)//NBATCH
     rem_split = len(SPLIT_SUM_VARS) % NBATCH
     start_chunk = 0
@@ -269,7 +237,7 @@ def create_selective_daily_monthly_means(stream:str):
     
     # Daily means for analysis files (if selected)
     if SELECTED_DAILY_MEANS_AN:
-        for ltype in ["hl","pl","sfc","ml"]:
+        for ltype in level_types:
             t1 = run.add_task(f"daily_mean_an_insta_{ltype}")
             created_daily_an_tasks.append(ltype)
 
@@ -288,46 +256,48 @@ def create_selective_daily_monthly_means(stream:str):
             created_daily_sum_tasks.append(i+1)
 
     # Monthly means of analysis (if selected and daily means AN were created)
-    if SELECTED_MONTHLY_MEANS_AN and created_daily_an_tasks:
-        t1 = run.add_task(f"monthly_means_an_insta")
-        # Only add trigger if we have the required daily tasks
-        if len(created_daily_an_tasks) > 0:
-            mm = []
-            for ltype in created_daily_an_tasks:
-                mm.append(f"(daily_mean_an_insta_{ltype} == complete)")
-            if len(mm) > 1:
-                long_rule = "(" + " and ".join(mm) + ")"
-            else:
-                long_rule = mm[0]
-            t1.add_trigger(long_rule)
+    if SELECTED_MONTHLY_MEANS_AN:
+        for ltype in level_types:
+            t1 = run.add_task(f"monthly_means_an_insta_{ltype.upper()}")
+            if ltype in created_daily_an_tasks:
+                t1.add_trigger(f"daily_mean_an_insta_{ltype} == complete")
 
     # Monthly means of daily sums (if selected and daily sums were created)
-    if SELECTED_MONTHLY_SUMS and created_daily_sum_tasks:
+    if SELECTED_MONTHLY_SUMS:
         t1 = run.add_task("monthly_means_of_daily_sums")
         # Only add trigger if we have the required daily sum tasks
         if len(created_daily_sum_tasks) > 0:
             mm = []
             for bat in created_daily_sum_tasks:
                 mm.append(f"(daily_sum_fc_sfc_batch{bat} == complete)")
-            long_rule = "(" + " and ".join(mm) + ")"
-            t1.add_trigger(long_rule)
+            if mm:
+                long_rule="("+" and ".join(mm)+")"
+                t1.add_trigger(long_rule)
 
     # Monthly min/max (if selected and daily minmax was created)
-    if SELECTED_MONTHLY_MINMAX and SELECTED_DAILY_MINMAX:
+    if SELECTED_MONTHLY_MINMAX:
         t1 = run.add_task("monthly_minmax")
-        t1.add_trigger(f"daily_minmax_fc_sfc == complete")
+        if SELECTED_DAILY_MINMAX:
+            t1.add_trigger(f"daily_minmax_fc_sfc == complete")
 
     # Archive task (only if we have something to archive)
     archive_conditions = []
-    if SELECTED_MONTHLY_SUMS and created_daily_sum_tasks:
+    if SELECTED_MONTHLY_SUMS:
         archive_conditions.append("(monthly_means_of_daily_sums == complete)")
-    if SELECTED_MONTHLY_MINMAX and SELECTED_DAILY_MINMAX:
+    if SELECTED_MONTHLY_MINMAX:
         archive_conditions.append("(monthly_minmax == complete)")
-    if SELECTED_MONTHLY_MEANS_AN and created_daily_an_tasks:
-        archive_conditions.append("(monthly_means_an_insta == complete)")
+    if SELECTED_MONTHLY_MEANS_AN:
+        archive_conditions.extend(f"(monthly_means_an_insta_{ltype.upper()} == complete)" for ltype in level_types)
+    if archive_conditions:
+        archive_conditions.extend(f"(daily_mean_an_insta_{ltype} == complete)" for ltype in created_daily_an_tasks)
+        archive_conditions.extend(f"(daily_sum_fc_sfc_batch{bat} == complete)" for bat in created_daily_sum_tasks)
+        if SELECTED_DAILY_MINMAX:
+            archive_conditions.append("(daily_minmax_fc_sfc == complete)")
+        if SELECTED_DAILY_MEANS_FC:
+            archive_conditions.append("(daily_mean_fc_sfc == complete)")
     
     if archive_conditions:
-        t1 = run.add_task(f"archive_to_marsscratch")
+        t1 = run.add_task("archive_selected")
         if len(archive_conditions) > 1:
             long_rule = "(" + " and ".join(archive_conditions) + ")"
         else:
@@ -340,11 +310,25 @@ def create_selective_daily_monthly_means(stream:str):
 
     return run
 
-# Create the families in the suite
-fs = suite.add_family(CARRA_PERIOD)
-for ecfproj_stream in ecfproj_streams:
-    print(f"Creating selective family for {ecfproj_stream}")
-    fs.add_family(create_selective_daily_monthly_means(ecfproj_stream))
+# Create one family per month, with a shared limit on active months.
+period = datetime.strptime(CARRA_PERIOD, "%Y%m")
+period_end = datetime.strptime(os.environ.get("SELECTED_PERIOD_END", CARRA_PERIOD), "%Y%m")
+if period_end < period:
+    raise ValueError("SELECTED_PERIOD_END must not precede CARRA_PERIOD")
+while True:
+    period_name = f"{period.year:04d}{period.month:02d}"
+    fs = suite.add_family(period_name)
+    fs.add_variable("CARRA_PERIOD", period_name)
+    fs.add_inlimit(ec.InLimit("period_batches", "", 1, True, False))
+    for ecfproj_stream in ecfproj_streams:
+        print(f"Creating selective family for {ecfproj_stream} in {period_name}")
+        fs.add_family(create_selective_daily_monthly_means(ecfproj_stream))
+    if period == period_end:
+        break
+    if period.month == 12:
+        period = period.replace(year=period.year + 1, month=1)
+    else:
+        period = period.replace(month=period.month + 1)
 
 if __name__=="__main__":
     # Define a client object with the target ecFlow server
@@ -385,12 +369,17 @@ EOF
 
 # Initialize variables
 PERIOD=""
+PERIOD_START=""
+PERIOD_END=""
+MAX_PERIOD_BATCHES=1
 SUITE_NAME="$DEFAULT_SUITE_NAME"
 NBATCH="$DEFAULT_NBATCH"
 CONFIG="$DEFAULT_CONFIG"
 HHMM=""
 STREAMS=""
 FORCE_FLAG=""
+EXPVER_OVERRIDE=""
+DBASE_OVERRIDE=""
 
 # Processing type flags
 DO_DAILY_SUMS=false
@@ -411,10 +400,32 @@ CUSTOM_PARAMS_FC_SFC=""
 
 # Parse command line arguments
 while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -p|--period|--period-start|--period-end|--max-period-batches|-n|--suite-name|-b|--nbatch|-c|--config|-t|--time|-s|--streams|--expver|--dbase|--params-sfc|--params-ml|--params-pl|--params-hl|--params-acc|--params-fc-sfc)
+            if [ $# -lt 2 ] || [ -z "$2" ] || [[ "$2" == -* ]]; then
+                echo "Error: $1 requires a value" >&2
+                exit 1
+            fi
+            ;;
+    esac
     case $1 in
         -p|--period)
             PERIOD="$2"
             validate_period "$PERIOD"
+            shift 2
+            ;;
+        --period-start)
+            PERIOD_START="$2"
+            validate_period "$PERIOD_START"
+            shift 2
+            ;;
+        --period-end)
+            PERIOD_END="$2"
+            validate_period "$PERIOD_END"
+            shift 2
+            ;;
+        --max-period-batches)
+            MAX_PERIOD_BATCHES="$2"
             shift 2
             ;;
         -n|--suite-name)
@@ -440,6 +451,18 @@ while [[ $# -gt 0 ]]; do
         --force)
             FORCE_FLAG="-f"
             shift
+            ;;
+        --expver)
+            if [ $# -lt 2 ] || [ -z "$2" ] || [[ "$2" == --* ]]; then
+                echo "Error: --expver requires a value" >&2
+                exit 1
+            fi
+            EXPVER_OVERRIDE="$2"
+            shift 2
+            ;;
+        --dbase)
+            DBASE_OVERRIDE="$2"
+            shift 2
             ;;
         --daily-sums)
             DO_DAILY_SUMS=true
@@ -506,11 +529,32 @@ while [[ $# -gt 0 ]]; do
 done
 
 # Validate required arguments
-if [ -z "$PERIOD" ]; then
-    echo "Error: Period is required (-p YYYYMM)"
-    usage
+if [ -n "$PERIOD" ] && { [ -n "$PERIOD_START" ] || [ -n "$PERIOD_END" ]; }; then
+    echo "Error: --period cannot be combined with --period-start or --period-end" >&2
     exit 1
 fi
+if [ -z "$PERIOD" ]; then
+    if [ -z "$PERIOD_START" ] || [ -z "$PERIOD_END" ]; then
+        echo "Error: provide --period or both --period-start and --period-end" >&2
+        exit 1
+    fi
+    if [[ "$PERIOD_START" > "$PERIOD_END" ]]; then
+        echo "Error: --period-start must not be later than --period-end" >&2
+        exit 1
+    fi
+    PERIOD="$PERIOD_START"
+else
+    PERIOD_END="$PERIOD"
+fi
+if ! [[ "$MAX_PERIOD_BATCHES" =~ ^[1-9][0-9]*$ ]]; then
+    echo "Error: --max-period-batches must be a positive integer" >&2
+    exit 1
+fi
+PERIOD_LABEL="$PERIOD"
+if [ "$PERIOD_END" != "$PERIOD" ]; then
+    PERIOD_LABEL="${PERIOD}_${PERIOD_END}"
+fi
+export SELECTED_PERIOD_END="$PERIOD_END" MAX_PERIOD_BATCHES
 
 # Check if at least one processing type is selected
 if [ "$DO_DAILY_SUMS" = false ] && [ "$DO_MONTHLY_SUMS" = false ] && \
@@ -523,10 +567,49 @@ if [ "$DO_DAILY_SUMS" = false ] && [ "$DO_MONTHLY_SUMS" = false ] && \
     exit 1
 fi
 
+if ! [[ "$NBATCH" =~ ^[1-9][0-9]*$ ]]; then
+    echo "Error: --nbatch must be a positive integer" >&2
+    exit 1
+fi
+
+for params in "$CUSTOM_PARAMS_HL" "$CUSTOM_PARAMS_ML" "$CUSTOM_PARAMS_PL" \
+              "$CUSTOM_PARAMS_SFC" "$CUSTOM_PARAMS_ACC" "$CUSTOM_PARAMS_FC_SFC"; do
+    if [ -n "$params" ] && ! [[ "$params" =~ ^[0-9]+(/[0-9]+)*$ ]]; then
+        echo "Error: parameters must be numeric codes separated by commas or slashes" >&2
+        exit 1
+    fi
+done
+if [ -n "$EXPVER_OVERRIDE" ] && ! [[ "$EXPVER_OVERRIDE" =~ ^[a-zA-Z0-9]+$ ]]; then
+    echo "Error: --expver must be alphanumeric" >&2
+    exit 1
+fi
+if [ -n "$DBASE_OVERRIDE" ] && ! [[ "$DBASE_OVERRIDE" =~ ^[a-zA-Z0-9_-]+$ ]]; then
+    echo "Error: --dbase must contain only letters, digits, underscores or hyphens" >&2
+    exit 1
+fi
+if [ -n "$HHMM" ]; then
+    echo "Error: timed selective suites are not available in this checkout" >&2
+    exit 1
+fi
+
+if [ -n "$CUSTOM_PARAMS_FC_SFC" ] && { [ "$DO_DAILY_MINMAX" = true ] || [ "$DO_MONTHLY_MINMAX" = true ]; }; then
+    IFS='/' read -ra minmax_params <<< "$CUSTOM_PARAMS_FC_SFC"
+    for param in "${minmax_params[@]}"; do
+        case "$param" in
+            201|202) ;;
+            228029) if [ "$DO_MONTHLY_MINMAX" = true ]; then
+                echo "Error: monthly min/max does not support parameter $param" >&2
+                exit 1
+            fi ;;
+            *) echo "Error: min/max does not support parameter $param" >&2; exit 1 ;;
+        esac
+    done
+fi
+
 # Display configuration
 echo "=== ECF Selected Suite Submission ==="
-echo "Period: $PERIOD"
-echo "Suite Name: ${SUITE_NAME}_$PERIOD"
+echo "Periods: $PERIOD to $PERIOD_END (maximum concurrent months: $MAX_PERIOD_BATCHES)"
+echo "Suite Name: ${SUITE_NAME}_$PERIOD_LABEL"
 echo "Number of Batches: $NBATCH"
 echo "Configuration: $CONFIG"
 if [ -n "$HHMM" ]; then
@@ -555,12 +638,34 @@ echo "Custom Parameters:"
 [ -n "$CUSTOM_PARAMS_ACC" ] && echo "  - Accumulated: $CUSTOM_PARAMS_ACC"
 [ -n "$CUSTOM_PARAMS_FC_SFC" ] && echo "  - Forecast Surface: $CUSTOM_PARAMS_FC_SFC"
 
-# Create temporary environment file with custom parameters
-TEMP_ENV=$(create_custom_env)
-echo "Created temporary environment file: $TEMP_ENV"
-
-# Source the temporary environment
-source "$TEMP_ENV"
+# Pass overrides through config reloads and store the resulting values in ecFlow.
+SELECTED_AN_LEVELS=""
+for level in hl pl sfc ml; do
+    case "$level" in
+        hl) value="$CUSTOM_PARAMS_HL" ;;
+        pl) value="$CUSTOM_PARAMS_PL" ;;
+        sfc) value="$CUSTOM_PARAMS_SFC" ;;
+        ml) value="$CUSTOM_PARAMS_ML" ;;
+    esac
+    [ -z "$value" ] || SELECTED_AN_LEVELS="$SELECTED_AN_LEVELS $level"
+done
+export SELECTED_AN_LEVELS="${SELECTED_AN_LEVELS:-hl pl sfc ml}"
+[ -z "$CUSTOM_PARAMS_HL" ] || export CARRA_PIPE_AN_HL="$CUSTOM_PARAMS_HL"
+[ -z "$CUSTOM_PARAMS_ML" ] || export CARRA_PIPE_AN_ML="$CUSTOM_PARAMS_ML"
+[ -z "$CUSTOM_PARAMS_PL" ] || export CARRA_PIPE_AN_PL="$CUSTOM_PARAMS_PL"
+[ -z "$CUSTOM_PARAMS_SFC" ] || export CARRA_PIPE_AN_SFC="$CUSTOM_PARAMS_SFC"
+[ -z "$CUSTOM_PARAMS_ACC" ] || export CARRA_PIPE_FC_ACC="$CUSTOM_PARAMS_ACC"
+[ -z "$CUSTOM_PARAMS_FC_SFC" ] || export CARRA_PIPE_FC_SFC="$CUSTOM_PARAMS_FC_SFC"
+[ -z "$CUSTOM_PARAMS_FC_SFC" ] || export CARRA_PIPE_FC_SFC_MM="$CUSTOM_PARAMS_FC_SFC"
+[ -z "$CUSTOM_PARAMS_FC_SFC" ] || export CARRA_PIPE_FC_SFC_IN="$CUSTOM_PARAMS_FC_SFC"
+export CUSTOM_PARAMS_FC_SFC
+if [ -n "$EXPVER_OVERRIDE" ]; then
+    export CARRA_MARS_EXPVER="$EXPVER_OVERRIDE"
+fi
+if [ -n "$DBASE_OVERRIDE" ]; then
+    export DBASE="$DBASE_OVERRIDE"
+    export CARRA_PIPE_DBASE="$DBASE_OVERRIDE"
+fi
 
 # Export the suite name and other variables needed by ecfproj_start
 export NAME_OF_SUITE="$SUITE_NAME"
@@ -579,17 +684,9 @@ echo ""
 echo "Creating custom suite generation script..."
 
 # Create custom suite script
-TEMP_SUITE=$(create_custom_suite_script)
+TEMP_SUITE=$(create_custom_suite_script) || exit 1
 echo "Created temporary suite script: $TEMP_SUITE"
-
-# Backup original create_suite.py and replace with custom version
-if [ -f "./create_suite.py" ]; then
-    cp "./create_suite.py" "./create_suite.py.backup.$$"
-    echo "Backed up original create_suite.py to create_suite.py.backup.$$"
-fi
-
-cp "$TEMP_SUITE" "./create_suite.py"
-echo "Replaced create_suite.py with selective version"
+export ECFPROJ_SUITE_SCRIPT="$TEMP_SUITE"
 
 echo ""
 echo "Creating batch ECF scripts if needed..."
@@ -616,32 +713,25 @@ echo "Starting ECF suite submission..."
 # Determine execution mode and run ecfproj_start
 if [ -z "$HHMM" ]; then
     echo "Running standard suite"
-    echo "Suite name will be: ${NAME_OF_SUITE}_$PERIOD"
-    ./ecfproj_start $FORCE_FLAG -s $PERIOD -c $CONFIG -e ${NAME_OF_SUITE}_$PERIOD
+    echo "Suite name will be: ${NAME_OF_SUITE}_$PERIOD_LABEL"
+    ./ecfproj_start $FORCE_FLAG -s "$PERIOD" -c "$CONFIG" -e "${NAME_OF_SUITE}_$PERIOD_LABEL"
     ECFPROJ_EXIT_CODE=$?
 else
     echo "Running timed suite with HHMM=$HHMM"
-    echo "Suite name will be: ${NAME_OF_SUITE}_$PERIOD"
+    echo "Suite name will be: ${NAME_OF_SUITE}_$PERIOD_LABEL"
     export USE_TIMED=1
     export HHMM=$HHMM
-    ./ecfproj_start $FORCE_FLAG -s $PERIOD -c $CONFIG -e ${NAME_OF_SUITE}_$PERIOD
+    ./ecfproj_start $FORCE_FLAG -s "$PERIOD" -c "$CONFIG" -e "${NAME_OF_SUITE}_$PERIOD_LABEL"
     ECFPROJ_EXIT_CODE=$?
 fi
 
-# Restore original create_suite.py
-if [ -f "./create_suite.py.backup.$$" ]; then
-    mv "./create_suite.py.backup.$$" "./create_suite.py"
-    echo "Restored original create_suite.py"
-fi
-
 # Clean up temporary files
-rm -f "$TEMP_ENV"
 rm -f "$TEMP_SUITE"
 
 echo ""
 if [ $ECFPROJ_EXIT_CODE -eq 0 ]; then
     echo "=== Submission Complete ==="
-    echo "Suite: ${NAME_OF_SUITE}_$PERIOD"
+    echo "Suite: ${NAME_OF_SUITE}_$PERIOD_LABEL"
     echo "Only selected processing types were included in the suite"
     echo "Check ECF server for job status"
 else

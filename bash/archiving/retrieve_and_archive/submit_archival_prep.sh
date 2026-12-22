@@ -10,12 +10,13 @@ module load ecmwf-toolbox
 module load python3
 
 if [ -z $1 ]; then
-  echo "Please provide period to process in format YYYYMM (ie, 199010)"
+  echo "Usage: $0 YYYYMM [--expver EXPVER]"
   exit 1
 else
   PERIOD=$1
+  shift
 fi
 
 DATA="/ec/res4/scratch/nhd/mars-pull/carra2/fetch_to_archive"
-python3 archive_to_mars.py $PERIOD $DATA
+python3 archive_to_mars.py "$PERIOD" "$DATA" ./mars_config_archive.yaml "$@" || exit $?
 chmod -R 755 $DATA/$PERIOD

@@ -1,0 +1,5 @@
+# GRIB paramId mapped to its minimum and/or maximum allowed value.
+167:
+  min: 100
+  max: 400
+

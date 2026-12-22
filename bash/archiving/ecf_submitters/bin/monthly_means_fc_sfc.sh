@@ -1,10 +1,44 @@
 #!/bin/bash
 
-if [ -f ./env.sh ]; then
-  source ./env.sh
-else
-  source $ECFPROJ_LIB/share/config/config.aa
+fail() {
+  echo "ERROR: $*" >&2
+  exit 1
+}
+
+if [ "$#" -lt 4 ]; then
+  fail "Usage: $0 YYYYMM ORIGIN TYPE LEVEL --output-dir DIR --means-tools-dir DIR"
 fi
+period=$1
+origin=$2
+type=$3
+levtype=$4
+shift 4
+explicit_output=""
+explicit_tools=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --output-dir|--means-tools-dir)
+      option=$1
+      [ "$#" -ge 2 ] && [ -n "$2" ] && [[ "$2" != --* ]] || fail "$option requires a value"
+      case "$option" in
+        --output-dir) explicit_output=$2 ;;
+        --means-tools-dir) explicit_tools=$2 ;;
+      esac
+      shift 2
+      ;;
+    *) fail "Unknown argument: $1" ;;
+  esac
+done
+[[ "$explicit_output" = /* ]] || fail "--output-dir must be an absolute directory"
+[[ "$explicit_tools" = /* ]] || fail "--means-tools-dir must be an absolute directory"
+readonly explicit_output explicit_tools
+
+module load ecmwf-toolbox eclib || fail "Could not load runtime modules"
+[ -f "$explicit_tools/utils.sh" ] || fail "Missing $explicit_tools/utils.sh"
+[ -x "$explicit_tools/grib_mean.x" ] || fail "Missing executable $explicit_tools/grib_mean.x"
+source "$explicit_tools/utils.sh" || fail "Could not load utilities"
+MEANS_OUTPUT=$explicit_output
+gmean="$explicit_tools/grib_mean.x"
 
 #SBATCH --mem-per-cpu=64GB
 #SBATCH --time=48:00:00
@@ -16,23 +50,8 @@ fi
 # 2. monthly means for fc files, instantaneous (only sfc params)
 # 3. monthly means of accumulated parameters (fc only)
 
-ml ecmwf-toolbox #eccodes and the like
-#ml eclib # includes scripts like newdata to get correct dates, including leap years
-#source $HOME/bin/utils.sh #a few other functions I need below
-#gmean=/home/nhd/scripts/carra/carra_means/src/grib_mean.x
-
-if [[ -z $1 ]]; then
-  echo "Please provide period,domain, file and level type"
-  echo "Example: 202106 no-ar-pa an ml"
-  exit 1
-else
-  period=$1
-  origin=$2
-  type=$3
-  levtype=$4
-
-fi
-echo $period $origin $type $levtype
+printf 'Effective settings: period=%s origin=%s output=%s mean_executable=%s\n' \
+  "$period" "$origin" "$MEANS_OUTPUT" "$gmean"
 
 #YYYY=$(substring $period 1 4) #substring is parf ot the eclib tools
 #MM=$(substring $period 5 6)
@@ -41,7 +60,7 @@ MM=$(echo $period | awk '{print substr($1,5,6)}')
 
 WDIR=$MEANS_OUTPUT/$origin/$YYYY/$MM
 
-if [ ! -d $WDIR ]; then
+if [ ! -d "$WDIR" ]; then
  echo "ERROR: data path $WDIR does not exist!"
  exit 1
 fi
@@ -62,7 +81,7 @@ if ( param == $param )
 }
 EOF
 
-grib_filter filter_var $IN
+grib_filter filter_var "$IN"
 
 }
 
@@ -78,7 +97,7 @@ if ( param == 78 || param == 79 || param == 260648 )
   write "${tmpfile}";
 }
 EOF
-grib_filter filter_var $IN
+grib_filter filter_var "$IN"
 export IN=$tmpfile
 }
 
@@ -92,14 +111,15 @@ echo "Doing monthly means for analysis instantaneous parameters of type $levtype
  input_files=()
  for date in $(seq -w $date_beg $date_end); do
    IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib2
-   if [ ! -f $IN ]; then
+   if [ ! -f "$IN" ]; then
      echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      exit 1     
    fi
-   input_files+=("-i $IN") # this creates the whole string for all the input files
+   input_files+=(-i "$IN")
  done
  OUT=$WDIR/monthly_mean_${origin}_${type}_${levtype}_$period.grib2
- $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
+ "$gmean" -k date "${input_files[@]}" -o "$OUT" -n "$MAXDAY" || { rm -f "$OUT"; echo " WARNING: Failed to calculate monthly mean for $OUT"; }
+ grib_set -s date=$YYYY$MM"01" "$OUT" "$OUT.tmp" && mv "$OUT.tmp" "$OUT"
 }
 
 # instantaneous variables found in the fc files only
@@ -110,18 +130,19 @@ echo "Doing monthly means for $type instantaneous parameters of type ${levtype}"
  input_files=()
  for date in $(seq -w $date_beg $date_end); do
    IN=$WDIR/daily_mean_${origin}_${type}_${levtype}_${date}.grib2
-   echo $IN
+   echo "$IN"
    extract_selected_fc #extracts only selected variables (excluding ptype)
-   if [ ! -f $IN ]; then
+   if [ ! -f "$IN" ]; then
      echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      exit 1     
    fi
    #the two lines below use the grib_mean command 
-   input_files+=("-i $IN") # this creates the whole string for all the input files
+   input_files+=(-i "$IN")
 
  done
  OUT=$WDIR/monthly_mean_${origin}_${type}_${levtype}_$period.grib2
- $gmean -k date ${input_files[@]} -o $OUT -n $MAXDAY
+ "$gmean" -k date "${input_files[@]}" -o "$OUT" -n "$MAXDAY" || { rm -f "$OUT"; echo " WARNING: Failed to calculate monthly mean for $OUT"; }
+ grib_set -s date=$YYYY$MM"01" "$OUT" "$OUT.tmp" && mv "$OUT.tmp" "$OUT"
 }
 
 
@@ -133,14 +154,15 @@ echo "Doing monthly means for accumulated $type parameters of type $levtype"
  input_files=()
  for date in $(seq -w $date_beg $date_end); do
    IN=$WDIR/daily_sum_${origin}_${type}_${levtype}_${date}.grib2
-   if [ ! -f $IN ]; then
+   if [ ! -f "$IN" ]; then
      echo "ERROR: data stream incomplete! Date $date is missing: $IN"
      exit 1     
    fi
-   input_files+=("-i $IN") # this creates the whole string for all the input files
+   input_files+=(-i "$IN")
  done
  OUT=$WDIR/monthly_mean_accum_${origin}_${type}_${levtype}_$period.grib2
- $gmean -k date ${input_files[@]} -o $OUT  -n $MAXDAY
+ "$gmean" -k date "${input_files[@]}" -o "$OUT" -n "$MAXDAY" || { rm -f "$OUT"; echo " WARNING: Failed to calculate monthly mean for $OUT"; }
+ grib_set -s date=$YYYY$MM"01" "$OUT" "$OUT.tmp" && mv "$OUT.tmp" "$OUT"
 }
 
 

@@ -16,18 +16,19 @@ if [ -z $1 ]; then
   echo "and then create scripts to archive in mars (to be done later by fac2)"
   echo "Using config file $CONFIG1 for data fetching"
   echo "Using config file $CONFIG2 for creating archiving scripts for fac2"
-  echo "Please provide period to process in format YYYYMM (ie, 199010)"
+  echo "Usage: $0 YYYYMM [--expver EXPVER]"
   exit 1
 else
   PERIOD=$1
+  shift
 fi
 began=$(date  '+%Y%m%d_%H%M%S')
 DUMP_PATH="/ec/res4/scratch/nhd/mars-pull/carra2/fetch_to_archive"
 #fetch data from mars scratch
-python3 fetch_from_marsscr.py $PERIOD $DUMP_PATH $CONFIG1
+python3 fetch_from_marsscr.py "$PERIOD" "$DUMP_PATH" "$CONFIG1" "$@" || exit $?
 
 #create archival scripts to be used by fac2
-python3 archive_to_mars.py $PERIOD $DUMP_PATH $CONFIG2
+python3 archive_to_mars.py "$PERIOD" "$DUMP_PATH" "$CONFIG2" "$@" || exit $?
 chmod -R 755 $DUMP_PATH/$PERIOD
 
 now=$(date  '+%Y%m%d_%H%M%S')

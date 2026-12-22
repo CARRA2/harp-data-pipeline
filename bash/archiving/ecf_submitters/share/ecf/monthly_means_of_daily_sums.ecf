@@ -1,6 +1,5 @@
 %include <%SUB_H%>
 %include <head.h>
-%include <ecfprojhead.h>
 
 %manual
 monthly_mean_fc_sfc.ecf:
@@ -21,8 +20,15 @@ DESCRIPTION:
 
 ORIGIN=%ECFPROJ_STREAM%
 MEANS_SCR=%MEANS_SCR%
-${MEANS_SCR}/monthly_means_of_daily_sums.sh $CARRA_PERIOD $ORIGIN || exit 1
-${MEANS_SCR}/correct_tp_values.sh $CARRA_PERIOD $ORIGIN
+CARRA_PERIOD=%CARRA_PERIOD%
+PARAMS="%CARRA_PIPE_FC_ACC:__unset__%"
+"${MEANS_SCR}/monthly_means_of_daily_sums.sh" "$CARRA_PERIOD" "$ORIGIN" \
+  --params "$PARAMS" --output-dir "%MEANS_OUTPUT:__unset__%" \
+  --means-tools-dir "%MEANS_TOOLS_DIR:__unset__%" || exit 1
+case "/$PARAMS/" in
+    */228228/*) "${MEANS_SCR}/correct_tp_values.sh" "$CARRA_PERIOD" "$ORIGIN" \
+        --output-dir "%MEANS_OUTPUT:__unset__%" || exit 1 ;;
+esac
 %include <tail.h>
 
 %comment
